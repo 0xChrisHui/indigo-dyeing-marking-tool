@@ -1,0 +1,1939 @@
+{
+  "$schema": "intake-checklist.schema.json",
+  "schema_version": 1,
+  "generated_from": "docs/intake-checklist.md",
+  "items": [
+    {
+      "id": "w-01",
+      "name": "收款主体与 Stripe 账号激活（真实收款前才需要）",
+      "where_to_get": "先选定收款主体（个人账户或公司账户）；据第三方说法大陆主体可能不在 Stripe 支持地区，到 Stripe 官方确认；沙箱不需要激活",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "向 Stripe 官方确认收款主体所在地是否可开户，并记录结论",
+        "expect": "主体已选定且官方确认可开户"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "真实收款前，不在本期"
+    },
+    {
+      "id": "w-02",
+      "name": "货代国际段单价表",
+      "where_to_get": "向货代按目的地国家或区域询每 kg 价格与币种，填进配置；表里没有的国家本期不可结算",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在配置页确认国际段表已填入货代给出的真值",
+        "expect": "每个目标区域都有真值单价"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "E2 前填入示例以外的真值；没填则全部标示例"
+    },
+    {
+      "id": "w-03",
+      "name": "稻米积分接口：DEMO 积分与测试账户（阶段 A 联调前提）",
+      "where_to_get": "接入文档已到；你正在向主办方要 DEMO 资产、测试收款应用、测试账号与余额补充办法、测试环境域名，并问清稻米金额的整数单位和最小单位是否另有缩放",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认已拿到 DEMO 资产、测试收款应用和测试账号",
+        "expect": "三项均已拿到并记录整数单位"
+      },
+      "verify_step": "E3",
+      "status": "pending",
+      "evidence": null,
+      "waiting_for": "主办方提供 DEMO 资产、测试收款应用与测试账号",
+      "notes": "rice-points 联调前（批次 b4）"
+    },
+    {
+      "id": "w-04",
+      "name": "商品价格档、尺寸、预估重量真值",
+      "where_to_get": "在 docs/config-values.md 里改数字（现在是估算值）",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "对照 docs/config-values.md 确认已改为真值",
+        "expect": "价格、重量不再是估算值"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "C3 后、E2 前"
+    },
+    {
+      "id": "w-05",
+      "name": "可用卖点清单 3～5 条",
+      "where_to_get": "写进 docs/ 指定文件（路径由 content-library 板块给出）；没写之前文案只出草稿并标待补卖点",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认卖点清单文件已有 3 条以上",
+        "expect": "清单存在且不少于 3 条"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "content-library 验收时"
+    },
+    {
+      "id": "w-06",
+      "name": "合作方的面料成分与洗护信息",
+      "where_to_get": "向合作方询问并提供（目标市场可能有标识要求）",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认已收到合作方的面料成分与洗护信息",
+        "expect": "信息齐全并已写入商品资料"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "上线前"
+    },
+    {
+      "id": "w-07",
+      "name": "域名与 DNS（/cn 联调前必须：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）",
+      "where_to_get": "买域名；/cn 入口域名解析到腾讯云香港中转（见 i-17）；之后配 Resend 的 SPF/DKIM",
+      "budget_alert": "域名续费",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "dns_resolve",
+        "domain": "<域名>",
+        "record_type": "A",
+        "expect_value": "<中转的公网地址>"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "买域名后；/cn 联调前"
+    },
+    {
+      "id": "w-08",
+      "name": "Instagram 创作者或专业账号（含 Facebook 页面与 Meta 应用）",
+      "where_to_get": "前期配置，非必须完成项：新建账号并关联；没有它第一阶段用草稿包加手动发布",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认账号已建并能登录",
+        "expect": "账号可登录"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "ig-drafts 之前（非必须）"
+    },
+    {
+      "id": "w-09",
+      "name": "合规核实（国内部分你已决定不管）：仅保留欧盟/英国隐私与 Cookie、Instagram 与目标地区对 AI 内容的披露要求",
+      "where_to_get": "由你向专业人士或官方核实；不由我们下结论；结论写进 docs/ 并更新 plan-draft.md 8.6 的启用条件",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认结论文件已写入 docs/",
+        "expect": "结论已记录"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "接收真实买家数据前，或 Instagram 发布前"
+    },
+    {
+      "id": "w-10",
+      "name": "商品 3D 模型（可选）",
+      "where_to_get": "有方巾、T 恤、帆布袋的 GLB 或多角度实拍就提供；没有则用 CC0 通用模型做原型",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认是否提供了模型文件",
+        "expect": "已提供或确认使用通用模型"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "visual-fx 之前"
+    },
+    {
+      "id": "w-11",
+      "name": "生图厂商对比（人工窗口）",
+      "where_to_get": "同样 10 个提示词（含 meme 衍生类）在 2～3 家各出一轮，你选一家",
+      "budget_alert": "各家测试额度",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "对比出图后确认已选定一家",
+        "expect": "选定一家并记录理由"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "content-library 之前"
+    },
+    {
+      "id": "w-12",
+      "name": "国内运费：固定 20 元/kg（你已定，全国统一）与实际承运快递公司",
+      "where_to_get": "确认固定 20 元是 20 元/kg 还是每单 20 元（按 20 元/kg 处理）；确认实际发货用的快递公司，用于后台快递公司选项",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认运费口径与快递公司",
+        "expect": "口径与快递公司已确认"
+      },
+      "verify_step": "E2",
+      "status": "pending",
+      "evidence": null,
+      "waiting_for": "你确认运费口径与快递公司",
+      "notes": "E2 前"
+    },
+    {
+      "id": "w-13",
+      "name": "国内访问实测（经中转）",
+      "where_to_get": "在中转搭好后让大陆朋友经中转域名实测：打开 /cn、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 plan 14.9 降级",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "请大陆朋友经中转域名完成实测并反馈",
+        "expect": "页面可打开且上传结果已记录"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "/cn 联调前"
+    },
+    {
+      "id": "i-01",
+      "name": "GitHub 规则集与账号前提",
+      "where_to_get": "私有仓库需要 GitHub Pro，否则规则集不生效；或改为公开；按 B.6 开规则",
+      "budget_alert": "私有仓库 Actions 分钟数",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "gh_api_read",
+        "api_path": "/repos/<owner>/<repo>/rulesets",
+        "method": "GET",
+        "expect_status": 200,
+        "expect": "返回规则集列表（私有仓库在免费账号下返回 403 表示前提不满足）"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤为 E3（integration 规则集）"
+    },
+    {
+      "id": "i-02",
+      "name": "main-lock 规则集",
+      "where_to_get": "网页限制 main 更新（含合并 PR）、禁止删除和强推，绕过名单只有你",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "gh_api_read",
+        "api_path": "/repos/<owner>/<repo>/rulesets",
+        "method": "GET",
+        "expect_status": 200,
+        "expect": "存在名为 main-lock 且状态为 active 的规则集"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 写 D2 后、D3 邀请机器账号前确认 Active；E3 另验机器账号不能合并全绿 PR【待验证】；D2 不在枚举内，主检查放 D3"
+    },
+    {
+      "id": "i-03",
+      "name": "production-lock 规则集",
+      "where_to_get": "对名为 production 的分支限制创建、更新、删除，绕过名单只有你（D1 把 Vercel 生产分支暂设为它）",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "gh_api_read",
+        "api_path": "/repos/<owner>/<repo>/rulesets",
+        "method": "GET",
+        "expect_status": 200,
+        "expect": "存在针对 production 分支且状态为 active 的规则集"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤为 D2；D2 不在枚举内，主检查放 D3"
+    },
+    {
+      "id": "i-04",
+      "name": "integration 规则集",
+      "where_to_get": "E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，关闭合并前必须基于最新分支，绕过名单只有你",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "gh_api_read",
+        "api_path": "/repos/<owner>/<repo>/rulesets",
+        "method": "GET",
+        "expect_status": 200,
+        "expect": "存在针对 integration 且状态为 active 的规则集"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null
+    },
+    {
+      "id": "i-05",
+      "name": "Vercel 项目与套餐",
+      "where_to_get": "浏览器导入仓库，手选 Next.js 预设，生产分支暂设为未创建的 production；你已有 Pro；核对 Pro 的并发构建数和用量费，按实测调 CI 时限；建专用分支 manual-test",
+      "budget_alert": "Vercel 用量费上限与告警",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在 Vercel 控制台看到该仓库的部署记录（空仓库部署失败也算有记录）",
+        "expect": "有部署记录，生产分支为暂设的 production"
+      },
+      "verify_step": "D1",
+      "status": "configured",
+      "evidence": null,
+      "notes": "md 状态为已配置（据你所说有 Pro，未验证项目）；转换不是验证，不升档"
+    },
+    {
+      "id": "i-06",
+      "name": "Vercel 自动化放行（Protection Bypass）",
+      "where_to_get": "生成放行密钥，项目级；只用于合成数据；上线前撤销重配",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [
+          "VERCEL_AUTOMATION_BYPASS_SECRET"
+        ],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "http_status",
+        "base": "preview_url",
+        "url_path": "/",
+        "method": "GET",
+        "expect_status": 200,
+        "with_automation_bypass": true
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 写 D1 配置、E2 用 CI 请求预览；风险见附录 B.7"
+    },
+    {
+      "id": "i-07",
+      "name": "Neon 测试项目（数据库）",
+      "where_to_get": "新建测试项目，取连接串；不要建生产项目（G2 才建）",
+      "budget_alert": "Neon 免费档每项目 1 GB，不自动扣费；用量告警",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "NEON_DATABASE_URL"
+        ],
+        "server_env_file": [
+          "NEON_DATABASE_URL"
+        ],
+        "vercel_preview": [
+          "NEON_DATABASE_URL"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "query_balance",
+        "what": "最小只读查询确认测试库可连接",
+        "read_only": true,
+        "expect": "reachable"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "仅服务端使用；Vercel 一列仅 manual-test 分支，自动预览不放；md 服务器列写 Mock worker 可不放，见 plan 12.7"
+    },
+    {
+      "id": "i-08",
+      "name": "Neon Auth 与第一个管理员（保留作测试与兜底登录）",
+      "where_to_get": "在 Neon 控制台启用 Neon Auth，创建合成测试用户；变量名以 Neon 官方文档为准【待验证】；E2 前用地基的一次性脚本把该用户绑定为管理员",
+      "budget_alert": "免费档含 6 万月活",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "NEON_AUTH_BASE_URL",
+          "NEON_AUTH_COOKIE_SECRET"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "NEON_AUTH_BASE_URL",
+          "NEON_AUTH_COOKIE_SECRET"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "用合成测试用户登录，并在 /debug 确认角色为管理员",
+        "expect": "登录成功且 /debug 显示管理员角色"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "Vercel 一列仅 manual-test 分支；变量名为占位，以 Neon 官方文档为准"
+    },
+    {
+      "id": "i-09",
+      "name": "Neon API 令牌（CI 用的数据库分支，可选）",
+      "where_to_get": "建一个仅限测试项目的 API 令牌，用于每次 CI e2e 临时建删数据库分支【待验证：免费档分支额度】；没有则降级为命名空间加串行锁",
+      "budget_alert": "分支数量上限",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [
+          "NEON_API_TOKEN_TEST"
+        ],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "query_balance",
+        "what": "只读列出测试项目的数据库分支",
+        "read_only": true,
+        "expect": "reachable"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "令牌范围必须仅限测试项目"
+    },
+    {
+      "id": "i-10",
+      "name": "db-admin Environment",
+      "where_to_get": "GitHub 里新建 Environment db-admin，只允许 main；放测试库迁移角色连接串、只读体检角色连接串、测试资源标识（最小授权）",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": [
+          "NEON_MIGRATE_DATABASE_URL",
+          "NEON_ADVISOR_DATABASE_URL",
+          "NEON_PROJECT_ID"
+        ]
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在 Environment 设置确认只允许 main，并从 main 触发体检工作流看到连通",
+        "expect": "仅 main 可用且体检可连通"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 写 D1 查限制；E2 验迁移和体检"
+    },
+    {
+      "id": "i-11",
+      "name": "Vercel Blob 测试 store（共 4 个：uploads、previews、samples-private 为私有；samples-public 经我们自己的路由读取）",
+      "where_to_get": "在 Vercel 建测试 store，分别取令牌；不要在自动预览放存储令牌",
+      "budget_alert": "Pro 含 5 GB，超出按量；用量告警",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "BLOB_READ_WRITE_TOKEN"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "BLOB_READ_WRITE_TOKEN"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "直传一张 8 MB 的图再经服务端读回",
+        "expect": "上传成功且读回内容一致"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 服务器列写按需，但 plan 12.7 规定 mock-worker 不持有存储高权限令牌，故不登记 server_env_file；Vercel 一列仅 manual-test 分支；各 store 的变量名待地基在环境清单中定"
+    },
+    {
+      "id": "i-12",
+      "name": "云服务器（D1 范围）",
+      "where_to_get": "A1 开机；检查管理用户与 agent 都能 ssh；服务器环境文件权限 600",
+      "budget_alert": "月租、续费、磁盘；清理已推送且结束的旧 worktree",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "file_perm",
+        "path": "~/secrets/project-name.env.local",
+        "expect_mode": "600"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "路径中的项目名为占位；ssh 登录另需人工确认"
+    },
+    {
+      "id": "i-13",
+      "name": "机器账号（A1、D3 范围）",
+      "where_to_get": "main-lock 生效后邀请机器账号，给 Write；经典令牌 repo 范围、无 workflow；服务器上以 agent 执行 gh auth login --with-token",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [
+          "MACHINE_ACCOUNT_TOKEN"
+        ],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "gh_api_read",
+        "api_path": "/user",
+        "method": "GET",
+        "expect_status": 200,
+        "expect": "以机器账号身份读到自己的用户信息"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "credential_scopes": [
+        "repo"
+      ],
+      "notes": "md 写 A1 验登录，E3 验无绕过权；MACHINE_ACCOUNT_TOKEN 是逻辑名，实际是 gh 登录态"
+    },
+    {
+      "id": "i-14",
+      "name": "AI 命令行登录（A1、D3 范围）",
+      "where_to_get": "在服务器以 agent 登录干活和审查两款工具（审查与写计划不同模型家族）",
+      "budget_alert": "模型费用限额",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [
+          "AGENT_CLI_LOGIN"
+        ],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在服务器以 agent 运行两款命令行的无界面任务并读文档提交",
+        "expect": "两款均可用且未要求重新登录"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "AGENT_CLI_LOGIN 是逻辑名，不是环境变量"
+    },
+    {
+      "id": "i-15",
+      "name": "Cezar 驾驶舱（A1、D3 范围）",
+      "where_to_get": "安装固定版本；服务以 agent 运行；仅经 Tailscale 或 IP 白名单访问；口令另存密码管理器",
+      "budget_alert": "单任务预算",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [
+          "CEZAR_SERVICE_PASSPHRASE"
+        ],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "手机和电脑各登录驾驶舱一次",
+        "expect": "两端均登入成功且服务身份为 agent"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "CEZAR_SERVICE_PASSPHRASE 是逻辑名；md 写 A1 验证，A1 不在枚举内，主检查放 D3"
+    },
+    {
+      "id": "i-16",
+      "name": "运维通知渠道（A1 范围，与应用的测试 bot 是两条不同链路）",
+      "where_to_get": "用 @BotFather 建 bot，取自己的 chat_id；设 CEZ_WORKFLOW_WEBHOOKS=1",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [
+          "NOTIFY_BOT_TOKEN",
+          "NOTIFY_CHAT_ID"
+        ],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "向自己的 chat_id 发一条测试消息",
+        "expect": "手机收到测试消息"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "NOTIFY_BOT_TOKEN、NOTIFY_CHAT_ID 是逻辑名；md 写 A1 验证，主检查放 D3"
+    },
+    {
+      "id": "i-17",
+      "name": "腾讯云香港托管中转（/cn 入口）",
+      "where_to_get": "开通腾讯云账号与香港节点服务器；装反向代理并按 tools/relay 模板配置（地基交付后）；证书用免费证书；转发 X-Forwarded 头；默认在中转注入放行头（放行密钥只存中转环境变量）；规格、价格、备案要求未核实",
+      "budget_alert": "服务器月租、流量费；用量告警",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "经中转域名打开 /cn 并完成预览与下单页",
+        "expect": "中转可用且中转机器上没有应用密钥"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "中转机器只由你登录，worker 不碰；md 写 W-13 实测"
+    },
+    {
+      "id": "s-01",
+      "name": "Stripe 沙箱（支付）",
+      "where_to_get": "邮箱注册即可（沙箱不需认证）；取沙箱密钥；用 Stripe CLI listen 本地转发 Webhook；固定回调地址为 manual-test 分支稳定预览域名加路径；每个回调端点有各自的签名 secret",
+      "budget_alert": "沙箱不产生真实费用；仍设调用配额",
+      "callback_url": "/api/webhooks/stripe",
+      "placements": {
+        "local_env_local": [
+          "STRIPE_SECRET_KEY",
+          "STRIPE_WEBHOOK_SECRET"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "STRIPE_SECRET_KEY",
+          "STRIPE_WEBHOOK_SECRET"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "建一个测试 PaymentIntent，再用测试事件打回调并检查验签",
+        "expect": "测试支付成功且错误签名被拒"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "Vercel 一列仅 manual-test 分支；md 写 D1 配置、E3 最小真实链路"
+    },
+    {
+      "id": "s-02",
+      "name": "Telegram 测试 bot（应用异常提醒，与 i-16 分开）",
+      "where_to_get": "另建一个 bot；取你自己的 chat_id；只发到这个固定目标",
+      "budget_alert": "限流远高于需求",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "APP_TELEGRAM_BOT_TOKEN",
+          "APP_TELEGRAM_CHAT_ID"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "APP_TELEGRAM_BOT_TOKEN",
+          "APP_TELEGRAM_CHAT_ID"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在 manual-test 触发一次异常扫描并看手机",
+        "expect": "收到一条只含订单编号和状态的消息"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "Vercel 一列仅 manual-test 分支"
+    },
+    {
+      "id": "s-03",
+      "name": "生图 API（样图生成）",
+      "where_to_get": "在 w-11 选定一家后开账号；取 key；设月度上限",
+      "budget_alert": "月度调用与金额上限放 settings，默认值宽松；超额停止并通知",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "IMAGE_GEN_API_KEY"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "IMAGE_GEN_API_KEY"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "query_balance",
+        "what": "查询所选厂商的剩余额度",
+        "read_only": true,
+        "expect": "reachable"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "Vercel 一列仅 manual-test 分支；md 写 content-library 验收（人工窗口）"
+    },
+    {
+      "id": "s-04",
+      "name": "LLM（文案、翻译、回译，运行时）",
+      "where_to_get": "开一家账号（模型 ID 走配置，可换）；回译要和翻译分开调用",
+      "budget_alert": "月度上限同上",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "LLM_API_KEY"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "LLM_API_KEY"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "query_balance",
+        "what": "查询所选厂商的剩余额度",
+        "read_only": true,
+        "expect": "reachable"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "Vercel 一列仅 manual-test 分支"
+    },
+    {
+      "id": "s-05",
+      "name": "上传图审核（首期默认关闭）",
+      "where_to_get": "现在不用配；接收真实买家数据前至少打开免费的 OpenAI Moderation；Google Vision 默认关",
+      "budget_alert": "免费额度之外不自动付费",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "打开前用一张测试图调用审核并得到判定",
+        "expect": "得到通过、拒绝或拿不准之一"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "首期关闭，无 key；打开时需新增变量名并重新转换"
+    },
+    {
+      "id": "s-06",
+      "name": "CryptoPay 评估（自托管，评估通过才启用）",
+      "where_to_get": "不用现在配；payments 的第一个任务评估许可证、维护情况、Solana 派生地址；通过才在服务器部署，并取测试网标识、公开派生材料、供应商验签配置；不要放私钥、助记词、主网凭据",
+      "budget_alert": "测试网无费用",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "评估任务产出的决策文件里写明结论和部署位置",
+        "expect": "评估通过或确认保持地址演示"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "评估通过后才有变量名，现在不登记落点"
+    },
+    {
+      "id": "s-07",
+      "name": "Resend（交易邮件，买域名后）",
+      "where_to_get": "w-07 完成后注册、绑定域名、配 DNS；之前邮件走 Mock",
+      "budget_alert": "免费档约每月 3000 封、每天 100 封【待核实】；超额是否停发待确认",
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "RESEND_API_KEY"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "RESEND_API_KEY"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "dns_resolve",
+        "domain": "<域名>",
+        "record_type": "TXT",
+        "expect_value": "<Resend 给出的验证记录>"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "Vercel 一列仅 manual-test 分支；买域名后才可验"
+    },
+    {
+      "id": "s-08",
+      "name": "PayPal 沙箱（可选，仅接口）",
+      "where_to_get": "不要求；想验证时在开发者后台建沙箱买卖双方",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [
+          "PAYPAL_SANDBOX_CLIENT_ID",
+          "PAYPAL_SANDBOX_CLIENT_SECRET"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "PAYPAL_SANDBOX_CLIENT_ID",
+          "PAYPAL_SANDBOX_CLIENT_SECRET"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "用沙箱买家账号完成一次测试付款",
+        "expect": "付款成功并收到结果"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "可选；Vercel 一列仅 manual-test 分支"
+    },
+    {
+      "id": "s-09",
+      "name": "Instagram 官方接口（首期不放令牌）",
+      "where_to_get": "首期走草稿包；等 w-08 完成后再评估官方接口",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认首期没有任何发布令牌被配置",
+        "expect": "没有 Instagram 发布令牌"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "非本期"
+    },
+    {
+      "id": "s-10",
+      "name": "任务路由与样板签名密钥",
+      "where_to_get": "自己生成随机值：JOBS_SHARED_SECRET 保护 /api/jobs/run，样板 HMAC 密钥；CRON_SECRET 本期不配（无 Production 部署）",
+      "budget_alert": null,
+      "callback_url": "/api/webhooks/sample",
+      "placements": {
+        "local_env_local": [
+          "JOBS_SHARED_SECRET",
+          "SAMPLE_WEBHOOK_HMAC_SECRET"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "JOBS_SHARED_SECRET",
+          "SAMPLE_WEBHOOK_HMAC_SECRET"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "http_status",
+        "base": "preview_url",
+        "url_path": "/api/jobs/run",
+        "method": "GET",
+        "expect_status": 401
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "无密钥访问应返回 401；Vercel 一列仅 manual-test 分支"
+    },
+    {
+      "id": "s-11",
+      "name": "稻米支付应用（DEMO 资产，阶段 A）",
+      "where_to_get": "等 w-03；在稻米开发者页面登记应用，返回地址为 manual-test 稳定预览域名加 /rice/return；取应用 ID、收款钱包、应用密钥；没有回调，靠跳回查询加定时对账",
+      "budget_alert": "DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效",
+      "callback_url": "/rice/return",
+      "placements": {
+        "local_env_local": [
+          "RICE_API_BASE_URL",
+          "RICE_CHECKOUT_ORIGIN",
+          "RICE_POINT_ID",
+          "RICE_PAYMENT_KEY",
+          "RICE_RETURN_URL",
+          "RICE_ASSET_KIND"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "RICE_API_BASE_URL",
+          "RICE_CHECKOUT_ORIGIN",
+          "RICE_POINT_ID",
+          "RICE_PAYMENT_KEY",
+          "RICE_RETURN_URL",
+          "RICE_ASSET_KIND"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "建一个最小金额订单再查询状态，并走一遍收银页与跳回",
+        "expect": "订单可创建、可查询，跳回后核对通过"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "RICE_ASSET_KIND 为 demo；ALLOW_REAL_RICE 不进任何落点，只能人工在阶段 B 设置；Vercel 一列仅 manual-test 分支"
+    },
+    {
+      "id": "s-12",
+      "name": "Semi OAuth 应用（后台登录：管理员、师傅）",
+      "where_to_get": "在 Semi 的应用注册页创建应用，回调地址为中转域名加 /auth/semi/callback，注册、授权、换令牌三处必须完全一致；scope 为 openid profile；取 client_id 与 client_secret；把管理员和师傅的 issuer 与 sub 登记进后台名单",
+      "budget_alert": null,
+      "callback_url": "/auth/semi/callback",
+      "placements": {
+        "local_env_local": [
+          "SEMI_FRONTEND_URL",
+          "SEMI_ISSUER",
+          "SEMI_CLIENT_ID",
+          "SEMI_CLIENT_SECRET",
+          "SEMI_REDIRECT_URI"
+        ],
+        "server_env_file": [],
+        "vercel_preview": [
+          "SEMI_FRONTEND_URL",
+          "SEMI_ISSUER",
+          "SEMI_CLIENT_ID",
+          "SEMI_CLIENT_SECRET",
+          "SEMI_REDIRECT_URI"
+        ],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "server_env_file",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "管理员与一位师傅各用真实 Semi 账号登录一次",
+        "expect": "两人都能进入后台且未登记账号被拒绝"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "Vercel 一列仅 manual-test 分支；md 写 admin 人工实测"
+    },
+    {
+      "id": "m-01",
+      "name": "GitHub 账号前提",
+      "where_to_get": "确认私有仓库有 GitHub Pro，或改为公开",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认账号前提结论",
+        "expect": "私有有 Pro 或仓库已公开"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：B1（项目已在开）与 i-01"
+    },
+    {
+      "id": "m-02",
+      "name": "Settings → General",
+      "where_to_get": "开 Allow auto-merge、squash 和 merge commit；合并后自动删功能分支",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在仓库设置页逐项核对",
+        "expect": "三个合并选项与自动删分支均已开启"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：D2"
+    },
+    {
+      "id": "m-03",
+      "name": "推 main 并建 main-lock、production-lock",
+      "where_to_get": "D2 推完文档后先建，D3 邀请机器账号前确认 Active",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在规则集页确认两条规则",
+        "expect": "两条规则均为 Active"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：D2"
+    },
+    {
+      "id": "m-04",
+      "name": "把可信侧文件单独推到 main",
+      "where_to_get": "migrate.yml、guard.yml、protected-paths.txt、迁移依赖（plan 12.2 第 1 步）",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "核对推送的确切提交",
+        "expect": "可信侧文件已在 main"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：E2"
+    },
+    {
+      "id": "m-05",
+      "name": "Vercel：导入仓库、放行密钥、manual-test 分支变量",
+      "where_to_get": "用 tools/vercel-env/sync.sh 配分支变量；生产分支暂设 production",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "用脚本的列表模式核对变量名与分支，不显示值",
+        "expect": "manual-test 分支有所需变量名"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：D1 与地基交付后"
+    },
+    {
+      "id": "m-06",
+      "name": "db-admin Environment",
+      "where_to_get": "限定只允许 main",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在 Environment 设置页核对",
+        "expect": "仅 main 可用"
+      },
+      "verify_step": "D1",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：D1"
+    },
+    {
+      "id": "m-07",
+      "name": "integration 规则集",
+      "where_to_get": "E3 新建",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "在规则集页核对",
+        "expect": "规则按 B.6 生效"
+      },
+      "verify_step": "E3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：E3"
+    },
+    {
+      "id": "m-08",
+      "name": "复制阿拉伯语规则到 docs/rtl/",
+      "where_to_get": "复制 arabic-rtl-skill 的 SKILL.md 与 references 的 web.md、copy.md、numbers-dates.md；我先读过内容再让你放；第三方文字，非可执行代码",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "确认 docs/rtl/ 下四个文件已存在",
+        "expect": "四个文件齐全"
+      },
+      "verify_step": "D3",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：派单前"
+    },
+    {
+      "id": "m-09",
+      "name": "每个迁移任务",
+      "where_to_get": "核对确切提交，合入 main，从 main 触发 migrate.yml，再把 main 合进 integration，全量 e2e 通过（plan 12.1）",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "按 plan 12.1 四步逐项确认",
+        "expect": "迁移已执行一次且 integration 的 e2e 通过"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：每个 schema-m 任务"
+    },
+    {
+      "id": "m-10",
+      "name": "首位管理员绑定",
+      "where_to_get": "控制台创建合成测试用户；地基的一次性脚本写入后台名单",
+      "budget_alert": null,
+      "callback_url": null,
+      "placements": {
+        "local_env_local": [],
+        "server_env_file": [],
+        "vercel_preview": [],
+        "github_repo_secrets": [],
+        "github_environment_db_admin": []
+      },
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "用该用户登录并在 /debug 看角色",
+        "expect": "角色为管理员"
+      },
+      "verify_step": "E2",
+      "status": "not_started",
+      "evidence": null,
+      "notes": "md 的验证步骤：E2 前"
+    }
+  ],
+  "manual_only": [
+    {
+      "id": "h-01",
+      "name": "真实收款：收款主体、PayPal 商家账号或 Stripe 账号激活、条款与退换政策、生产 Neon 项目与 Blob store、生产密钥",
+      "where_to_get": "真实资金，不可逆；在 G2 满足 plan-draft.md 8.6 全部启用条件后由你亲手配置",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "真实资金，不可逆。"
+    },
+    {
+      "id": "h-02",
+      "name": "加密货币主网与真实收款",
+      "where_to_get": "链上转账无法撤回；本期无主网入口；单独立项",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "链上转账无法撤回。"
+    },
+    {
+      "id": "h-03",
+      "name": "阶段 B：真实稻米加真实发货",
+      "where_to_get": "积分扣减不可逆且是真实订单；需要你亲手设 ALLOW_REAL_RICE、RICE_ASSET_KIND 为 real、真实应用与密钥；满足真实收款启用条件并单独评审后",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "积分扣减不可逆。"
+    },
+    {
+      "id": "h-04",
+      "name": "Instagram 真实发布与官方接口令牌",
+      "where_to_get": "发布后无法完全收回；w-08 完成后评估；首期你手动发布并在系统登记",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "发布后无法完全收回。"
+    },
+    {
+      "id": "h-05",
+      "name": "把 Vercel 生产分支切回 main、撤销旧放行密钥并重配",
+      "where_to_get": "放行密钥是项目级的（plan 12.4）；G2 操作",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "涉及生产分支切换。"
+    },
+    {
+      "id": "h-06",
+      "name": "真实 Cron 联调与 CRON_SECRET",
+      "where_to_get": "本期无 Production 部署；上线前（G2 前置项）",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "涉及生产部署。"
+    },
+    {
+      "id": "h-07",
+      "name": "公开站点、取消 noindex、对外邮件与客户通知",
+      "where_to_get": "公开内容、给真实用户发消息；满足启用条件后",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "对外公开且不可收回。"
+    },
+    {
+      "id": "h-08",
+      "name": "买家上传图的物理删除（含撤回请求）",
+      "where_to_get": "删数据必须由你确认；由后台待你确认删除项触发",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "删数据不可恢复。"
+    },
+    {
+      "id": "h-09",
+      "name": "开启上传图审核（接收真实买家数据前）",
+      "where_to_get": "放宽数据可见范围前的必要控制",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "涉及放宽数据可见范围前的控制。"
+    },
+    {
+      "id": "h-10",
+      "name": "设置 ALLOW_REAL_RICE",
+      "where_to_get": "与 ALLOW_MAINNET 同类的闸；只能你手动设；worker、CI、预览、manual-test 一律不设；阶段 B",
+      "budget_alert": null,
+      "unattended_use": false,
+      "forbidden_placements": [
+        "local_env_local",
+        "server_env_file",
+        "vercel_preview",
+        "github_repo_secrets",
+        "github_environment_db_admin",
+        "git_repository"
+      ],
+      "smoke": {
+        "type": "manual",
+        "how_to_confirm": "由你本人在对应阶段亲手操作并留下记录",
+        "expect": "操作完成并有记录，无人值守运行中不使用"
+      },
+      "status": "not_started",
+      "evidence": null,
+      "notes": "真实资产闸。"
+    }
+  ]
+}
