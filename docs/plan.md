@@ -913,7 +913,7 @@
 - 首期订单的"退款"本来就只记录标记；真实链上退款只发生在测试网。
 
 **15.10.6 密钥策略**
-服务器和任何自动环境**不放主网私钥或助记词**（B.7 与"生产密钥和不可逆操作永远由你亲手做"的红线不变）。以后订单多了，先用多签过渡；云端密钥服务或托管签名服务另做评估，本期不做。
+服务器和任何自动环境**不放主网私钥或助记词**（B.7 与"生产密钥和不可逆操作永远由你亲手做"的红线不变）。以后订单多了，先用多签过渡；**云端密钥服务或托管签名服务已列入未来开发方向（`clarified-requirements.md` 第 14 节）**，先做威胁评估，本期不做。
 
 **15.10.7 表与路径（`modules.json` 已同步）**
 `payments` 板块自带迁移，创建 `crypto_assets`（白名单）、`crypto_quotes`（订单、链、资产、金额、尾数、地址、退款方式与退款地址、有效期、状态）、`crypto_submissions`（`tx_hash` 唯一）、`crypto_refunds`（待签名/已退款、交易哈希、批准人）。`crypto_demo_addresses` 取消。用户页在 `src/app/[region]/pay/**`，审批页在 `src/app/admin/payments/**`。**地基新增适配器接口 `chain-verifier`**（mock 返回夹具交易；真实实现在 `src/features/payments/adapters/` 用公共 RPC 查单笔交易）。
