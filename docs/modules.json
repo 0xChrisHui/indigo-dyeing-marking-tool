@@ -1,368 +1,267 @@
 {
-  "version": 3,
-  "note": "C3 第 3 版（含 D-A～D-C 与稻米/国内渠道变更，plan.md 第 14 节）。提交脚本与 guard 必读字段：id、kind、depends_on、writable、base。",
-  "batches": {
-    "b0": "地基与迁移任务一",
-    "b1": "批次 1（迁移任务二在批次 1 末，由你核对后触发）",
-    "b2": "批次 2（迁移任务三在批次 2 末）",
-    "b3": "批次 3",
-    "b4": "批次 4",
-    "bz": "最后整理轮"
-  },
-  "glob_semantics": "writable 是 glob：`**` 匹配任意层级，`*` 匹配单层；方括号 `[region]` 与圆括号 `(legal)` 按字面字符匹配，不是正则字符类或分组。",
-  "glob_examples": {
-    "allow": [
-      "src/app/[region]/page.tsx (storefront)",
-      "src/app/[region]/(legal)/terms/page.tsx (storefront)",
-      "src/app/[region]/(info)/about/page.tsx (seo-geo)"
-    ],
-    "reject": [
-      "src/app/[region]/layout.tsx (任何板块，归地基)",
-      "src/app/[region]/checkout/page.tsx (storefront，归 checkout)",
-      "src/lib/contracts/order.ts (module 类任务，归 schema/foundation)"
-    ]
-  },
-  "switch_rule": "每个 module 只允许把自己的 switch_file 从 false 改为 true；返修时保持 true；不得改其他板块的开关。",
-  "task_types": {
-    "foundation": "分支 stage-0，base=main，工作流 foundation-delivery，由你合入 main",
-    "schema": "分支 schema/<id>，base=main，只改 writable 列出的路径，由你核对确切提交后合入并手动触发 migrate.yml；交接顺序见 plan.md 12.1",
-    "module": "分支 module/<id>，base=integration，squash 合入",
-    "fix": "分支 fix/<板块ID>-<序号>，base=integration，沿用所属板块的 writable；同一板块同一时间只允许一个 fix 分支，或合并为同一 PR",
-    "report": "分支 report/<批次ID>，base=integration，writable=docs/run-report.md；批次 ID 取 batches 的键，不用日期",
-    "template": "分支 module/template-final，单线程，只依赖台账里已交付的板块",
-    "suspended": "（本项目当前没有悬置板块；类型保留）"
-  },
-  "report_paths": [
-    "docs/run-report.md"
-  ],
-  "handover_registry": "每批交接时由你登记：每个板块为 delivered / skipped / pending。skippable=true 的板块可登记为 skipped；skippable=false 的板块未交付时，依赖它的任务不得开工。template-final 的输入由该台账生成，并在报告中列出未交付项。",
+  "version": 4,
+  "note": "与模板 template-v1 的 .ai/bin/batch-state.mjs 和 .github/scripts/guard.mjs 对账后的版本。校验函数只读 id、dependsOn、writablePaths，其余字段（name、owns）供人阅读。迁移由各板块自带（supabase/migrations/<14位时间戳>_<板块ID>_<名称>.sql），不再有中央迁移任务。详见 plan.md 第 15 节。",
   "modules": [
     {
       "id": "foundation",
       "name": "板块 0：地基",
-      "kind": "foundation",
-      "batch": "b0",
-      "base": "main",
-      "depends_on": [],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": null,
-      "writable": [
+      "dependsOn": [],
+      "writablePaths": [
         "**"
-      ]
-    },
-    {
-      "id": "schema-m1",
-      "name": "迁移任务一",
-      "kind": "schema",
-      "batch": "b0",
-      "base": "main",
-      "depends_on": [
-        "foundation"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": null,
-      "writable": [
-        "db/migrations/**",
-        "db/seed.sql",
-        "src/lib/database.types.ts",
-        "src/lib/contracts/**",
-        "e2e/fixtures/**"
+      "owns": [
+        "regions",
+        "country_region_map",
+        "settings",
+        "shipping_rates",
+        "product_weights",
+        "products",
+        "product_prices",
+        "profiles",
+        "profile_identities",
+        "audit_log",
+        "tasks",
+        "notifications_outbox",
+        "rate_limits",
+        "uploads",
+        "sample_designs"
       ]
     },
     {
       "id": "storefront",
       "name": "独立站外壳与商品页",
-      "kind": "module",
-      "batch": "b1",
-      "base": "integration",
-      "depends_on": [
-        "schema-m1"
+      "dependsOn": [
+        "foundation"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": "e2e/acceptance/delivered/storefront.json",
-      "writable": [
+      "writablePaths": [
         "src/app/[region]/page.tsx",
         "src/app/[region]/products/**",
         "src/app/[region]/(legal)/**",
         "src/app/[region]/contact/**",
         "src/features/storefront/**",
+        "supabase/migrations/*_storefront_*.sql",
         "e2e/features/storefront/**",
         "docs/decisions/storefront.md"
+      ],
+      "owns": [
+        "contact_messages"
       ]
     },
     {
       "id": "customize",
       "name": "图案定制与预览",
-      "kind": "module",
-      "batch": "b1",
-      "base": "integration",
-      "depends_on": [
-        "schema-m1"
+      "dependsOn": [
+        "foundation"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": "e2e/acceptance/delivered/customize.json",
-      "writable": [
+      "writablePaths": [
         "src/app/[region]/customize/**",
         "src/app/api/customize/**",
         "src/features/customize/**",
+        "supabase/migrations/*_customize_*.sql",
+        "src/features/customize/jobs.ts",
         "e2e/features/customize/**",
         "docs/decisions/customize.md"
+      ],
+      "owns": [
+        "previews",
+        "moderation_reviews"
       ]
     },
     {
       "id": "content-library",
       "name": "样图库、文案库与 meme 存档工具",
-      "kind": "module",
-      "batch": "b1",
-      "base": "integration",
-      "depends_on": [
-        "schema-m1"
+      "dependsOn": [
+        "foundation"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": "e2e/acceptance/delivered/content-library.json",
-      "writable": [
+      "writablePaths": [
         "src/app/admin/library/**",
         "src/app/api/admin/library/**",
         "src/app/api/library/**",
         "src/features/content-library/**",
         "tools/meme-archive/**",
+        "supabase/migrations/*_content-library_*.sql",
+        "src/features/content-library/jobs.ts",
         "e2e/features/content-library/**",
         "docs/decisions/content-library.md"
-      ]
-    },
-    {
-      "id": "schema-m2",
-      "name": "迁移任务二",
-      "kind": "schema",
-      "batch": "b1",
-      "base": "main",
-      "depends_on": [
-        "customize",
-        "content-library"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": null,
-      "writable": [
-        "db/migrations/**",
-        "db/seed.sql",
-        "src/lib/database.types.ts",
-        "src/lib/contracts/**",
-        "e2e/fixtures/**"
+      "owns": [
+        "copy_snippets",
+        "banned_terms"
       ]
     },
     {
       "id": "checkout",
       "name": "下单、订单与运费",
-      "kind": "module",
-      "batch": "b2",
-      "base": "integration",
-      "depends_on": [
-        "schema-m2",
+      "dependsOn": [
         "storefront",
         "customize"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": "e2e/acceptance/delivered/checkout.json",
-      "writable": [
+      "writablePaths": [
         "src/app/[region]/checkout/**",
         "src/app/[region]/orders/**",
         "src/app/api/orders/**",
         "src/app/api/shipping/**",
         "src/features/checkout/**",
+        "supabase/migrations/*_checkout_*.sql",
+        "src/features/checkout/jobs.ts",
         "e2e/features/checkout/**",
         "docs/decisions/checkout.md"
+      ],
+      "owns": [
+        "orders",
+        "order_items",
+        "order_events",
+        "order_tokens",
+        "cancellations"
       ]
     },
     {
       "id": "ig-drafts",
       "name": "Instagram 草稿包与登记",
-      "kind": "module",
-      "batch": "b2",
-      "base": "integration",
-      "depends_on": [
-        "schema-m2",
+      "dependsOn": [
         "content-library"
       ],
-      "optional_deps": [],
-      "skippable": true,
-      "switch_file": "e2e/acceptance/delivered/ig-drafts.json",
-      "writable": [
+      "writablePaths": [
         "src/app/admin/instagram/**",
         "src/app/api/admin/instagram/**",
         "src/app/api/jobs/instagram/**",
         "src/features/ig-drafts/**",
+        "supabase/migrations/*_ig-drafts_*.sql",
+        "src/features/ig-drafts/jobs.ts",
         "e2e/features/ig-drafts/**",
         "docs/decisions/ig-drafts.md"
-      ]
-    },
-    {
-      "id": "schema-m3",
-      "name": "迁移任务三",
-      "kind": "schema",
-      "batch": "b2",
-      "base": "main",
-      "depends_on": [
-        "checkout"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": null,
-      "writable": [
-        "db/migrations/**",
-        "db/seed.sql",
-        "src/lib/database.types.ts",
-        "src/lib/contracts/**",
-        "e2e/fixtures/**"
+      "owns": [
+        "ig_drafts",
+        "ig_publish_log"
       ]
     },
     {
       "id": "payments",
       "name": "支付",
-      "kind": "module",
-      "batch": "b3",
-      "base": "integration",
-      "depends_on": [
-        "schema-m3",
+      "dependsOn": [
         "checkout"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": "e2e/acceptance/delivered/payments.json",
-      "writable": [
+      "writablePaths": [
         "src/app/api/payments/**",
         "src/app/api/webhooks/cryptopay/**",
         "src/app/api/webhooks/stripe/**",
+        "src/app/admin/payments/**",
         "src/features/payments/**",
+        "supabase/migrations/*_payments_*.sql",
+        "src/features/payments/jobs.ts",
         "e2e/features/payments/**",
         "docs/decisions/payments.md"
+      ],
+      "owns": [
+        "payments",
+        "payment_events",
+        "crypto_demo_addresses"
       ]
     },
     {
       "id": "admin",
       "name": "商家后台与异常提醒",
-      "kind": "module",
-      "batch": "b3",
-      "base": "integration",
-      "depends_on": [
-        "schema-m3",
+      "dependsOn": [
         "checkout"
       ],
-      "optional_deps": [],
-      "skippable": false,
-      "switch_file": "e2e/acceptance/delivered/admin.json",
-      "writable": [
+      "writablePaths": [
         "src/app/admin/page.tsx",
         "src/app/admin/orders/**",
         "src/app/admin/settings/**",
         "src/app/admin/leads/**",
         "src/app/admin/withdrawals/**",
+        "src/app/auth/semi/**",
         "src/app/api/admin/orders/**",
         "src/app/api/admin/settings/**",
         "src/app/api/jobs/alerts/**",
         "src/features/admin/**",
-        "src/app/auth/semi/**",
+        "supabase/migrations/*_admin_*.sql",
+        "src/features/admin/jobs.ts",
         "e2e/features/admin/**",
         "docs/decisions/admin.md"
+      ],
+      "owns": [
+        "leads",
+        "forwarders",
+        "takedown_requests",
+        "auth_login_states",
+        "sessions"
       ]
     },
     {
       "id": "seo-geo",
       "name": "SEO/GEO 基础与说明页",
-      "kind": "module",
-      "batch": "b3",
-      "base": "integration",
-      "depends_on": [
+      "dependsOn": [
         "storefront",
         "content-library"
       ],
-      "optional_deps": [],
-      "skippable": true,
-      "switch_file": "e2e/acceptance/delivered/seo-geo.json",
-      "writable": [
+      "writablePaths": [
         "src/app/sitemap.ts",
         "src/app/robots.ts",
         "src/app/[region]/(info)/**",
         "src/features/seo-geo/**",
         "e2e/features/seo-geo/**",
         "docs/decisions/seo-geo.md"
-      ]
+      ],
+      "owns": []
     },
     {
       "id": "visual-fx",
       "name": "视觉增强效果",
-      "kind": "module",
-      "batch": "b4",
-      "base": "integration",
-      "depends_on": [
+      "dependsOn": [
         "storefront"
       ],
-      "optional_deps": [],
-      "skippable": true,
-      "switch_file": "e2e/acceptance/delivered/visual-fx.json",
-      "writable": [
+      "writablePaths": [
         "src/features/visual-fx/**",
         "public/fx/**",
         "e2e/features/visual-fx/**",
         "docs/decisions/visual-fx.md"
-      ]
+      ],
+      "owns": []
     },
     {
       "id": "rice-points",
-      "name": "稻米积分（悬置）",
-      "kind": "module",
-      "batch": "b4",
-      "base": "integration",
-      "depends_on": [
-        "schema-m3",
+      "name": "稻米积分（阶段 A：DEMO 内测，仅 /cn）",
+      "dependsOn": [
         "payments"
       ],
-      "optional_deps": [],
-      "skippable": true,
-      "switch_file": "e2e/acceptance/delivered/rice-points.json",
-      "writable": [
+      "writablePaths": [
         "src/app/api/rice/**",
         "src/app/[region]/rice/**",
         "src/features/rice-points/**",
-        "e2e/features/rice-points/**",
         "docs/modules/rice-points.md",
+        "supabase/migrations/*_rice-points_*.sql",
+        "src/features/rice-points/jobs.ts",
+        "e2e/features/rice-points/**",
         "docs/decisions/rice-points.md"
+      ],
+      "owns": [
+        "rice_intents"
       ]
     },
     {
       "id": "template-final",
-      "name": "可复用模板",
-      "kind": "template",
-      "batch": "bz",
-      "base": "integration",
-      "depends_on": [
+      "name": "可复用模板（最后整理轮）",
+      "dependsOn": [
         "storefront",
         "customize",
         "content-library",
         "checkout",
-        "payments",
-        "admin"
-      ],
-      "optional_deps": [
         "ig-drafts",
-        "rice-points",
+        "payments",
+        "admin",
         "seo-geo",
-        "visual-fx"
+        "visual-fx",
+        "rice-points"
       ],
-      "skippable": false,
-      "switch_file": "e2e/acceptance/delivered/template-final.json",
-      "writable": [
+      "writablePaths": [
         "config/**",
         "docs/template-guide.md",
+        "e2e/features/template-final/**",
         "docs/decisions/template-final.md"
       ],
-      "single_thread": true
+      "owns": []
     }
   ]
 }

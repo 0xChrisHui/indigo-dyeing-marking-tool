@@ -785,3 +785,89 @@
 |---|---|---|
 | 简繁切换 | 加一个按钮就好 | 14.4、14.8、`acceptance-script.md` |
 | 乡建身份登录 | **本期不做，乡建只接入稻米**（你的决定） | 14.11 |
+
+
+---
+
+## 15. 与模板对账后的修订（第 4 版，**冲突时以本节为准，取代下列旧规则**）
+
+> **来源：** 2026-11-28 读了 `main` 上 `template-v1` 带来的 `.ai/bin/*`、`.github/workflows/*`、`.github/scripts/*`、`.github/protected-paths.txt` 的**代码**，并用模板自己的校验函数实测。此前写第 0～14 节时我**没有先盘点模板**，这是疏漏。下面每条结论都有代码位置，**读自代码、未在真实运行中验证的标【待验证】**。
+
+### 15.1 取代关系
+
+| 被取代的旧规则 | 原因（代码依据） | 新规则 |
+|---|---|---|
+| 0.3、12.1、12.9、4.12 的**三个中央迁移任务** `schema-m1/m2/m3` 与 `db/` 目录 | `guard.mjs` 的 `branchOwner` 只认 `stage-0`、`module/<id>`、`fix/<id>-<n>`，`schema/<id>` 分支会被拒；迁移路径写死 `supabase/migrations/`（`guard.mjs:15`、`migrate-schema.mjs:11`）；`trusted-release.mjs:106` 对无法识别的合入直接报错。实测见 15.6 | **迁移由各板块自带**（15.2）。去掉全部 `schema-m*` 任务；目录保持 `supabase/`（只是目录名，与 Neon 无关，**反转** `plan.md` 0.2 偏离项 ③） |
+| 第 1 节的批次 b0～b4、"批次之间由你合并迁移 PR 并启动下一批" | 模板的"批次"只是 `submit-modules.sh <批次ID>` 的运行标识，一次提交整张依赖图；板块按 `dependsOn` 自动放行 | **F1 一次提交整个计划**，没有批次间人工步骤；`modules.json` 不再有批次字段 |
+| 12.10 的 `kind`、`skippable`、`optional_deps`、交接台账 `handover_registry`、`report/<批次ID>` 分支名 | `readPlan`/`verifyModules` 只读 `id`、`dependsOn`、`writablePaths`（`batch-state.mjs:17-34`）；`guard.mjs` 的报告分支是 `report/YYYY-MM-DD` | 一律不用。板块失败时，依赖它的下游由模板自动标"跳过"（手册 3.5.3） |
+| 12.9 的"迁移表字段映射、`admin` 已付未确认 fixture 放 `schema-m3`" | 同上 | 各板块在自己的迁移里建自己的表；fixture 见 15.4 |
+| 12.8、12.16 里的任务注册文件名 `src/features/<id>/tasks.ts` | 模板约定的共享入口是 **`src/features/<id>/jobs.ts`**（`guard.mjs:17` 的 `sharedEntry`），必须在所属板块的 `writablePaths` 里**逐字列出**，且恰好一个板块拥有 | 改名为 `jobs.ts` |
+| 12.12 里要求 D3 **新写**的"待对账"终态、台账、重启恢复、超时 | 模板已有：台账 `~/cezar-state/<项目>/<批次>.json`、`reconcile` 状态与原因、重启恢复通知、总时限 12 小时（`batch-state.mjs:8,132-148`、`submit-modules.mjs`） | D3 改为**核对与适配**，不重写（见 15.7） |
+
+### 15.2 迁移与表归属（模板规则）
+
+- **路径与命名：** `supabase/migrations/<14 位 UTC 时间戳>_<板块ID>_<名称>.sql`；板块 ID 必须出现在文件名里，且该路径要落在该板块 `writablePaths` 内（`guard.mjs:80-85`）。每个板块的 `writablePaths` 因此含 `supabase/migrations/*_<板块ID>_*.sql`。`supabase/seed.sql` 只属于地基。
+- **SQL 限制（`migrate-schema.mjs:20-137`，读自代码）：** 只接受**追加式**纯 SQL（建表、建索引、建策略、加列、加约束、开行级权限、对业务角色授权）；**每张表必须开启行级权限并有显式策略**；不得对 `public`、`anon`、`authenticated` 授权；不得跨 schema；已执行迁移只追加。
+- **自动应用：** 板块 PR 合入 `integration` 后，`integration-merged` → `migrate-integration.yml` **自动**把增量应用到测试库（`business_test`）并发布 `integration-schema` 状态；**只有地基首次建库（`migrate.yml` 的 `bootstrap-test`）需要你手动触发一次**。这就去掉了 F1 里全部的迁移人工步骤。
+- **数据库角色与 schema（模板约定）：** `test_migrator`（schema 属主）、`test_web`（应用运行时）、`test_worker`（任务）、schema `business_test`；`prod_*`、`business_prod` 对应生产。**远端的这些角色和 schema 要维护者事先创建**（`local-roles.sql` 第 1 行注释）→ 列入 D1。
+
+**表归属（每张表只有一个创建者；消费者必须在依赖链下游）：**
+
+| 创建者 | 表 |
+|---|---|
+| `foundation` | `regions`、`country_region_map`、`settings`、`shipping_rates`、`product_weights`、`products`、`product_prices`、`profiles`、`profile_identities`、`audit_log`、`tasks`、`notifications_outbox`、`rate_limits`、`uploads`、`sample_designs` |
+| `storefront` | `contact_messages` |
+| `customize` | `previews`、`moderation_reviews` |
+| `content-library` | `copy_snippets`、`banned_terms` |
+| `checkout` | `orders`、`order_items`、`order_events`、`order_tokens`、`cancellations` |
+| `ig-drafts` | `ig_drafts`、`ig_publish_log` |
+| `payments` | `payments`、`payment_events`、`crypto_demo_addresses` |
+| `admin` | `leads`、`forwarders`、`takedown_requests`、`auth_login_states`、`sessions` |
+| `rice-points` | `rice_intents` |
+| `seo-geo`、`visual-fx`、`template-final` | 无 |
+
+**`payments` 与 `admin` 并行但互不依赖：** 为避免 `admin` 读 `payments` 的表，**支付明细页由 `payments` 自己在 `src/app/admin/payments/**` 提供**（用地基的 `AdminAuth`），`admin` 只读 `orders`。
+
+### 15.3 `modules.json`（第 4 版，已用模板函数验证）
+
+- 字段只有 `id`、`dependsOn`、`writablePaths`（必需）与 `name`、`owns`（供人读）。依赖图：`foundation` → `storefront`、`customize`、`content-library` → `checkout`（storefront、customize）、`ig-drafts`（content-library）、`seo-geo`（storefront、content-library）、`visual-fx`（storefront）→ `payments`、`admin`（checkout）→ `rice-points`（payments）→ `template-final`（全部）。
+- **`template-final` 依赖全部板块**，所以任何一个板块失败它都会被跳过。这是有意的：它必须最后单独跑。跳过后你在 F2 修好，再通过驾驶舱手动提交一次 `module/template-final`。
+- `docs/modules.json` 本身在受保护路径里，只能经 PR 合入 `main`。
+
+### 15.4 受保护路径对板块的影响（`.github/protected-paths.txt`，读自文件）
+
+- `^src/lib/` **整体受保护**：板块不能改共享契约、适配器、数据库访问层。板块自己的适配器实现放 `src/features/<id>/adapters/`。
+- `^e2e/fixtures/` 受保护：**板块的测试夹具放 `e2e/features/<id>/fixtures/**`**。
+- `^supabase/` 受保护，但**迁移文件**在守卫里单独放行（追加、命名含板块 ID、在 `writablePaths` 内）。
+- `^src/features/[^/]+/jobs\.ts$` 受保护，但**所属板块逐字列出后**可改（共享入口规则）。
+- `^docs/modules.json$`、`^\.env\.example$`、`^\.gitignore$`、`^\.ai/`、`^\.github/` 受保护。
+
+### 15.5 地基必须交付的 Neon 适配（给 `foundation-delivery` 任务和 E2 维护者安装的清单，**读自代码、均【待验证】**）
+
+模板的 Supabase 绑定其实不深，要改的只有这几处：
+
+| 位置 | 现状 | 要做 |
+|---|---|---|
+| `migrate-schema.mjs:148-153` | 连接串必须来自 `SUPABASE_PROJECT_REF` 指定的 `*.pooler.supabase.com`，且只允许 `sslmode` 一个查询参数 | 改成按 `EXPECTED_DATABASE_HOST`（Neon 主机名）核对；**迁移用 direct 连接，应用用 pooled 连接** |
+| `migrate.yml`、`migrate-integration.yml` | 要求 `SUPABASE_DB_CA_CERT_BASE64` 非空并导出 CA 证书；用 `supabase gen types --db-url` 生成类型 | Neon 用公共 CA，去掉自定义证书要求；`supabase gen types --db-url` 能否对 Neon 工作【待验证，以 bootstrap-test 首次运行为准】 |
+| `db-advisors.yml` | 调用 `api.supabase.com/.../advisors/security` | 改为用只读体检角色直接查询：所有表是否开启行级权限、有无全放开策略、应用角色是否为属主或带 `BYPASSRLS`（见 12.13） |
+| 变量与密钥 | `SUPABASE_PROJECT_REF`、`SUPABASE_ACCESS_TOKEN`、`SUPABASE_DB_CA_CERT_BASE64` | 不配；保留 `TEST_MIGRATOR_DATABASE_URL`、`SCHEMA_DATABASE_URL`、`EXPECTED_DATABASE_HOST`、`MAINTAINER_GITHUB_LOGIN`、`REVIEWED_MIGRATION_SHA`，以及 e2e 的 `TEST_VERCEL_*` 五个变量 |
+| `supabase/setup-cli` | 工作流里装 Supabase CLI 仅为生成类型 | 若上面的类型生成可行就保留（只是个命令行工具），否则换 `pg-meta` 或 `kysely-codegen` 之类，另评估 |
+
+**这些 `.github/` 文件都在受保护路径里**，机器账号没有 `workflow` 权限，所以由地基放进 `stage0/github/`，**你**在 E2 动作 2～3 安装（与 12.2 一致）。
+
+### 15.6 验证记录（已执行）
+
+- 用模板的 `verifyModules`（`.ai/bin/batch-state.mjs`）跑**旧** `modules.json`（`main` 当前版本）→ **拒绝**："Invalid plan record for foundation"（字段名 `depends_on`/`writable` 不被识别）。
+- 用同一函数跑第 4 版 → **通过**（12 个板块，无环）。
+- 用模板守卫的 `checkChanges` 模拟板块 PR：自有路径加自有迁移加 `jobs.ts` 加开关 → **通过**；迁移文件名含他人板块 ID、改 `e2e/fixtures/`、改他人板块代码、`schema/<id>` 分支、板块 PR 指向 `main` → **全部被拒**。
+- **未验证：** 迁移 SQL 校验器对我们将来的 SQL 的实际行为、`supabase gen types` 对 Neon、`migrate-integration` 的自动应用、`submit-modules` 对新依赖图的实际放行。
+
+### 15.7 对 D3 的影响
+
+模板**已经带了**四张工作流图（`.ai/cezar/workflows/`）和 `.ai/bin/*`（含 `smoke.sh`、`submit-modules.sh`、`wait-checks.sh`、`automerge.sh`、`wait-merged.sh`、`ci-red.sh`、`setup-worktree.sh`、`delivery.sh` 等）。**`P-D3-write` 的"从零写"不再适用**：D3 改为①逐项核对这些文件与已装 Cezar 版本相符，②跑 `smoke.sh` 冒烟，③只对确实需要适配的地方改（例如 Neon），并说明理由。`setup-worktree.sh` 模板已有，地基只需核对。
+
+### 15.8 其他
+
+- **总时限 12 小时**写死在 `batch-state.mjs:8`（`terminalHours = 12`）。依赖链有 5 层，**我无法估计 12 小时够不够**；首夜观察后如需调整，要改这个受保护文件，走 PR 到 `main`。
+- 12.5 的 `required-tests.json`、12.3 的 `assert-target.ts`、12.7 的 `env.manifest.json` 仍由地基交付（它们不与模板冲突，但模板是否已有同类机制我**没读**：`.github/scripts/preview-evidence.mjs` 看起来与部署来源核对有关，地基任务开始前先读）。
