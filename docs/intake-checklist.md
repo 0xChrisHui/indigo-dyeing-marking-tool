@@ -40,7 +40,7 @@
 | I-04 | `integration` 规则集 | E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，**关闭**"合并前必须基于最新分支"，绕过名单只有你 | — | — | — | — | — | `manual-check`；E3 | 未开始 |
 | I-05 | Vercel 项目与套餐 | 浏览器导入仓库，**手选 Next.js 预设**，生产分支暂设为未创建的 `production`；**你已有 Pro**；核对 Pro 的并发构建数和用量费，按实测调 CI 时限；建专用分支 `manual-test` | — | — | 项目（单项目） | — | Vercel 用量费上限/告警 | `http-status`（空提交推一次，看部署记录，空仓库可失败）；D1 | 已配置（据你所说有 Pro，未验证项目） |
 | I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 未开始 |
-| I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；**不要建生产项目**（G2 才建） | 连接串（测试，仅服务端） | 连接串（测试，仅服务端；Mock worker 可不放，见 plan 12.7） | 仅 `manual-test` 分支 | — | Neon 免费档 1 GB/项目，不自动扣费；用量告警 | `api-auth`（最小查询）；D1 | 未开始 |
+| I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 12.7） | 应用角色连接串仅 `manual-test` 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用 | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证 |
 | I-08 | Neon Auth 与第一个管理员（**保留作测试与兜底登录**；管理员/师傅的主登录见 S-12） | 在 Neon 控制台启用 Neon Auth，创建合成测试用户；变量名以 Neon 官方文档为准（例如 `NEON_AUTH_BASE_URL`、`NEON_AUTH_COOKIE_SECRET`【待验证】）；E2 前用地基的一次性脚本把该用户绑定为 `profiles` 的管理员 | Auth 变量 | — | 仅 `manual-test` 分支 | — | 免费档含 6 万月活 | `login`；E2（`/debug` 管理员可用） | 未开始 |
 | I-09 | Neon API 令牌（CI 用的数据库分支，**可选**） | 建一个**仅限测试项目**的 API 令牌，用于每次 CI e2e 临时建/删数据库分支【待验证：免费档分支额度】；没有则降级为命名空间+串行锁 | — | — | — | Secrets（仅限测试项目） | 分支数量上限 | `api-auth`；E2 | 未开始 |
 | I-10 | `db-admin` Environment | GitHub 里新建 Environment `db-admin`，**只允许 `main`**；放测试库**迁移角色**连接串、**只读体检角色**连接串、测试资源标识（最小授权） | — | — | — | Environment `db-admin`（仅 `main`） | — | `api-auth`；D1 查限制；E2 验迁移和体检 | 未开始 |

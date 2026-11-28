@@ -217,10 +217,10 @@
         "record_type": "A",
         "expect_value": "<中转的公网地址>"
       },
-      "verify_step": "D1",
+      "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "买域名后；/cn 联调前"
+      "notes": "域名等待项；D1 不执行 DNS 冒烟，实际验证须在 /cn 中转联调前完成"
     },
     {
       "id": "w-08",
@@ -245,7 +245,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "确认账号已建并能登录",
+        "how_to_confirm": "登录 Instagram 专业账号，核对已关联的 Facebook 页面与 Meta 应用",
         "expect": "账号可登录"
       },
       "verify_step": "E3",
@@ -307,7 +307,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "确认是否提供了模型文件",
+        "how_to_confirm": "核对方巾、T 恤和帆布袋是否有可用的模型文件或多角度实拍，缺项记录所用通用模型",
         "expect": "已提供或确认使用通用模型"
       },
       "verify_step": "E3",
@@ -369,7 +369,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "确认运费口径与快递公司",
+        "how_to_confirm": "核对国内运费按全国统一每公斤 20 元计费，并记下实际承运的快递公司",
         "expect": "口径与快递公司已确认"
       },
       "verify_step": "E2",
@@ -568,7 +568,11 @@
       },
       "verify_step": "D1",
       "status": "configured",
-      "evidence": null,
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-28T12:16:39Z",
+        "summary": "Next.js 已关联仓库, 生产分支为 production, 有失败的部署记录, 预算待核对"
+      },
       "notes": "md 状态为已配置（据你所说有 Pro，未验证项目）；转换不是验证，不升档"
     },
     {
@@ -602,23 +606,25 @@
         "with_automation_bypass": true
       },
       "verify_step": "E2",
-      "status": "not_started",
-      "evidence": null,
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-28T12:18:30Z",
+        "summary": "Vercel 已创建项目放行凭据, GitHub Actions 已回读密钥名, E2 预览请求待验"
+      },
       "notes": "md 写 D1 配置、E2 用 CI 请求预览；风险见附录 B.7"
     },
     {
       "id": "i-07",
       "name": "Neon 测试项目（数据库）",
       "where_to_get": "新建测试项目，取连接串；不要建生产项目（G2 才建）",
-      "budget_alert": "Neon 免费档每项目 1 GB，不自动扣费；用量告警",
+      "budget_alert": "Neon Free 为零费用硬上限；每项目存储 1 GB 和每月计算 100 CU 小时；达到额度会限制使用",
       "callback_url": null,
       "placements": {
         "local_env_local": [
           "NEON_DATABASE_URL"
         ],
-        "server_env_file": [
-          "NEON_DATABASE_URL"
-        ],
+        "server_env_file": [],
         "vercel_preview": [
           "NEON_DATABASE_URL"
         ],
@@ -637,9 +643,13 @@
         "expect": "reachable"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "仅服务端使用；Vercel 一列仅 manual-test 分支，自动预览不放；md 服务器列写 Mock worker 可不放，见 plan 12.7"
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T12:41:31Z",
+        "summary": "三个角色均通过 TLS 登录, 仅本机和 manual-test 使用应用角色, Neon CLI 确认 Free 配额硬限制"
+      },
+      "notes": "仅服务端使用；当前 worker 使用 Mock，按 plan 12.7 不配置数据库凭据；Vercel 仅 manual-test 分支"
     },
     {
       "id": "i-08",
@@ -739,8 +749,12 @@
         "expect": "仅 main 可用且体检可连通"
       },
       "verify_step": "E2",
-      "status": "not_started",
-      "evidence": null,
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-28T12:39:10Z",
+        "summary": "迁移角色和只读体检角色已验证, 凭据和测试项目标识只在 db-admin, E2 工作流待验"
+      },
       "notes": "md 写 D1 查限制；E2 验迁移和体检"
     },
     {
@@ -803,8 +817,12 @@
         "expect_mode": "600"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T12:39:10Z",
+        "summary": "管理用户及 agent 均能 SSH 登录, 项目 Mock 环境文件权限为 600"
+      },
       "notes": "路径中的项目名为占位；ssh 登录另需人工确认"
     },
     {
@@ -1201,10 +1219,10 @@
         "record_type": "TXT",
         "expect_value": "<Resend 给出的验证记录>"
       },
-      "verify_step": "D1",
+      "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "Vercel 一列仅 manual-test 分支；买域名后才可验"
+      "notes": "域名验证后才执行真实发信验收，未就绪期间邮件走 Mock；Vercel 凭据仅限 manual-test"
     },
     {
       "id": "s-08",
@@ -1416,12 +1434,16 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "确认账号前提结论",
+        "how_to_confirm": "在 GitHub 仓库设置中核对可见性与规则集功能是否可用",
         "expect": "私有有 Pro 或仓库已公开"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T12:16:39Z",
+        "summary": "GitHub 仓库已公开, 规则集接口可用, production-lock 为 Active"
+      },
       "notes": "md 的验证步骤：B1（项目已在开）与 i-01"
     },
     {
@@ -1447,7 +1469,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "在仓库设置页逐项核对",
+        "how_to_confirm": "在仓库设置中逐项核对自动合并、squash、merge commit 和自动删除分支开关",
         "expect": "三个合并选项与自动删分支均已开启"
       },
       "verify_step": "D3",
@@ -1478,7 +1500,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "在规则集页确认两条规则",
+        "how_to_confirm": "在规则集页面核对 main-lock 和 production-lock 的目标分支及启用状态",
         "expect": "两条规则均为 Active"
       },
       "verify_step": "D3",
@@ -1509,7 +1531,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "核对推送的确切提交",
+        "how_to_confirm": "核对 main 上的确切提交包含迁移工作流、guard 工作流、受保护路径列表和迁移依赖",
         "expect": "可信侧文件已在 main"
       },
       "verify_step": "E2",
@@ -1544,8 +1566,12 @@
         "expect": "manual-test 分支有所需变量名"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-28T12:39:10Z",
+        "summary": "已关联仓库并配置放行, Neon 和 TARGET_KIND 仅用于 manual-test Preview, 其余变量待配"
+      },
       "notes": "md 的验证步骤：D1 与地基交付后"
     },
     {
@@ -1575,8 +1601,12 @@
         "expect": "仅 main 可用"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T12:16:39Z",
+        "summary": "GitHub db-admin 仅允许 main 分支"
+      },
       "notes": "md 的验证步骤：D1"
     },
     {
@@ -1602,7 +1632,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "在规则集页核对",
+        "how_to_confirm": "在规则集页面对照手册 B.6 核对 integration 的分支目标、限制和必过检查",
         "expect": "规则按 B.6 生效"
       },
       "verify_step": "E3",

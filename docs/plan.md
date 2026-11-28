@@ -483,6 +483,7 @@
 - **单个 Vercel 项目，用分支变量隔离真实沙箱凭据（你的决定）：**
   - **自动验收预览**（所有 PR 预览和 `integration` 预览）：**不注入任何第三方实测凭据**，适配器强制 Mock，应用记录当前适配器模式，e2e 断言**零真实外呼**。GitHub 的放行密钥只用于这类预览，永远只承载合成数据。
   - **人工实测预览**：专用分支 `manual-test`。真实沙箱凭据（Stripe 沙箱、Telegram 测试 bot、真实 Blob 大图、生图/LLM 等）通过 **Vercel 的分支级预览变量**只给这个分支，`TARGET_KIND=manual-test`；显式开启，限定目标、次数、金额或时长。
+  - **域名等待项**：D1 期间继续使用 Vercel 预览域名和 Mock 邮件，不向自动环境配置 Resend。W-07 必须在 `/cn` 中转联调前完成，S-07 在域名验证后再做真实发信联调。
   - **脚本化配置：** 地基交付本机工具 `tools/vercel-env/sync.sh`（加入受保护路径，**只在你的电脑上运行，不给 worker，不在服务器登录 `vercel`**）。它从你本机的私有文件 `local/vercel-env.txt`（已被 Git 排除）按行读取，对每个变量执行 `vercel env add <名称> --environment preview --git-branch manual-test --sensitive`，值用文件重定向传入（不经命令行、不进 shell 历史、不打印）；支持 `--list`（只列名称和分支，不显示值）和 `--remove`；要求 Vercel CLI ≥ 64.6.0（依据 [vercel env 文档](https://vercel.com/docs/cli/env)）。变量清单读自 `env.manifest.json` 的 `manual-test` 模式。
 - **放行密钥是整个项目级的（接受的风险）：** 手册 B.7 已接受"执行 PR 代码的 e2e 能读到放行密钥"；首期该密钥只放行永远只承载合成数据的预览。**G2（本期不做）若把同一项目切为正式站：先撤销旧放行密钥并确认失效，再按正式项目重新核验部署保护。** 回调 URL、请求头、trace、报告不得记录放行密钥（`secretlint` 与 e2e 报告扫描覆盖）。
 - **真实定时联调推迟到上线前：** Vercel Cron 只调用 Production 部署，而本期单项目的生产分支暂设为不存在的 `production`（D1），所以**本期没有 Production 部署，Cron 不会运行**。本期定时扫描只用**测试时钟入口**验证；真实 Cron 联调列为 G2 的前置项，不在本期自动验收里。
