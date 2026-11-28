@@ -872,19 +872,9 @@
 - **总时限 12 小时**写死在 `batch-state.mjs:8`（`terminalHours = 12`）。依赖链有 5 层，**我无法估计 12 小时够不够**；首夜观察后如需调整，要改这个受保护文件，走 PR 到 `main`。
 - 12.5 的 `required-tests.json`、12.3 的 `assert-target.ts`、12.7 的 `env.manifest.json` 仍由地基交付（它们不与模板冲突，但模板是否已有同类机制我**没读**：`.github/scripts/preview-evidence.mjs` 看起来与部署来源核对有关，地基任务开始前先读）。
 
-### 15.9 CryptoPay 评估结论（取代 4.6、1.1 里的"评估任务"与"评估通过才启用"）
+### 15.9 加密货币：不采用 CryptoPay（2026-11-29 决定，取代 4.6、第 6/7 节、12.7、14 里所有 CryptoPay 的写法）
 
-完整评估见 `docs/cryptopay-evaluation.md`（Codex 静态阅读源码，未运行）。
-
-- **结论：** **仅测试网演示——有条件合适；将来接真实资金——当前版本不宜采用。** 本期采用，**评估任务从 `payments` 板块删除**（已完成），F1 里不再有"评估后现场配置"的步骤。
-- **不宜接真实资金的原因（写入启用条件，H-02 重新选型）：** 已确认转账不再做持续重组校验，`paid` 不会回退；静态地址按金额区分，金额会在报价关闭后复用，迟付可能记到别的订单；Solana 和 Devnet USDC 只能用静态地址。
-- **部署（D1，由你做；详见 D1 交接文档）：** 独立隔离环境（不放 Cezar 服务器），先改全部默认凭据（默认管理员口令、数据库口令、已知的 `APP_SECRET` 回退值），`APP_ENV=production` + HTTPS + 强制 TOTP；`WEBHOOK_ALLOW_PRIVATE=false`；管理后台和商户 API 只对管理网络开放，只把结账页对外；出站白名单只放行选定 RPC、回调接收器和价格服务；禁用全部主网链，只启用 Sepolia、Bitcoin Testnet（testnet3）、Solana Devnet、Tron Nile；演示的少付容忍设 `0`。
-- **钱包：** BTC、ETH 用专用的账户级 xpub（BTC 测试网 `m/84'/1'/0'`，Sepolia `m/44'/60'/0'`），**一次性测试钱包，不放真实资产**；Solana 用专用静态地址，演示期间避免复用同一地址、资产、金额。
-- **适配器契约（评估者从源码确认，取代 4.6 表里 CryptoPay 行的"评估后写入"）：**
-  - 创建：`POST /api/v1/invoices`，`Authorization: Bearer <商户 API key>`，传 `amount`、`currency`，**建议同时传非空 `order_id` 和 `asset_id`**；返回 `id`、`checkout_url`，立即把 `id` 与我们的订单关联。`order_id` 有幂等：同金额同币种返回同一张，不同返回 409。
-  - 回调：POST JSON `{id, type, created_at, data}`；**头：`X-CryptoPay-Timestamp`、`X-CryptoPay-Signature`、`X-CryptoPay-Delivery`、`X-CryptoPay-Event`**；签名 = `hex(HMAC-SHA256(secret, 十进制 Unix 秒 + "." + 原始请求体))`，无 `sha256=` 前缀；时间窗 ±300 秒；`Delivery` 须等于 `event.id`、`Event` 须等于 `event.type`；**验签前保留原始字节，不能重序列化**。
-  - 去重键：事件 `id`（UUID，重试不变）+ 订单两级去重；回调**至少送达一次、不保证顺序**（旧的 `invoice.expired` 可能晚于 `invoice.paid`）。
-  - 触发："已付款"只认 `invoice.paid`，**但必须再调 `GET /api/v1/invoices/{id}` 核对**：订单号、商户、金额、币种、`status=paid`、`quote.is_testnet=true`、预期链/资产/地址/合约、`amount_confirmed_base ≥ amount_base`。**人工在后台标记付款也会发同名事件，且 payload 没有来源字段**，所以不能只信事件。回调里没有交易列表。
-  - 我们的订单：测试网付款后订单标 `is_test = true`（同 14.3 的内测订单规则），不进制作队列。
-- **更新 6.、7.：** CryptoPay 的密钥分列为：商户 API key、webhook secret（只放 `manual-test`）；回调地址为 `manual-test` 分支稳定预览地址加 `/api/webhooks/cryptopay`。
-- **未能确认（继续标【待验证】）：** 免费测试网 RPC 的可用性与限流；各链测试币获取；构建与 CI 通过；依赖公告；最低服务器配置；维护人数。
+- **决定：** 不部署、不对接 CryptoPay。理由：它不能用于主网（评估见 `docs/cryptopay-evaluation.md`，已存档备查），仅为测试网演示单独部署和加固一台服务不值得。`payments` 板块里原来的 `src/app/api/webhooks/cryptopay/**` 路径、"评估任务"、CryptoPay 的密钥与回调地址一并删除。
+- **本期加密货币的做法：** `payments-crypto` 适配器保持，默认模式是**地址展示演示**（展示测试网收款地址和二维码，订单状态不变，页面标"演示模式，不会确认到账"，表 `crypto_demo_addresses`）。**不部署任何监听服务。**
+- **主网路径（待你决定，D1 前不阻塞）：** 候选与已核实的事实见 `docs/crypto-mainnet-options.md`。核心结论：Stripe 的加密支付**只有稳定币**（USDC/USDP/USDG），且商户所在地有限制；要 BTC/ETH/SOL 原生币的主网收款需要自托管（BTCPay）或第三方网关，各有取舍。选定前，主网入口保持不存在（`ALLOW_MAINNET` 闸不变）。
+- **D1 要做的唯一一件事：** 在你的 Stripe 账号的 Dashboard → 支付方式里，**确认"稳定币支付"对你的收款主体是否可开通**。这一步零成本，并且决定主网路径能不能走 Stripe。

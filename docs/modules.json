@@ -144,7 +144,6 @@
       ],
       "writablePaths": [
         "src/app/api/payments/**",
-        "src/app/api/webhooks/cryptopay/**",
         "src/app/api/webhooks/stripe/**",
         "src/app/admin/payments/**",
         "src/features/payments/**",
