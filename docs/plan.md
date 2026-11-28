@@ -785,3 +785,163 @@
 |---|---|---|
 | 简繁切换 | 加一个按钮就好 | 14.4、14.8、`acceptance-script.md` |
 | 乡建身份登录 | **本期不做，乡建只接入稻米**（你的决定） | 14.11 |
+
+
+---
+
+## 15. 与模板对账后的修订（第 4 版，**冲突时以本节为准，取代下列旧规则**）
+
+> **来源：** 2026-11-28 读了 `main` 上 `template-v1` 带来的 `.ai/bin/*`、`.github/workflows/*`、`.github/scripts/*`、`.github/protected-paths.txt` 的**代码**，并用模板自己的校验函数实测。此前写第 0～14 节时我**没有先盘点模板**，这是疏漏。下面每条结论都有代码位置，**读自代码、未在真实运行中验证的标【待验证】**。
+
+### 15.1 取代关系
+
+| 被取代的旧规则 | 原因（代码依据） | 新规则 |
+|---|---|---|
+| 0.3、12.1、12.9、4.12 的**三个中央迁移任务** `schema-m1/m2/m3` 与 `db/` 目录 | `guard.mjs` 的 `branchOwner` 只认 `stage-0`、`module/<id>`、`fix/<id>-<n>`，`schema/<id>` 分支会被拒；迁移路径写死 `supabase/migrations/`（`guard.mjs:15`、`migrate-schema.mjs:11`）；`trusted-release.mjs:106` 对无法识别的合入直接报错。实测见 15.6 | **迁移由各板块自带**（15.2）。去掉全部 `schema-m*` 任务；目录保持 `supabase/`（只是目录名，与 Neon 无关，**反转** `plan.md` 0.2 偏离项 ③） |
+| 第 1 节的批次 b0～b4、"批次之间由你合并迁移 PR 并启动下一批" | 模板的"批次"只是 `submit-modules.sh <批次ID>` 的运行标识，一次提交整张依赖图；板块按 `dependsOn` 自动放行 | **F1 一次提交整个计划**，没有批次间人工步骤；`modules.json` 不再有批次字段 |
+| 12.10 的 `kind`、`skippable`、`optional_deps`、交接台账 `handover_registry`、`report/<批次ID>` 分支名 | `readPlan`/`verifyModules` 只读 `id`、`dependsOn`、`writablePaths`（`batch-state.mjs:17-34`）；`guard.mjs` 的报告分支是 `report/YYYY-MM-DD` | 一律不用。板块失败时，依赖它的下游由模板自动标"跳过"（手册 3.5.3） |
+| 12.9 的"迁移表字段映射、`admin` 已付未确认 fixture 放 `schema-m3`" | 同上 | 各板块在自己的迁移里建自己的表；fixture 见 15.4 |
+| 12.8、12.16 里的任务注册文件名 `src/features/<id>/tasks.ts` | 模板约定的共享入口是 **`src/features/<id>/jobs.ts`**（`guard.mjs:17` 的 `sharedEntry`），必须在所属板块的 `writablePaths` 里**逐字列出**，且恰好一个板块拥有 | 改名为 `jobs.ts` |
+| 12.12 里要求 D3 **新写**的"待对账"终态、台账、重启恢复、超时 | 模板已有：台账 `~/cezar-state/<项目>/<批次>.json`、`reconcile` 状态与原因、重启恢复通知、总时限 12 小时（`batch-state.mjs:8,132-148`、`submit-modules.mjs`） | D3 改为**核对与适配**，不重写（见 15.7） |
+
+### 15.2 迁移与表归属（模板规则）
+
+- **路径与命名：** `supabase/migrations/<14 位 UTC 时间戳>_<板块ID>_<名称>.sql`；板块 ID 必须出现在文件名里，且该路径要落在该板块 `writablePaths` 内（`guard.mjs:80-85`）。每个板块的 `writablePaths` 因此含 `supabase/migrations/*_<板块ID>_*.sql`。`supabase/seed.sql` 只属于地基。
+- **SQL 限制（`migrate-schema.mjs:20-137`，读自代码）：** 只接受**追加式**纯 SQL（建表、建索引、建策略、加列、加约束、开行级权限、对业务角色授权）；**每张表必须开启行级权限并有显式策略**；不得对 `public`、`anon`、`authenticated` 授权；不得跨 schema；已执行迁移只追加。
+- **自动应用：** 板块 PR 合入 `integration` 后，`integration-merged` → `migrate-integration.yml` **自动**把增量应用到测试库（`business_test`）并发布 `integration-schema` 状态；**只有地基首次建库（`migrate.yml` 的 `bootstrap-test`）需要你手动触发一次**。这就去掉了 F1 里全部的迁移人工步骤。
+- **数据库角色与 schema（模板约定）：** `test_migrator`（schema 属主）、`test_web`（应用运行时）、`test_worker`（任务）、schema `business_test`；`prod_*`、`business_prod` 对应生产。**远端的这些角色和 schema 要维护者事先创建**（`local-roles.sql` 第 1 行注释）→ 列入 D1。
+
+**表归属（每张表只有一个创建者；消费者必须在依赖链下游）：**
+
+| 创建者 | 表 |
+|---|---|
+| `foundation` | `regions`、`country_region_map`、`settings`、`shipping_rates`、`product_weights`、`products`、`product_prices`、`profiles`、`profile_identities`、`audit_log`、`tasks`、`notifications_outbox`、`rate_limits`、`uploads`、`sample_designs` |
+| `storefront` | `contact_messages` |
+| `customize` | `previews`、`moderation_reviews` |
+| `content-library` | `copy_snippets`、`banned_terms` |
+| `checkout` | `orders`、`order_items`、`order_events`、`order_tokens`、`cancellations` |
+| `ig-drafts` | `ig_drafts`、`ig_publish_log` |
+| `payments` | `payments`、`payment_events`、`crypto_demo_addresses` |
+| `admin` | `leads`、`forwarders`、`takedown_requests`、`auth_login_states`、`sessions` |
+| `rice-points` | `rice_intents` |
+| `seo-geo`、`visual-fx`、`template-final` | 无 |
+
+**`payments` 与 `admin` 并行但互不依赖：** 为避免 `admin` 读 `payments` 的表，**支付明细页由 `payments` 自己在 `src/app/admin/payments/**` 提供**（用地基的 `AdminAuth`），`admin` 只读 `orders`。
+
+### 15.3 `modules.json`（第 4 版，已用模板函数验证）
+
+- 字段只有 `id`、`dependsOn`、`writablePaths`（必需）与 `name`、`owns`（供人读）。依赖图：`foundation` → `storefront`、`customize`、`content-library` → `checkout`（storefront、customize）、`ig-drafts`（content-library）、`seo-geo`（storefront、content-library）、`visual-fx`（storefront）→ `payments`、`admin`（checkout）→ `rice-points`（payments）→ `template-final`（全部）。
+- **`template-final` 依赖全部板块**，所以任何一个板块失败它都会被跳过。这是有意的：它必须最后单独跑。跳过后你在 F2 修好，再通过驾驶舱手动提交一次 `module/template-final`。
+- `docs/modules.json` 本身在受保护路径里，只能经 PR 合入 `main`。
+
+### 15.4 受保护路径对板块的影响（`.github/protected-paths.txt`，读自文件）
+
+- `^src/lib/` **整体受保护**：板块不能改共享契约、适配器、数据库访问层。板块自己的适配器实现放 `src/features/<id>/adapters/`。
+- `^e2e/fixtures/` 受保护：**板块的测试夹具放 `e2e/features/<id>/fixtures/**`**。
+- `^supabase/` 受保护，但**迁移文件**在守卫里单独放行（追加、命名含板块 ID、在 `writablePaths` 内）。
+- `^src/features/[^/]+/jobs\.ts$` 受保护，但**所属板块逐字列出后**可改（共享入口规则）。
+- `^docs/modules.json$`、`^\.env\.example$`、`^\.gitignore$`、`^\.ai/`、`^\.github/` 受保护。
+
+### 15.5 地基必须交付的 Neon 适配（给 `foundation-delivery` 任务和 E2 维护者安装的清单，**读自代码、均【待验证】**）
+
+模板的 Supabase 绑定其实不深，要改的只有这几处：
+
+| 位置 | 现状 | 要做 |
+|---|---|---|
+| `migrate-schema.mjs:148-153` | 连接串必须来自 `SUPABASE_PROJECT_REF` 指定的 `*.pooler.supabase.com`，且只允许 `sslmode` 一个查询参数 | 改成按 `EXPECTED_DATABASE_HOST`（Neon 主机名）核对；**迁移用 direct 连接，应用用 pooled 连接** |
+| `migrate.yml`、`migrate-integration.yml` | 要求 `SUPABASE_DB_CA_CERT_BASE64` 非空并导出 CA 证书；用 `supabase gen types --db-url` 生成类型 | Neon 用公共 CA，去掉自定义证书要求；`supabase gen types --db-url` 能否对 Neon 工作【待验证，以 bootstrap-test 首次运行为准】 |
+| `db-advisors.yml` | 调用 `api.supabase.com/.../advisors/security` | 改为用只读体检角色直接查询：所有表是否开启行级权限、有无全放开策略、应用角色是否为属主或带 `BYPASSRLS`（见 12.13） |
+| 变量与密钥 | `SUPABASE_PROJECT_REF`、`SUPABASE_ACCESS_TOKEN`、`SUPABASE_DB_CA_CERT_BASE64` | 不配；保留 `TEST_MIGRATOR_DATABASE_URL`、`SCHEMA_DATABASE_URL`、`EXPECTED_DATABASE_HOST`、`MAINTAINER_GITHUB_LOGIN`、`REVIEWED_MIGRATION_SHA`，以及 e2e 的 `TEST_VERCEL_*` 五个变量 |
+| `supabase/setup-cli` | 工作流里装 Supabase CLI 仅为生成类型 | 若上面的类型生成可行就保留（只是个命令行工具），否则换 `pg-meta` 或 `kysely-codegen` 之类，另评估 |
+
+**这些 `.github/` 文件都在受保护路径里**，机器账号没有 `workflow` 权限，所以由地基放进 `stage0/github/`，**你**在 E2 动作 2～3 安装（与 12.2 一致）。
+
+### 15.6 验证记录（已执行）
+
+- 用模板的 `verifyModules`（`.ai/bin/batch-state.mjs`）跑**旧** `modules.json`（`main` 当前版本）→ **拒绝**："Invalid plan record for foundation"（字段名 `depends_on`/`writable` 不被识别）。
+- 用同一函数跑第 4 版 → **通过**（12 个板块，无环）。
+- 用模板守卫的 `checkChanges` 模拟板块 PR：自有路径加自有迁移加 `jobs.ts` 加开关 → **通过**；迁移文件名含他人板块 ID、改 `e2e/fixtures/`、改他人板块代码、`schema/<id>` 分支、板块 PR 指向 `main` → **全部被拒**。
+- **未验证：** 迁移 SQL 校验器对我们将来的 SQL 的实际行为、`supabase gen types` 对 Neon、`migrate-integration` 的自动应用、`submit-modules` 对新依赖图的实际放行。
+
+### 15.7 对 D3 的影响
+
+模板**已经带了**四张工作流图（`.ai/cezar/workflows/`）和 `.ai/bin/*`（含 `smoke.sh`、`submit-modules.sh`、`wait-checks.sh`、`automerge.sh`、`wait-merged.sh`、`ci-red.sh`、`setup-worktree.sh`、`delivery.sh` 等）。**`P-D3-write` 的"从零写"不再适用**：D3 改为①逐项核对这些文件与已装 Cezar 版本相符，②跑 `smoke.sh` 冒烟，③只对确实需要适配的地方改（例如 Neon），并说明理由。`setup-worktree.sh` 模板已有，地基只需核对。
+
+### 15.8 其他
+
+- **总时限 12 小时**写死在 `batch-state.mjs:8`（`terminalHours = 12`）。依赖链有 5 层，**我无法估计 12 小时够不够**；首夜观察后如需调整，要改这个受保护文件，走 PR 到 `main`。
+- 12.5 的 `required-tests.json`、12.3 的 `assert-target.ts`、12.7 的 `env.manifest.json` 仍由地基交付（它们不与模板冲突，但模板是否已有同类机制我**没读**：`.github/scripts/preview-evidence.mjs` 看起来与部署来源核对有关，地基任务开始前先读）。
+
+### 15.9 加密货币：不采用 CryptoPay（2026-11-29 决定，取代 4.6、第 6/7 节、12.7、14 里所有 CryptoPay 的写法）
+
+- **决定：** 不部署、不对接 CryptoPay。理由：它不能用于主网（评估见 `docs/cryptopay-evaluation.md`，已存档备查），仅为测试网演示单独部署和加固一台服务不值得。`payments` 板块里原来的 `src/app/api/webhooks/cryptopay/**` 路径、"评估任务"、CryptoPay 的密钥与回调地址一并删除。
+- **本期加密货币的做法：** `payments-crypto` 适配器保持，默认模式是**地址展示演示**（展示测试网收款地址和二维码，订单状态不变，页面标"演示模式，不会确认到账"，表 `crypto_demo_addresses`）。**不部署任何监听服务。**
+- **主网路径（待你决定，D1 前不阻塞）：** 候选与已核实的事实见 `docs/crypto-mainnet-options.md`。核心结论：Stripe 的加密支付**只有稳定币**（USDC/USDP/USDG），且商户所在地有限制；要 BTC/ETH/SOL 原生币的主网收款需要自托管（BTCPay）或第三方网关，各有取舍。选定前，主网入口保持不存在（`ALLOW_MAINNET` 闸不变）。
+- **D1 要做的唯一一件事：** 在你的 Stripe 账号的 Dashboard → 支付方式里，**确认"稳定币支付"对你的收款主体是否可开通**。这一步零成本，并且决定主网路径能不能走 Stripe。
+
+### 15.10 加密货币支付流程与退款（2026-11-29 决定，取代 15.9 里"只做地址展示演示"的临时写法，以及 4.6、第 5 节里 Crypto (demo) 的写法）
+
+> **背景：** 不用 CryptoPay，也不自写多链监听；改成"买家选方式 → 付款 → 提交交易哈希 → 我们只验证这一笔交易"。**本期只做测试网；主网仍受 `ALLOW_MAINNET` 闸控制，由你亲手放开。** 这套设计的依据是 2026-11-29 与你的讨论：订单量很少、金额不同、接受实付金额带唯一尾数、金额对不上就退款、只放白名单。
+
+**15.10.1 资产白名单（配置，受保护）**
+- **本期（测试网）：** Sepolia 上的 USDC；比特币测试网（testnet3）的 BTC。**主网用哪条链、哪些资产，另行决定**，决定前主网链在配置里不存在。
+- 白名单精确到**链 ID + 资产 + 合约地址**（BTC 无合约）。不在白名单的代币一律不识别、不退款（防假代币和粉尘攻击）。
+- 收款地址放 `src/lib/crypto/addresses.ts`（`^src/lib/` 受保护，由地基交付）：**不能经管理后台修改，改地址必须走 PR 并由你批准**；e2e 断言页面显示的地址等于配置。
+
+**15.10.2 买家流程**
+1. 买家在 `PaymentMethodsSlot` 选"加密货币"，**先选链和资产（白名单内）**，再选**付款方式：链上钱包转账 / 交易所转账**。
+2. **退款地址：**
+   - 选"交易所转账"：**必须手动填退款地址**（交易所的来源地址通常是公用热钱包，退回去不会入买家的账）。
+   - 选"链上钱包转账"：**以太坊系和 Solana 默认使用付款地址，买家须勾选确认；比特币一律要填**（一笔交易可能有多个输入地址和找零）。
+   - 按链校验地址格式和校验位，**要求填两次**，并提示"填错无法找回"。退款地址按个人数据处理，不进日志、`/debug`、通知。
+3. **选好、填好之后才显示付款信息**，同时开始报价锁定计时：链、资产、收款地址、二维码、**应付金额（含唯一尾数）**、有效期倒计时、"只能用该链""金额必须完全一致""付错链或错币不退"。
+4. 买家付款后**提交交易哈希**；我们用 `chain-verifier` 适配器只验证这一笔交易，通过则订单标 `paid`（测试网订单按 14.3 标 `is_test`）。
+
+**15.10.3 金额与尾数**
+- 按下单时汇率换算币量，加**唯一尾数**区分订单。尾数**按资产折算为不超过配置上限的法币价值**（默认 0.5 美元），不是一律"小数点后四位"（BTC、ETH 的四位对应法币金额很大）。页面写明实付与报价的差额。
+- 同一（链、资产、地址、金额）在订单有效期**加缓冲期内不复用**（默认缓冲 7 天，配置）。**比较链上区块时间与报价窗口**，窗口外的付款不自动记到任何订单。
+
+**15.10.4 验证规则（`chain-verifier`）**
+全部满足才算已付款：链 ID 与白名单一致；收款地址等于该订单报价的地址；代币合约在白名单；金额 **≥** 应付；确认数达到该链配置；区块时间在报价窗口内；**交易哈希在 `crypto_submissions` 里唯一**（同一哈希只能用一次）。任何一条不满足，不标 `paid`。
+
+**15.10.5 退款规则（你的决定）**
+- **退款：** 金额对不上（少付或多付）、迟付、重复付、对不上订单，且资产在白名单内。链上手续费从退款额里扣，下单页提前说明。
+- **不退（页面提前告知）：** 付错链、付错币、非白名单代币、粉尘攻击。
+- **审批：** 管理员在支付管理页点"批准"，生成**退款待办**（收款地址取买家填的、币种、金额）。
+  - **主网：服务器不持有私钥。** 待办状态"待签名"，你在硬件钱包或冷钱包里手动签名，把交易哈希填回，才变"已退款"。
+  - **测试网：** 可用放在 `manual-test` 的**测试私钥**自动退款（密钥分层表允许）。
+- 首期订单的"退款"本来就只记录标记；真实链上退款只发生在测试网。
+
+**15.10.6 密钥策略**
+服务器和任何自动环境**不放主网私钥或助记词**（B.7 与"生产密钥和不可逆操作永远由你亲手做"的红线不变）。以后订单多了，先用多签过渡；**云端密钥服务或托管签名服务已列入未来开发方向（`clarified-requirements.md` 第 14 节）**，先做威胁评估，本期不做。
+
+**15.10.7 表与路径（`modules.json` 已同步）**
+`payments` 板块自带迁移，创建 `crypto_assets`（白名单）、`crypto_quotes`（订单、链、资产、金额、尾数、地址、退款方式与退款地址、有效期、状态）、`crypto_submissions`（`tx_hash` 唯一）、`crypto_refunds`（待签名/已退款、交易哈希、批准人）。`crypto_demo_addresses` 取消。用户页在 `src/app/[region]/pay/**`，审批页在 `src/app/admin/payments/**`。**地基新增适配器接口 `chain-verifier`**（mock 返回夹具交易；真实实现在 `src/features/payments/adapters/` 用公共 RPC 查单笔交易）。
+
+**15.10.8 验收（自动，全 Mock 链；取代 4.6 第 5、8 条）**
+1. 选"加密货币"：先看到链/资产选择和付款方式选择，**选完之前看不到任何地址**。
+2. 选"交易所转账"：不填退款地址不能继续；格式错误被拒；两次填写不一致被拒。比特币选"链上钱包转账"也必须填。
+3. 选好后显示：收款地址、二维码、含尾数的应付金额、倒计时、"只能用该链"等提示；页面地址等于受保护配置。
+4. 提交交易哈希（Mock 夹具）：金额足够、合约在白名单、时间在窗口内 → 订单 `paid`（内测订单）。
+5. 金额不足或超出 → 不标 `paid`，生成退款待办。
+6. 同一交易哈希再提交一次 → 被拒。
+7. 非白名单合约或代币 → 拒绝，**不生成退款待办**，显示"不支持"。
+8. 报价窗口外的付款 → 不记到任何订单，进"待处理"，可生成退款待办。
+9. 管理员点"批准"→ 状态"待签名"，显示收款地址和金额；填回交易哈希 → "已退款"；测试网模式可自动完成。
+10. 试图经管理后台修改收款地址 → 被拒。
+11. 配置里出现主网链 → 启动或保存被拒（未设 `ALLOW_MAINNET`）。
+
+**15.10.9 新增界面名称（地基锁进 `e2e/support/labels.ts`）**
+| 位置 | 英文 | 中文（`/cn`） |
+|---|---|---|
+| 链与资产选择 | Choose network and asset | 选择链和资产 |
+| 付款方式 | Pay from my wallet / Pay from an exchange | 链上钱包转账 / 交易所转账 |
+| 退款地址 | Refund address / Confirm refund address | 退款地址 / 再次输入退款地址 |
+| 退款地址提示 | A wrong refund address cannot be recovered. | 退款地址填错无法找回 |
+| 使用付款地址 | Refund to the address I pay from | 退款到我的付款地址 |
+| 金额提示 | Send exactly this amount. | 请转入与此完全一致的金额 |
+| 链提示 | Use this network only. Wrong network or token is not refundable. | 只能使用该链；付错链或错币不予退款 |
+| 提交交易 | Transaction hash / Submit | 交易哈希 / 提交 |
+| 退款审批 | Approve refund / Awaiting signature / Refunded | 批准退款 / 待签名 / 已退款 |
+
+**15.10.10 仍标【待验证】：** 测试币能否顺利获取；公共 RPC 的可用性与限流；`chain-verifier` 对 Sepolia USDC 和比特币测试网交易的实际查询行为。
