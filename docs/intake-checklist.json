@@ -543,8 +543,8 @@
     {
       "id": "i-05",
       "name": "Vercel 项目与套餐",
-      "where_to_get": "浏览器导入仓库，手选 Next.js 预设，生产分支暂设为未创建的 production；你已有 Pro；核对 Pro 的并发构建数和用量费，按实测调 CI 时限；建专用分支 manual-test",
-      "budget_alert": "Vercel 用量费上限与告警",
+      "where_to_get": "Vercel Pro 已关联仓库并选用 Next.js；生产分支设为受保护的 production；人工联调专用分支为 manual-test",
+      "budget_alert": null,
       "callback_url": null,
       "placements": {
         "local_env_local": [],
@@ -564,16 +564,16 @@
       "smoke": {
         "type": "manual",
         "how_to_confirm": "在 Vercel 控制台看到该仓库的部署记录（空仓库部署失败也算有记录）",
-        "expect": "有部署记录，生产分支为暂设的 production"
+        "expect": "有部署记录，生产分支为受保护的 production"
       },
       "verify_step": "D1",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-28T12:16:39Z",
-        "summary": "Next.js 已关联仓库, 生产分支为 production, 有失败的部署记录, 预算待核对"
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T12:49:02Z",
+        "summary": "Pro 和 Next.js 已回读, production 受保护, manual-test 已建, 有失败的部署记录"
       },
-      "notes": "md 状态为已配置（据你所说有 Pro，未验证项目）；转换不是验证，不升档"
+      "notes": "用户确认现有额度足够，不设置 Vercel 团队每月用量告警；并发和 CI 时限留待实际运行核对"
     },
     {
       "id": "i-06",
@@ -760,16 +760,22 @@
     {
       "id": "i-11",
       "name": "Vercel Blob 测试 store（共 4 个：uploads、previews、samples-private 为私有；samples-public 经我们自己的路由读取）",
-      "where_to_get": "在 Vercel 建测试 store，分别取令牌；不要在自动预览放存储令牌",
-      "budget_alert": "Pro 含 5 GB，超出按量；用量告警",
+      "where_to_get": "四个 iad1 测试 store 均为私有；从 Vercel Development 取得测试令牌，samples-public 只经应用路由读取",
+      "budget_alert": null,
       "callback_url": null,
       "placements": {
         "local_env_local": [
-          "BLOB_READ_WRITE_TOKEN"
+          "BLOB_READ_WRITE_TOKEN",
+          "BLOB_PREVIEWS_READ_WRITE_TOKEN",
+          "BLOB_SAMPLES_PRIVATE_READ_WRITE_TOKEN",
+          "BLOB_SAMPLES_PUBLIC_READ_WRITE_TOKEN"
         ],
         "server_env_file": [],
         "vercel_preview": [
-          "BLOB_READ_WRITE_TOKEN"
+          "BLOB_READ_WRITE_TOKEN",
+          "BLOB_PREVIEWS_READ_WRITE_TOKEN",
+          "BLOB_SAMPLES_PRIVATE_READ_WRITE_TOKEN",
+          "BLOB_SAMPLES_PUBLIC_READ_WRITE_TOKEN"
         ],
         "github_repo_secrets": [],
         "github_environment_db_admin": []
@@ -782,13 +788,17 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "直传一张 8 MB 的图再经服务端读回",
+        "how_to_confirm": "核对四个令牌分别可用，再用 CLI 上传一张 8 MB 测试图并读取校验",
         "expect": "上传成功且读回内容一致"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 服务器列写按需，但 plan 12.7 规定 mock-worker 不持有存储高权限令牌，故不登记 server_env_file；Vercel 一列仅 manual-test 分支；各 store 的变量名待地基在环境清单中定"
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T13:03:14Z",
+        "summary": "四个私有 store 令牌可用, CLI 上传和下载 8396819 字节图像校验一致, 合成图已清理"
+      },
+      "notes": "Vercel Development 用于本机；Preview 仅 manual-test；无 Production 或自动预览令牌；用户决定不设每月告警；浏览器直传留 E3"
     },
     {
       "id": "i-12",
@@ -1052,13 +1062,17 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "在 manual-test 触发一次异常扫描并看手机",
-        "expect": "收到一条只含订单编号和状态的消息"
+        "how_to_confirm": "D1 用 Bot API 向已确认的私聊发送一条无订单数据的测试消息并核对回执",
+        "expect": "Telegram 返回面向指定私聊的发送回执"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "Vercel 一列仅 manual-test 分支"
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T13:06:53Z",
+        "summary": "独立测试 bot 向唯一确认私聊发送一条, API 回执成功, 两个变量只供本机及 manual-test"
+      },
+      "notes": "应用实际异常扫描留到 E3 在 manual-test 复验；消息仅带订单编号和状态"
     },
     {
       "id": "s-03",
@@ -1562,17 +1576,17 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "用脚本的列表模式核对变量名与分支，不显示值",
-        "expect": "manual-test 分支有所需变量名"
+        "how_to_confirm": "用 Vercel CLI 核对 D1 范围的 Preview 变量名与分支，不显示值",
+        "expect": "D1 所需变量仅在 manual-test Preview"
       },
       "verify_step": "D1",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-28T12:39:10Z",
-        "summary": "已关联仓库并配置放行, Neon 和 TARGET_KIND 仅用于 manual-test Preview, 其余变量待配"
+        "conclusion": "pass",
+        "checked_at": "2026-11-28T13:06:53Z",
+        "summary": "仓库关联及放行已配置, CLI 回读 Neon Blob Telegram 均仅作用于 manual-test Preview"
       },
-      "notes": "md 的验证步骤：D1 与地基交付后"
+      "notes": "D1 已验证平台配置与变量作用域；地基交付后用环境清单核对新增变量并做预览应用验收"
     },
     {
       "id": "m-06",

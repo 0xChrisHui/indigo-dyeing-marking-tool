@@ -38,13 +38,13 @@
 | I-02 | `main-lock` 规则集 | 网页限制 `main` 更新（含合并 PR）、禁止删除和强推，绕过名单只有你 | — | — | — | — | — | `manual-check`；D2 后、D3 邀请机器账号前确认 Active；E3 验机器账号不能合并全绿 PR【待验证】 | 未开始 |
 | I-03 | `production-lock` 规则集 | 对名为 `production` 的分支限制创建、更新、删除，绕过名单只有你（D1 把 Vercel 生产分支暂设为它） | — | — | — | — | — | `manual-check`；D2 | 未开始 |
 | I-04 | `integration` 规则集 | E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，**关闭**"合并前必须基于最新分支"，绕过名单只有你 | — | — | — | — | — | `manual-check`；E3 | 未开始 |
-| I-05 | Vercel 项目与套餐 | 浏览器导入仓库，**手选 Next.js 预设**，生产分支暂设为未创建的 `production`；**你已有 Pro**；核对 Pro 的并发构建数和用量费，按实测调 CI 时限；建专用分支 `manual-test` | — | — | 项目（单项目） | — | Vercel 用量费上限/告警 | `http-status`（空提交推一次，看部署记录，空仓库可失败）；D1 | 已配置（据你所说有 Pro，未验证项目） |
+| I-05 | Vercel 项目与套餐 | Pro 项目已使用 Next.js 预设，生产分支为受保护的 `production`；人工联调使用 `manual-test`；并发和 CI 时限留待实测 | — | — | 项目（单项目） | — | 用户确认现有额度足够，不设置每月用量告警 | 已回读分支和项目设置，已有失败部署记录；D1 | 已验证 |
 | I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 未开始 |
 | I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 12.7） | 应用角色连接串仅 `manual-test` 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用 | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证 |
 | I-08 | Neon Auth 与第一个管理员（**保留作测试与兜底登录**；管理员/师傅的主登录见 S-12） | 在 Neon 控制台启用 Neon Auth，创建合成测试用户；变量名以 Neon 官方文档为准（例如 `NEON_AUTH_BASE_URL`、`NEON_AUTH_COOKIE_SECRET`【待验证】）；E2 前用地基的一次性脚本把该用户绑定为 `profiles` 的管理员 | Auth 变量 | — | 仅 `manual-test` 分支 | — | 免费档含 6 万月活 | `login`；E2（`/debug` 管理员可用） | 未开始 |
 | I-09 | Neon API 令牌（CI 用的数据库分支，**可选**） | 建一个**仅限测试项目**的 API 令牌，用于每次 CI e2e 临时建/删数据库分支【待验证：免费档分支额度】；没有则降级为命名空间+串行锁 | — | — | — | Secrets（仅限测试项目） | 分支数量上限 | `api-auth`；E2 | 未开始 |
 | I-10 | `db-admin` Environment | GitHub 里新建 Environment `db-admin`，**只允许 `main`**；放测试库**迁移角色**连接串、**只读体检角色**连接串、测试资源标识（最小授权） | — | — | — | Environment `db-admin`（仅 `main`） | — | `api-auth`；D1 查限制；E2 验迁移和体检 | 未开始 |
-| I-11 | Vercel Blob 测试 store（共 4 个：`uploads`、`previews`、`samples-private` 私有；`samples-public` 经我们自己的路由读取） | 在 Vercel 建测试 store，分别取令牌；**不要在自动预览放存储令牌** | `BLOB_READ_WRITE_TOKEN`（测试，仅服务端） | 按需，仅服务端 | 仅 `manual-test` 分支 | — | Pro 含 5 GB，超出按量；用量告警 | `api-auth`（直传一张 8 MB 图再读回）；D1 | 未开始 |
+| I-11 | Vercel Blob 测试 store | 四个 store 均为私有，`samples-public` 经应用路由读取 | 四个独立测试令牌，名称见 JSON 清单 | Mock worker 不配置 | Development 用于本机；Preview 仅 `manual-test` 分支 | — | 用户确认现有额度足够，不设置每月用量告警 | CLI 上传并读回 8 MB 合成图，哈希一致；浏览器直传留 E3 | 已验证 |
 | I-12 | 云服务器（D1 范围） | A1 开机；检查管理用户与 `agent` 都能 ssh；服务器环境文件 `~/secrets/<项目名>.env.local` 权限 600 | — | `~/secrets/<项目名>.env.local` | — | — | 月租、续费、磁盘；清理已推送且结束的旧 worktree | `file-perm`、`login`；D1 | 未开始 |
 | I-13 | 机器账号（A1、D3 范围） | `main-lock` 生效后邀请机器账号，给 Write；经典令牌 `repo` 范围、**无 `workflow`**；服务器上以 `agent` 执行 `gh auth login --with-token` | — | 令牌（`agent` 身份配置） | — | — | — | `login`；A1 验登录，E3 验无绕过权 | 未开始 |
 | I-14 | AI 命令行登录（A1、D3 范围） | 在服务器以 `agent` 登录**干活**和**审查**两款工具（审查与写计划不同模型家族） | — | AI 工具登录（`agent`） | — | — | 模型费用限额 | `login`；D3 读文档提交并跑无界面任务 | 未开始 |
@@ -61,7 +61,7 @@
 | 编号 | 项目 | 你要做什么 | 本机 | 服务器 | Vercel | GitHub | 预算与告警 | 冒烟类型 / 在哪一步验 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
 | S-01 | **Stripe 沙箱**（支付） | 邮箱注册即可（**沙箱不需认证**）；取沙箱密钥；用 Stripe CLI `listen` 本地转发 Webhook；**固定回调地址**：`manual-test` 分支稳定预览域名 `[占位]` + `/api/webhooks/stripe`；每个回调端点有各自的签名 secret | `sk_test_…`、`whsec_…` | — | 仅 `manual-test` 分支 | — | 沙箱不产生真实费用；仍设调用配额 | `api-auth`（建一个测试 PaymentIntent）、`webhook-signature`（用测试事件打回调）；D1 配置、E3 最小真实链路 | 未开始 |
-| S-02 | Telegram **测试** bot（应用异常提醒，与 I-16 分开） | 另建一个 bot；取你自己的 `chat_id`；只发到这个固定目标 | bot token、`chat_id` | — | 仅 `manual-test` 分支 | — | 限流远高于需求 | `api-auth`；D1 发一条测试消息（只在 `manual-test` 验） | 未开始 |
+| S-02 | Telegram **测试** bot（应用异常提醒，与 I-16 分开） | 只发到已确认的私聊 | bot token、`chat_id` | — | 仅 `manual-test` 分支 | — | 限流远高于需求 | D1 一条 Bot API 测试消息，发送回执成功；应用实际扫描留 E3 | 已验证 |
 | S-03 | 生图 API（样图生成） | 在 W-11 选定一家后开账号；取 key；设月度上限 | key | — | 仅 `manual-test` 分支 | — | 月度调用/金额上限放 `settings`，默认值宽松；超额停止并通知 | `balance-or-quota`、`api-auth`；`content-library` 验收（人工窗口） | 未开始 |
 | S-04 | LLM（文案、翻译、回译，运行时） | 开一家账号（模型 ID 走配置，可换）；回译要和翻译分开调用 | key | — | 仅 `manual-test` 分支 | — | 同上 | `balance-or-quota`、`api-auth`；`content-library` | 未开始 |
 | S-05 | 上传图审核（**首期默认关闭**） | 现在不用配；接收真实买家数据前至少打开免费的 OpenAI Moderation；Google Vision 默认关 | （关闭，无 key） | — | — | — | 免费额度之外不自动付费 | `api-auth`；打开前验 | 未开始 |

@@ -486,7 +486,7 @@
   - **域名等待项**：D1 期间继续使用 Vercel 预览域名和 Mock 邮件，不向自动环境配置 Resend。W-07 必须在 `/cn` 中转联调前完成，S-07 在域名验证后再做真实发信联调。
   - **脚本化配置：** 地基交付本机工具 `tools/vercel-env/sync.sh`（加入受保护路径，**只在你的电脑上运行，不给 worker，不在服务器登录 `vercel`**）。它从你本机的私有文件 `local/vercel-env.txt`（已被 Git 排除）按行读取，对每个变量执行 `vercel env add <名称> --environment preview --git-branch manual-test --sensitive`，值用文件重定向传入（不经命令行、不进 shell 历史、不打印）；支持 `--list`（只列名称和分支，不显示值）和 `--remove`；要求 Vercel CLI ≥ 64.6.0（依据 [vercel env 文档](https://vercel.com/docs/cli/env)）。变量清单读自 `env.manifest.json` 的 `manual-test` 模式。
 - **放行密钥是整个项目级的（接受的风险）：** 手册 B.7 已接受"执行 PR 代码的 e2e 能读到放行密钥"；首期该密钥只放行永远只承载合成数据的预览。**G2（本期不做）若把同一项目切为正式站：先撤销旧放行密钥并确认失效，再按正式项目重新核验部署保护。** 回调 URL、请求头、trace、报告不得记录放行密钥（`secretlint` 与 e2e 报告扫描覆盖）。
-- **真实定时联调推迟到上线前：** Vercel Cron 只调用 Production 部署，而本期单项目的生产分支暂设为不存在的 `production`（D1），所以**本期没有 Production 部署，Cron 不会运行**。本期定时扫描只用**测试时钟入口**验证；真实 Cron 联调列为 G2 的前置项，不在本期自动验收里。
+- **真实定时联调推迟到上线前：** Vercel 要求生产分支已存在，因此 D1 从初始化提交建立 `production`，再设为生产分支。`production-lock` 限制该分支的创建、更新和删除。本期没有可运行的生产部署，也不配置 Cron。定时扫描只用**测试时钟入口**验证；真实 Cron 联调留到 G2。
 - 自动验收里的 Stripe 测试卡、Telegram 实发、真实 Blob 大图、计费 API **不写进自动验收**，改成 `manual-test` 上的**独立人工用例**（4.6 验收 1 的"测试卡"、4.7 验收 5 的 Telegram 实发、`customize` 的大图都按此处理；自动验收分别用模拟事件、`notifications_outbox` 记录和存储桩）。
 - **测试数据隔离：** 优先用 **Neon 分支**：每次 CI e2e 从测试主分支建一个临时数据库分支、结束后删除；Blob 路径用运行 ID 前缀；这需要一个**仅限该 Neon 项目的 API 令牌**放进 GitHub Secrets【待验证：Neon 免费档分支额度；需要你放入令牌，见第 10 节】。不可用时降级为：全局设置用运行命名空间或串行锁；fixture 带运行 ID、所有者、过期时间；清理只处理程序生成的合成对象，限定资源标识和命名空间，可中断续清、可重复执行。
 - **演练：** 两个 PR 并跑、其中一个在改了设置后被取消，另一个结果不变；再验证一个普通 PR 预览里读不到 `manual-test` 的任何变量。
@@ -508,7 +508,7 @@
 - **Blob：** 每个 store 单列：名称、测试资源 ID、用途、访问级别、服务端令牌变量。`uploads`、`previews`、`samples-private` 为私有，`samples-public` 经我们自己的路由读取。本机和 `manual-test` 只配所需 store；`mock-worker` 与 GitHub 不持有存储高权限令牌。
 - **Stripe：** 分列服务端沙箱 key（`sk_test_…`）、**每个回调端点各自的签名 secret**（`whsec_…`，CLI 本地转发与 Dashboard 端点不同）、以及选用嵌入式支付时的公开测试 key；首期用托管 Checkout，不需要公开 key。
 - **CryptoPay（评估通过才启用）：** 分列测试网标识、公开派生材料（xpub）、**独立的供应商验签配置**；缺任何一项就留在演示。
-- **服务器（B.7）：** 机器账号令牌和 AI 工具登录在 `agent` 身份配置；Cezar 口令和**运维** Telegram（与应用的测试 bot 是两条不同链路）在服务配置；样板 HMAC 密钥放签名者和对应测试应用；`JOBS_SHARED_SECRET` 保护 `/api/jobs/run`（测试时钟入口和 CI 使用）；`CRON_SECRET` 本期不配（本期没有 Production 部署，Cron 不运行），G2 前置项里再配并写明与手动入口的关系，记入 `stage0-report.md`。
+- **服务器（B.7）：** 机器账号令牌和 AI 工具登录在 `agent` 身份配置；Cezar 口令和**运维** Telegram（与应用的测试 bot 是两条不同链路）在服务配置；样板 HMAC 密钥放签名者和对应测试应用；`JOBS_SHARED_SECRET` 保护 `/api/jobs/run`（测试时钟入口和 CI 使用）；`CRON_SECRET` 本期不配，G2 前置项里再配并写明与手动入口的关系，记入 `stage0-report.md`。
 - **`db-admin`：** 拆成测试库**迁移角色**、**只读体检角色**、测试资源标识三项，最小授权。
 
 ### 12.8 接线表（评审 12）
