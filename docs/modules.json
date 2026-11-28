@@ -143,6 +143,7 @@
         "checkout"
       ],
       "writablePaths": [
+        "src/app/[region]/pay/**",
         "src/app/api/payments/**",
         "src/app/api/webhooks/stripe/**",
         "src/app/admin/payments/**",
@@ -155,7 +156,10 @@
       "owns": [
         "payments",
         "payment_events",
-        "crypto_demo_addresses"
+        "crypto_assets",
+        "crypto_quotes",
+        "crypto_submissions",
+        "crypto_refunds"
       ]
     },
     {
