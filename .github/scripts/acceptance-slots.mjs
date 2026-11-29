@@ -110,7 +110,7 @@ export async function release(client, sha) {
 export async function run(client, command, { sha, files, now }, { local = false } = {}) {
   await client.query("begin");
   try {
-    await client.query("set local lock_timeout = '20s'");
+    await client.query("set local lock_timeout = '110s'");
     await client.query("set local statement_timeout = '120s'");
     if (local) await client.query("set local role test_migrator");
     await client.query("set local search_path to business_test, pg_catalog");
