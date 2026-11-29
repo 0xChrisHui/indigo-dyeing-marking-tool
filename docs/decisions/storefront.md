@@ -36,7 +36,19 @@
 
 ## 需要维护者回答
 
-1. 是否批准追加 `contact_messages` 及验收登记的 storefront 迁移（含 RLS、最小授权、类型验证）？
-2. 地基能否提供可授权、可过期、按运行隔离的管理员验收会话，以及 `/debug` 的诊断读取契约？
-3. PR 预览数据库如何获得经审的隔离 schema 和完整商品种子（方巾价格档、T 恤、帆布袋）？`supabase/seed.sql` 只属地基。
-4. 商家咨询邮箱、WhatsApp 目的地和服务时间的配置变量名与沙箱值放在哪里？
+**当前状态 `needs-human`。** 本次 Cezar 事件记录中，`implement` 给出 `need_decision`（序号 791），`decide` 给出 `must_human`（序号 830），`prepare_human` 输出 `needs-human`（序号 833）。
+
+工作树中的 `/cn/contact` 仍显示准备状态。锁定用例 `storefront:catalog` 要求该页提供邮箱和留言按钮。`storefront:cn-contact` 还要求两档人民币价格、留言实际写入、超限返回 `429`，并在管理员会话中确认 `/debug` 显示留言编号，同时隐藏正文和邮箱。当前缺少留言表及验收路由，`/debug` 的审计查询也没有按验收运行隔离。新增页面用例的通过记录只覆盖已实现的行为。
+
+| 维护者要决定的事项 | 建议 |
+| --- | --- |
+| 是否批准 storefront 追加 `contact_messages` 迁移，以及验收登记可使用哪一项数据契约？ | 按计划 §6.2 保留 `contact_messages` 的 storefront 归属。审核 schema 相对的追加 SQL、RLS 策略、最小授权和类型验证。由地基确认合成登记的归属、有效期及回收契约。 |
+| 是否安排地基补齐 Mock 验收会话和 `/debug` 的共享契约？ | 由地基提供绑定运行与所有者、可过期的验收身份及脱敏读取，供 `/cn/contact/acceptance/session` 使用。锁定用例应能验证本次运行的编号，并确认诊断页没有留言正文及邮箱。 |
+| 如何为板块 PR 的预览验收提供经审的 schema 和商品种子？ | 由地基通过可信流程准备仅用于自动验收的隔离库，补齐方巾的换算价和配置价，以及 T 恤和帆布袋。`supabase/seed.sql` 与工作流由维护者单独审核。 |
+| 是否批准商家咨询邮箱、WhatsApp 目的地和服务时间配置？ | 由维护者确定变量名和受控落点。自动验收使用合成配置和 Mock，沙箱目的地只在获准的人工测试窗口配置。 |
+
+### 若暂缓或拒绝
+
+保留 `module/storefront` 上的实现与验证记录，咨询页维持准备状态，交付开关保持 `false`。批次可继续运行仅依赖地基的 `customize`、`content-library`，以及 `content-library` 合入并通过全量验收后的 `ig-drafts`。按计划的依赖门禁，跳过 `checkout`、`seo-geo`、`visual-fx` 及间接依赖 storefront 的 `payments`、`admin`、`rice-points`、`template-final`。
+
+如果维护者批准，先由地基交付并验证共享契约和预览数据，再重提 storefront。待锁定用例在桌面和移动视口均实际通过后，按交付流程核对完整提交号并放行下游。若维护者决定永久缩减范围或改动依赖，由维护者先更新计划并审核相应的验收与依赖变更。
