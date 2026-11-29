@@ -17,7 +17,9 @@
 
 ## 需要地基变更
 
-合并后的 `migrate-integration` 会调用受保护的 `.github/scripts/schema-types.mjs`。在本地 PostgreSQL 16 中排除本模块两张表后调用该生成器，仍报 `Add the column type to the trusted type generator`。基线中的 `moderation_reviews.reasons` 是 `text[]`，其 `information_schema` 数据类型为 `ARRAY`。本模块的两张表单独经同一生成器验证通过。请维护者安排地基审查，为 `text[]` 增加类型映射并复验合并后迁移。
+状态为 **needs-human**。合入 `integration` 后，`migrate-integration.yml` 会先在本地 PostgreSQL 上执行受信迁移演练，再迁移测试库。演练使用 `.github/scripts/schema-types.mjs` 生成类型。当前工作树基线中的 `20261129185114_customize_previews.sql` 定义了 `moderation_reviews.reasons text[] not null`。生成器只按 `information_schema.columns.data_type` 查标量映射，遇到该列的 `ARRAY` 会抛出 `Add the column type to the trusted type generator`。
+
+Cezar 本次运行的 `implement` 事件 400、484 和 882 记录了本地 PostgreSQL 16 的验证。完整 schema 触发生成器报错，排除 `ig_drafts` 和 `ig_publish_log` 后仍能复现，同一生成器只处理这两张 IG 表时通过。事件 1521 记录桌面和手机的锁定验收及模块用例共 20 项通过。事件 1618 给出 `must_human`，事件 1630 将流程置于 `needs-human`。迁移阻塞依据来自本地复现。
 
 ## 决策记录
 
@@ -44,14 +46,10 @@
    - 备选：保留重新请求并加长等待。会掩盖延迟。
    - 撤销：恢复为登记后重新请求列表，不涉及数据。
 
-### 必须你（must_human）
+### 维护者决定
 
-- **事项：** 合并后的 `migrate-integration` 调用受保护的 `.github/scripts/schema-types.mjs`，遇到基线 `moderation_reviews.reasons`（`text[]`，`information_schema` 类型为 `ARRAY`）报错。
-- **为什么不能由本板块处理：** 该生成器属于受保护的共享守卫和 CI（必须你第⑥条）。该列属于别的板块的已有表，改列类型也属于搁置项。缺共享契约即"做不了"。
-- **本板块已做：** 排除两张 IG 新表后仍可复现，两张新表单独经同一生成器通过。本板块没有改受保护文件。
-- **请你问维护者：**
-  1. 是否由地基审查为 `text[]`（`ARRAY`）在 `.github/scripts/schema-types.mjs` 增加类型映射？
-  2. 修复后是否复验合并后的 `migrate-integration`？
-  3. 在修复合入之前，是否允许 `module/ig-drafts` 先合入 integration？
-- **撤销：** 该决定尚未执行，无需撤销。本板块迁移是追加式的，不会因此回滚。
-- **其他说明：** Cezar 的 handoff 文件为只读，更新未能写入，需要人工补记。
+请维护者决定是否批准一项独立的地基修复，为受保护的类型生成器增加 `text[]` 支持。该生成器属于共享迁移和 CI，变更由维护者安排地基专项审查。
+
+建议批准修复，并在修复可供可信工作流使用前暂缓合入 `module/ig-drafts`。生成器可按元素类型识别 PostgreSQL 的 `text[]`，在生成的 TypeScript 中使用 `string[]`，同时保留对未知类型的拒绝行为。先用完整基线及 IG 追加迁移复跑可信演练，再由维护者将经审查的修复交付到可信工作流使用的 `main`。恢复板块交付后，按现有 `migrate-integration` 流程核对类型快照、测试库迁移和 `integration-schema` 结果。
+
+若维护者拒绝或暂缓修复，将 `ig-drafts` 保留为待处理，留存当前分支和本地验证证据。批次可继续不依赖该板块且能通过各自完整门禁的工作。`template-final` 依赖 `ig-drafts`，继续等待。其他迁移若在同一基线触发相同类型错误，记录为同一地基阻塞并暂缓交付。
