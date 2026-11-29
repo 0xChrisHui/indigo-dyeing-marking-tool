@@ -1,0 +1,194 @@
+{
+  "foundation": [
+    {
+      "id": "foundation:home",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "foundation:routing",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "foundation:fixed-paths",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "foundation:mock-target",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "storefront": [
+    {
+      "id": "storefront:catalog",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "customize": [
+    {
+      "id": "customize:preview",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "content-library": [
+    {
+      "id": "content-library:approval",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "checkout": [
+    {
+      "id": "checkout:shipping",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "ig-drafts": [
+    {
+      "id": "ig-drafts:draft-pack",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "payments": [
+    {
+      "id": "payments:callback",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "admin": [
+    {
+      "id": "admin:guest-denied",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "seo-geo": [
+    {
+      "id": "seo-geo:indexing",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "visual-fx": [
+    {
+      "id": "visual-fx:degradation",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "rice-points": [
+    {
+      "id": "rice-points:scope",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "template-final": [
+    {
+      "id": "template-final:shell",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ]
+}
