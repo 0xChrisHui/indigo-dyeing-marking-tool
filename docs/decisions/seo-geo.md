@@ -14,7 +14,7 @@
 ## 需要地基变更
 
 - 请地基维护者协调 `src/app/[region]/how-it-works/page.tsx` 的入口归属。它已占用 `/:region/how-it-works`，并读取已批准样图、展示工作坊样例商品和查看器。把完整说明页接到该入口时应保留这些已有用途，或授权将现有入口迁入 `(info)` 路由组。并列创建会导致 Next.js 路由冲突。
-- 请协调 storefront 在 `src/app/[region]/page.tsx` 接入区域首页的 reciprocal `hreflang`，并在 `src/app/[region]/products/[slug]/page.tsx` 从实际商品及其公开样图输出 Product JSON-LD。现有 `productMetadata` 读取契约只返回标题和简介，无法替页面渲染结构化数据。
+- 请协调 storefront 在 `src/app/[region]/page.tsx` 接入区域首页的 reciprocal `hreflang`，并在 `src/app/[region]/products/[slug]/page.tsx` 从页面已经读取的商品及其公开样图输出 Product JSON-LD。现有 `productMetadata` 读取契约只返回标题和简介。
 
 ## 卡点
 
@@ -31,10 +31,17 @@
 - **决定：** 保持 `e2e/acceptance/delivered/seo-geo.json` 为 `false`；不放宽 `seo-geo:indexing`、`seo-geo:reciprocal-alternates`、`seo-geo:product-jsonld` 的锁定用例，也不在本板块用测试替身或跳过断言来“凑通过”。
 - **理由：** 这三项需要改动 `src/app/[region]/page.tsx`、`src/app/[region]/products/[slug]/page.tsx`（归 storefront）以及 `src/app/[region]/how-it-works/page.tsx`（地基已占用的入口）。计划 4.8 写明“不许碰商品页”，且 AGENTS.md 要求只改所属板块逐字列出的共享入口；改验收标准与共享入口属于必须交给维护者的事项（`.ai/prompts/must-human.md` 第 6 条及“缺共享契约属于做不了”）。计划第 9 节没有给出这类缺口的降级做法，故不能自行降级。
 - **备选：** 在 `(info)` 下并列新建 `how-it-works` 页（会与现有路由冲突）；或在 seo-geo 内自行改商品页输出 JSON-LD（越权）；或把交付开关翻为 `true`（锁定行为尚未实际通过）。均未采用。
-- **撤销：** 本步没有改动代码或开关，无需撤销。维护者协调完成后，只需重跑 `e2e/features/seo-geo` 并在锁定行为通过后把开关改为 `true`。
+- **撤销：** 本步没有改动代码或开关，无需撤销。
 
-## 需要向维护者确认
+## 待维护者决定（`needs-human`）
 
-1. 是否授权 storefront 在 `src/app/[region]/page.tsx` 接入区域首页 reciprocal `hreflang`（含 `/eu` 的 `x-default`）？
-2. 是否授权 storefront 在商品页根据实际商品及公开样图输出 Product JSON-LD，并扩展 `productMetadata` 的读取契约？
-3. `/[region]/how-it-works` 的归属：保留现有页并由 seo-geo 只提供说明内容，还是授权把现有入口迁入 `(info)` 路由组？
+2026-11-29 UTC 的 Cezar 事件日志显示，`decide` 在事件 656 给出 `must_human`，`prepare_human` 在事件 668 返回 `needs-human`。工作树基线 `4ab01cc` 与前序本地 HTTP 核对一致：区域首页入口没有设置 `hreflang`，商品详情页没有渲染 Product JSON-LD。`docs/modules.json` 将这两个入口分给 storefront。地基已经占用 `/:region/how-it-works`，content-library 的验收也通过该入口读取已批准样图。计划第 9 节规定，缺共享契约时搁置相关板块。
+
+1. **区域首页。** 请决定是否安排 storefront 补齐六区互指的 `hreflang` 和指向 `/global` 的 `x-default`。建议由 storefront 负责首页接线，并与 SEO/GEO 的 sitemap 共用同一套区域语言映射，保留测试站 `noindex`。
+2. **商品详情。** 请决定是否安排 storefront 输出 Product JSON-LD。建议直接复用详情页已有的本地化商品名和该区已批准的公开样图，保留现有 `productMetadata` 读取契约。如需扩展共享契约，再交由地基维护者审查。
+3. **定制说明。** 请确认现有入口的归属和接线方式。建议由地基保留唯一的 `/:region/how-it-works` 路由，接入 SEO/GEO 提供的说明与元数据，保留已批准样图、工作坊样例和查看器。若决定迁入 `(info)`，请由维护者协调一次性迁移入口，并复验 content-library 的样图路径。
+
+## 批次后续
+
+- **批准接线。** 由相应入口的维护者完成并将变更合入 `integration`。SEO/GEO 基于更新后的 `integration` 继续，使用 Mock 重跑本板块用例，并在隔离的本地验证副本启用本板块开关以运行锁定验收。核对六区说明、首页 `hreflang`、商品 JSON-LD 及测试站 `noindex`。锁定行为通过后再提交 `delivered: true`。
+- **拒绝或本批暂缓。** 保留现有分支及 `delivered: false`，将 SEO/GEO 记为待维护者处理。批次按依赖图继续放行无关板块，`template-final` 随未交付依赖跳过。维护者可在 F2 安排接线，待 SEO/GEO 通过验收并合入后，再手动提交 `module/template-final`。
