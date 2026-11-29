@@ -87,6 +87,17 @@ function releasesThrough(target, requireChecks = true) {
         continue;
       }
     }
+    // Recognize a maintainer-merged main pull request that was fast-forwarded into integration.
+    // Such a merge commit is accepted only when it carries no migration or generated type change,
+    // so the schema pipeline never trusts it as a source of database structure.
+    if (fields.length === 3 && pr?.base.ref === "main" && pr.head.repo?.full_name === repository &&
+        isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login) &&
+        git("rev-list", "--first-parent", "origin/main").split("\n").includes(sha) &&
+        git("diff", "--name-only", "--no-renames", fields[1], sha).split("\n")
+          .every((path) => !path.startsWith("supabase/migrations/") && path !== "src/lib/database.types.ts")) {
+      releases.push({ sha, owner: "none" });
+      continue;
+    }
     requireEvidence(fields.length === 2 && pr?.base.ref === "integration" && pr.head.repo?.full_name === repository,
       "Expected a single squash-merged pull request for " + sha);
     const branch = pr.head.ref;
