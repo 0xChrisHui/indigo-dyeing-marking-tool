@@ -94,3 +94,35 @@
 | 普通维护者账号建表 | 直接在 `business_test` 建表。 | 被拒（permission denied for schema），说明该 schema 的 CREATE 权限已收紧。 |
 | C2 体检失败 | 先 `GRANT test_migrator` 给维护者账号，再 `SET ROLE test_migrator` 建未开 RLS 的表，手动触发 db-advisors。 | 失败，报 "Fix RLS, grants or owner on: e3_c2_no_rls"。 |
 | 清理与复验 | 维护者 DROP 临时表并 REVOKE 角色，再触发体检。 | 成功，"Checked 17 tables"。临时表已清掉，角色授予已撤销。 |
+
+## 六、F1 首轮记录（2026-11-29，批次 f1、f1-run2、f1-run3）
+
+结论：三次批次没有一个板块合入 `integration`。原因不在板块代码，而在地基与可信流水线缺少板块验收所需的配套。批次已于同日终止，待地基补齐、做完下面的前置检查后重开。
+
+### 发现的缺口
+
+| # | 缺口 | 证据 | 影响 |
+|---|---|---|---|
+| 1 | 提示词与计划冲突：模板 `must-human.md` 要求"改数据库结构就搁置"，与计划 0.3 板块自带迁移冲突 | `f1` 批次 18 分钟后中止（PR #29、#31 已修规则） | 已修 |
+| 2 | **板块 PR 的验收预览没有对应 schema。** 板块迁移只在合入 `integration` 后由 `migrate-integration.yml` 应用，PR 预览连的测试库里没有板块新表 | `customize`（PR #32）、`storefront`（PR #35）的决策记录 | 拥有迁移的板块无法通过锁定验收 |
+| 3 | **夹具端点没有应用层授权。** `e2e/support/acceptance.ts` 首次登记不带凭据；`/api/foundation/session` 只认 `JOBS_SHARED_SECRET`，e2e 工作流里没有 | 同上 | 同上 |
+| 4 | **合成数据清不掉。** 业务角色对 `tasks`、`uploads` 只有 SELECT、INSERT、UPDATE，没有 DELETE | 同上 | 同上 |
+| 5 | **`sample_designs` 与任务运行器的地基契约缺失。** 表归地基，只交付读取；运行器两条失败路径都写死 `job_failed` | `content-library`（PR #33）的决策记录 | `content-library`、其下游无法进行 |
+| 6 | **`guard.mjs` 把 `[region]` 当字符类。** 用 `path.matchesGlob` 解释 `docs/modules.json` 时，计划明确授权的 `src/app/[region]/contact/page.tsx` 等路径匹配返回 `false` | `storefront` 决策记录（Node 24.22.3 实测） | 凡写 `src/app/[region]/...` 的板块都可能被误拒 |
+| 7 | **`integration` 发布校验一直失败。** `trusted-release.mjs` 不认从 `main` 快进到 `integration` 的合并提交，`integration-schema` 自 12:44Z 起不再变绿 | `trusted integration schema` 连续失败；日志 "Expected a single squash-merged pull request" | 集成 e2e 过不了，下游板块会被跳过。已由 PR #34 修复，本地用真实历史验证，**尚未在 CI 实跑** |
+| 8 | 地基自己的后加迁移没有被认可的流水线路径（`trusted-release.mjs`、`migrate-schema.mjs` 只认 stage-0 初始迁移、板块 PR、类型同步） | 读代码 | 补地基契约时必须同时改流水线 |
+
+### 为什么 E1、E2、E3 没发现
+
+- E3 按维护者决定压缩范围，演练的都是"坏 PR 被拦"（C1、C3、C5、直推），没有一个"带迁移的好板块 PR 走完全程并合入"。演练 PR 用的是不拥有迁移的 `module/visual-fx`、`module/seo-geo`。
+- "最小真实链路"一直在未验证清单里；"纯文档占位 PR 过不了 e2e，要用真实的最小板块改动"这条记录当时没有跟进。
+- E3 期间 `main` 快进到 `integration` 使 `integration-schema` 变红，没有被察觉（"integration 部署复核"在压缩范围外）。
+- E1 交付了锁定的验收客户端，没有交付服务端的夹具授权与清理；plan 6.3 的"测试数据隔离"（Neon 分支或命名空间降级）标了【待验证】，`stage0-report.md` 也写"待维护者核对"，F1 开跑前没有人收尾。
+
+### F1 重开前的必做清单（新增）
+
+- [ ] 地基补齐缺口 2 到 6、8（设计见本地 `local/F2-foundation-contracts-design.md`），经专门审查后由维护者合并。
+- [ ] 缺口 7 的修复在 CI 实跑通过：下一次推送到 `integration` 后，`trusted integration schema` 全部作业成功，`integration-schema` 状态为 success。
+- [ ] **最小真实链路：** 用一个拥有迁移的板块的最小改动，走完"PR → verify、guard、e2e、Vercel 全绿 → 自动合并 → `integration-schema` 绿 → 集成 e2e 绿"。全绿再放大批量。
+- [ ] 用 `src/app/[region]/...` 路径的板块 PR 验证 `guard` 不误拒。
+- [ ] C2、C4、软关卡、plan 6.11 的 D3 验证项，仍保持"未验证"，不写成通过。
