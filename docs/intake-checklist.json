@@ -194,7 +194,7 @@
       "id": "w-07",
       "name": "域名与 DNS（/cn 联调前必须：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；域名已购买，DNS 记录待配置",
       "where_to_get": "cn 子域名指向腾讯云香港中转（i-17）；manual 子域名在 Vercel 分配给 manual-test 分支；主域暂不指向站点；Resend 的 SPF、DKIM、DMARC 先验证送达再决定是否用于正式邮件；域名不写进仓库",
-      "budget_alert": "域名续费价待确认",
+      "budget_alert": "Vercel 已开启自动续费，当前一年续费报价为 45 美元，2027-11-29 到期（北京时间）。",
       "callback_url": null,
       "placements": {
         "local_env_local": [],
@@ -221,11 +221,11 @@
       "status": "pending",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:08:41Z",
-        "summary": "Vercel 回读人工预览域名绑定成功。域名区尚无 cn 的专用 A、AAAA 或 CNAME 记录。"
+        "checked_at": "2026-11-29T02:24:32Z",
+        "summary": "Vercel DNS 和人工预览域名绑定已回读。注册记录未公开注册人信息，当前处于转出锁定。"
       },
-      "notes": "人工预览域名已绑定 manual-test。应用部署及香港中转地址到位后，分别验证人工预览 HTTPS 和 cn 的解析与转发。",
-      "waiting_for": "DNS 记录配置与生效"
+      "notes": "人工预览域名已绑定 manual-test。主域和 www 暂未绑定该项目。Vercel 定价表显示该后缀含免费 WHOIS 隐私，注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天后可申请转出授权码。应用部署及香港中转地址到位后，分别验证人工预览 HTTPS 和 cn 的解析与转发。邮件验证记录等待发信域设置。",
+      "waiting_for": "香港中转地址及应用部署"
     },
     {
       "id": "w-08",
