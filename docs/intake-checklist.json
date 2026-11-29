@@ -94,8 +94,8 @@
       "verify_step": "E3",
       "status": "pending",
       "evidence": null,
-      "waiting_for": "主办方提供 DEMO 资产、测试收款应用与测试账号",
-      "notes": "rice-points 联调前（批次 b4）"
+      "waiting_for": "付款账号余额及主办方确认测试环境收款钱包字段",
+      "notes": "2026-11-29 项目记录显示已向主办方发起，原始发起时间待补。已收到 DEMO 资产，收款钱包已启用，测试应用已登记。自动预览使用 Mock。"
     },
     {
       "id": "w-04",
@@ -192,9 +192,9 @@
     },
     {
       "id": "w-07",
-      "name": "域名与 DNS（/cn 联调前必须：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；域名已购买，DNS 记录待配置",
-      "where_to_get": "cn 子域名指向腾讯云香港中转（i-17）；manual 子域名在 Vercel 分配给 manual-test 分支；主域暂不指向站点；Resend 的 SPF、DKIM、DMARC 先验证送达再决定是否用于正式邮件；域名不写进仓库",
-      "budget_alert": "域名续费价待确认",
+      "name": "域名与 DNS（/cn 联调前必须：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；域名已购买，主域和人工预览域名已绑定，DNS 委派传播中",
+      "where_to_get": "先在 Route 53 备齐记录，再改 Vercel 名称服务器。主域地理路由 CN 指向香港中转并设置健康检查，Default 指向 Vercel。Stripe 固定回调保留独立的预览主机名。Resend 等发信域验证。域名不写进仓库。",
+      "budget_alert": "Vercel 自动续费已开启，报价 45 美元每年，2027-11-29 到期（北京时间）。Route 53 首档公共托管区 0.50 美元每月，地理查询 0.70 美元每百万次，健康检查另计。",
       "callback_url": null,
       "placements": {
         "local_env_local": [],
@@ -219,9 +219,13 @@
       },
       "verify_step": "E3",
       "status": "pending",
-      "evidence": null,
-      "notes": "域名等待项；D1 不执行 DNS 冒烟，实际验证须在 /cn 中转联调前完成",
-      "waiting_for": "DNS 记录配置与生效"
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T05:16:27Z",
+        "summary": "主域和人工预览域名均绑定 manual-test。注册局已登记 Route 53 委派，CN 与 Default 查询测试通过，部分公共递归查询仍收到旧记录。注册期转出锁生效。"
+      },
+      "notes": "注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天可申请转出授权码。AWS 根账号的 MFA 已启用。原 Stripe 端点保持独立；邮件记录等待发信域设置。",
+      "waiting_for": "公共 DNS 委派传播、主域的大陆来源端到端测试、实际故障回落及 AWS 预算告警。"
     },
     {
       "id": "w-08",
@@ -437,9 +441,13 @@
         "expect": "素材齐全且许可证已记录"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 的验证时点是 E1 之前；E1 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:52:52Z",
+        "summary": "D1 工作树含首页示例图、10 张预览测试图、3 张样图库占位图、CC0 模型和纹理及 MIT RTL 文档。素材完整性和来源已核对。"
+      },
+      "notes": "首次部署后检查首页中心裁切和预览流水线效果。示例图由 Codex 内置生图生成。2026-11-29 使用 ChatGPT 登录的 Codex CLI 实测生成并读取 1254 × 1254 的 PNG，未配置生图 API 密钥。素材待合入，合入后供服务器侧使用。"
     },
     {
       "id": "i-01",
@@ -503,9 +511,13 @@
         "expect": "存在名为 main-lock 且状态为 active 的规则集"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 写 D2 后、D3 邀请机器账号前确认 Active；E3 另验机器账号不能合并全绿 PR【待验证】；D2 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:15:57Z",
+        "summary": "GitHub API 回读规则集 Active，目标为 main，限制更新、删除和强推。绕过列表只有一个仓库角色条目。"
+      },
+      "notes": "E3 验证机器账号不能合并全绿 PR。"
     },
     {
       "id": "i-03",
@@ -536,9 +548,13 @@
         "expect": "存在针对 production 分支且状态为 active 的规则集"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 的验证步骤为 D2；D2 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:15:57Z",
+        "summary": "GitHub API 回读规则集 Active，目标为 production，限制创建、更新和删除。绕过列表只有一个仓库角色条目。"
+      },
+      "notes": "已完成规则配置回读。绕过权限待核对。"
     },
     {
       "id": "i-04",
@@ -641,16 +657,16 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-28T12:18:30Z",
-        "summary": "Vercel 已创建项目放行凭据, GitHub Actions 已回读密钥名, E2 预览请求待验"
+        "checked_at": "2026-11-29T02:06:41Z",
+        "summary": "静态 Preview 的匿名访问跳转到 Vercel 登录页。通过已认证的 Vercel CLI 请求返回 HTTP 200，且内容与探针一致。GitHub 仓库级自动化放行密钥已回读名称。"
       },
-      "notes": "md 写 D1 配置、E2 用 CI 请求预览；风险见附录 B.7"
+      "notes": "E2 使用 GitHub Actions 内的实际自动化放行凭据验证。"
     },
     {
       "id": "i-07",
       "name": "Neon 测试项目（数据库）",
       "where_to_get": "新建测试项目，取连接串；不要建生产项目（G2 才建）",
-      "budget_alert": "Neon Free 为零费用硬上限；每项目存储 1 GB 和每月计算 100 CU 小时；达到额度会限制使用",
+      "budget_alert": "Neon Free 每项目存储 1 GB、每月计算 100 CU 小时。空闲 5 分钟自动休眠，达到额度会限制使用。",
       "callback_url": null,
       "placements": {
         "local_env_local": [
@@ -678,10 +694,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T12:41:31Z",
-        "summary": "三个角色均通过 TLS 登录, 仅本机和 manual-test 使用应用角色, Neon CLI 确认 Free 配额硬限制"
+        "checked_at": "2026-11-29T02:29:01Z",
+        "summary": "三种测试角色已通过 TLS 与权限检查。池化角色首次只读探针约 3.1 秒，后续约 2.5 秒。"
       },
-      "notes": "仅服务端使用；当前 worker 使用 Mock，按 plan 12.7 不配置数据库凭据；Vercel 仅 manual-test 分支"
+      "notes": "应用角色池化连接用于本机和所有 Vercel Preview 分支。manual-test 已同步相同测试库凭据。迁移直连仅在 GitHub db-admin 配置（见 I-10）。首次 SELECT 1 返回时 PostgreSQL 进程启动仅 0.6 秒，探针计时包含本机联网、TLS 和 SQL。保留 Free 的休眠配置。E2 在 Vercel Preview 路径实测冷启动并记录应用请求及 E2E 超时。"
     },
     {
       "id": "i-08",
@@ -750,10 +766,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-28T12:39:10Z",
-        "summary": "迁移角色和只读体检角色已验证, 凭据和测试项目标识只在 db-admin, E2 工作流待验"
+        "checked_at": "2026-11-29T02:33:53Z",
+        "summary": "迁移与体检角色已验证。GitHub 回读仅允许 main。仓库级及 Vercel 未见同名密钥。"
       },
-      "notes": "md 写 D1 查限制；E2 验迁移和体检"
+      "notes": "GitHub 环境启用自定义分支策略，唯一允许项为 main 分支。E2 验证实际迁移和体检工作流。"
     },
     {
       "id": "i-18",
@@ -781,12 +797,16 @@
         "api_path": "/repos/<owner>/<repo>/actions/variables",
         "method": "GET",
         "expect_status": 200,
-        "expect": "返回变量名清单并包含上述变量名（只看名字，不打印值）"
+        "expect": "D1 变量通过 GitHub API 回读，预览来源与一次真实 Vercel 成功部署一致。首次迁移的审核 SHA 在审核后填写。"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "这些是变量不是密钥，所以四处落点都为空；变量名读自模板的 e2e 与迁移工作流"
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-29T02:06:41Z",
+        "summary": "七项 D1 变量均通过 GitHub API 回读。静态探针的成功部署事件与 Vercel Preview 的提交、网址和创建者一致。"
+      },
+      "notes": "探针仅验证预览来源。应用与端到端测试仍待地基交付。REVIEWED_MIGRATION_SHA 等首次迁移审查后填写。"
     },
     {
       "id": "i-11",
@@ -861,10 +881,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T12:39:10Z",
-        "summary": "管理用户及 agent 均能 SSH 登录, 项目 Mock 环境文件权限为 600"
+        "checked_at": "2026-11-29T02:06:41Z",
+        "summary": "既有记录确认管理用户与 agent 可 SSH。D1 再次用 agent 实测登录并回读项目环境文件权限 600。"
       },
-      "notes": "路径中的项目名为占位；ssh 登录另需人工确认"
+      "notes": "已检查磁盘、系统版本和网络。服务器已成功取回 origin/main。检出的 main 当前落后 8 个提交，有一个未跟踪文件。当前无本地 PostgreSQL 服务端及可用容器运行时，隔离迁移复验待准备。缓存 Chromium 的动态库检查和无界面 DOM 及 JavaScript 探针通过，项目锁定版本的 Playwright 留地基全新工作树验证。journald 活跃，agent 可见用量约 21 MiB，配置未覆盖系统默认存储和保留限制。"
     },
     {
       "id": "i-13",
@@ -896,12 +916,16 @@
         "expect": "以机器账号身份读到自己的用户信息"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "机器账号为 Write，推送预演通过。令牌额外带 read:org，未满足仅 repo 的要求。"
+      },
       "credential_scopes": [
         "repo"
       ],
-      "notes": "md 写 A1 验登录，E3 验无绕过权；MACHINE_ACCOUNT_TOKEN 是逻辑名，实际是 gh 登录态"
+      "notes": "已核对服务器仓库使用 gh credential helper 和 noreply 提交邮箱。令牌未见 workflow 权限，有效期余量超过 36 小时。需收窄为仅 repo。D3 验证任务推送，E3 验证规则集。"
     },
     {
       "id": "i-14",
@@ -931,9 +955,13 @@
         "expect": "两款均可用且未要求重新登录"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "AGENT_CLI_LOGIN 是逻辑名，不是环境变量"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:26:11Z",
+        "summary": "Codex 和 Claude 使用 Cezar 服务环境完成无终端调用，退出码均为 0，均返回指定文本。"
+      },
+      "notes": "最小调用使用独立工作目录和禁工具或不询问审批参数。D3 验证实际工作流审批策略和完整无人值守任务。还需确认两款 CLI 的固定版本与额度。"
     },
     {
       "id": "i-15",
@@ -963,9 +991,13 @@
         "expect": "两端均登入成功且服务身份为 agent"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "CEZAR_SERVICE_PASSPHRASE 是逻辑名；md 写 A1 验证，A1 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:27:00Z",
+        "summary": "Cezar 服务活跃，回环接口读到项目和四张文件工作流，未报告工作流加载错误。"
+      },
+      "notes": "工作流 Webhook 与提交单元已启用。用户确认手机与电脑均通过 Tailscale 连过驾驶舱。服务器模板从 origin/main 成功读入 12 个模块。集成基准分支、默认运行器、任务分支命名及 .ai/cezar/config.json 由 D3 核对，完整任务待 D3 验证。仍需核对固定版本及 HTTPS 和访问范围。"
     },
     {
       "id": "i-16",
@@ -996,15 +1028,19 @@
         "expect": "手机收到测试消息"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "NOTIFY_BOT_TOKEN、NOTIFY_CHAT_ID 是逻辑名；md 写 A1 验证，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "独立运维 bot 直接发送返回 HTTP 200，用户确认手机收到。"
+      },
+      "notes": "NOTIFY_BOT_TOKEN、NOTIFY_CHAT_ID 是逻辑名。Cezar 进程已启用 CEZ_WORKFLOW_WEBHOOKS，实际凭据变量为 TELEGRAM_BOT_TOKEN 和 TELEGRAM_CHAT_ID，尚未设置工作流引用的 CEZ_ALERT_URL。D3 验证完整工作流送达。"
     },
     {
       "id": "i-17",
       "name": "腾讯云香港托管中转（/cn 入口）",
-      "where_to_get": "入口子域名为 cn.<域名>（域名已购，DNS 待配）；开通腾讯云账号与香港节点服务器；装反向代理并按 tools/relay 模板配置（地基交付后）；证书用免费证书；转发 X-Forwarded 头；默认在中转注入放行头（放行密钥只存中转环境变量）；规格、价格、备案要求未核实",
-      "budget_alert": "服务器月租、流量费；用量告警",
+      "where_to_get": "接入主域的 CN 地理路由。复用香港 Debian 实例并使用专用 SSH 公钥，凭据经用户授权配置在仅 root 可读的权限 600 环境文件中。按地基模板配置 nginx、acme.sh DNS-01、HTTPS 回源和不落盘转发，健康检查失败回落 Default。腾讯云价格与备案说明已核实。",
+      "budget_alert": "香港 Linux 入门档官方定价 38 元/月，流量 512 GB/月，套餐外 1 元/GB。实际价格以结算页为准。",
       "callback_url": null,
       "placements": {
         "local_env_local": [],
@@ -1027,9 +1063,14 @@
         "expect": "中转可用且中转机器上没有应用密钥"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "中转机器只由你登录，worker 不碰；md 写 W-13 实测"
+      "status": "pending",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T05:16:27Z",
+        "summary": "专用 SSH 和受信任的 HTTPS 证书已验证，/api/ping 返回 edge，香港中转访问 /cn 返回 200，16 个 AWS 健康探测均返回 204。"
+      },
+      "waiting_for": "大陆端到端访问、8–12 MB 实际上传及线上故障回落",
+      "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。阶段预览通过中转访问；动态代理缓存关闭。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
     },
     {
       "id": "s-01",
@@ -1058,43 +1099,17 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "建一个测试 PaymentIntent，再用测试事件打回调并检查验签",
-        "expect": "测试支付成功且错误签名被拒"
+        "how_to_confirm": "创建并过期一笔未付款的测试 Checkout Session，再用测试事件投递回调并检查验签",
+        "expect": "Checkout Session 创建及过期成功，测试支付回调通过验签且错误签名被拒"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "Vercel 一列仅 manual-test 分支；md 写 D1 配置、E3 最小真实链路"
-    },
-    {
-      "id": "s-14",
-      "name": "Stripe 稳定币支付可用性确认",
-      "where_to_get": "在 Stripe Dashboard 的支付方式里查看稳定币支付对你的收款主体是否可开通（可开通、不可开通、私有预览需申请），把结果告诉主工作区；零成本，决定主网路径能否走 Stripe",
-      "budget_alert": null,
-      "callback_url": null,
-      "placements": {
-        "local_env_local": [],
-        "server_env_file": [],
-        "vercel_preview": [],
-        "github_repo_secrets": [],
-        "github_environment_db_admin": []
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "测试 PaymentIntent 创建与取消均为 HTTP 200。已登记沙箱 Webhook，投递待验证。"
       },
-      "forbidden_placements": [
-        "local_env_local",
-        "server_env_file",
-        "vercel_preview",
-        "github_repo_secrets",
-        "github_environment_db_admin",
-        "git_repository"
-      ],
-      "smoke": {
-        "type": "manual",
-        "how_to_confirm": "在 Stripe Dashboard 的支付方式页面查看稳定币支付的状态并记录结果",
-        "expect": "得到可开通、不可开通或需申请之一的明确结论"
-      },
-      "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null
+      "notes": "Stripe 用于常规付款。固定端点已登记 checkout.session.completed，待应用路由就绪后启用。API 密钥及端点签名密钥在本机及 manual-test Preview，已回读 Vercel 范围。CLI 本地转发使用自己的签名密钥。E3 核对部署保护下 Stripe 能到达路由、完成测试投递并拒绝错误签名。自动预览使用 Mock。"
     },
     {
       "id": "s-02",
@@ -1237,7 +1252,7 @@
     {
       "id": "s-06",
       "name": "加密货币（测试网：Sepolia USDC、比特币测试网 BTC），不部署监听服务",
-      "where_to_get": "取免费公共 RPC 地址（可用性与限流未验证）；领取测试币（能否顺利领到未验证）；准备一次性测试钱包，收款地址写进受保护配置，不放私钥；测试网自动退款用的测试私钥只放本机和 manual-test；主网链不存在，不要放任何主网私钥或助记词",
+      "where_to_get": "准备公开测试网查询服务；准备一次性测试钱包及测试币。收款地址按地基约定写入受保护配置。测试退款私钥只放本机和 manual-test。",
       "budget_alert": "测试网无费用",
       "callback_url": null,
       "placements": {
@@ -1267,9 +1282,14 @@
         "expect": "查询成功且能领到测试币"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "变量名为示意，以地基的 env.manifest.json 为准；Vercel 一列仅 manual-test 分支；测试私钥只用于测试网，不得用于主网"
+      "status": "pending",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "Sepolia 和 BTC Testnet3 均可查实际交易。一次性收款地址已生成，未收到测试币。"
+      },
+      "notes": "Sepolia JSON-RPC 为 ethereum-sepolia-rpc.publicnode.com。BTC 测试链查询使用 mempool.space 的 Testnet3 REST，不能直接填作 Bitcoin Core JSON-RPC。未验证限流。以地基 env.manifest.json 为准。",
+      "waiting_for": "BTC 适配器协议及测试币"
     },
     {
       "id": "s-07",
@@ -1404,14 +1424,18 @@
         "expect_status": 401
       },
       "verify_step": "E2",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "无密钥访问应返回 401；Vercel 一列仅 manual-test 分支"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:48:18Z",
+        "summary": "Vercel API 回读两个变量均为仅 Preview 生效的敏感变量。运行时鉴权仍待部署。"
+      },
+      "notes": "本机和所有 Vercel Preview 分支已配置两个签名密钥。应用部署后，E2 验证无密钥访问返回 401，并验证样板 Webhook 签名。"
     },
     {
       "id": "s-11",
       "name": "稻米支付应用（DEMO 资产，阶段 A）",
-      "where_to_get": "等 w-03；在稻米开发者页面登记应用，返回地址为 manual-test 稳定预览域名加 /rice/return；取应用 ID、收款钱包、应用密钥；没有回调，靠跳回查询加定时对账",
+      "where_to_get": "核对收款账号已有启用的 DEMO 默认个人钱包，再以收款账号登记。付款使用另一个账号。HTTPS 返回地址为主域加 /rice/return；支付后用户手动返回，后台查询对账。",
       "budget_alert": "DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效",
       "callback_url": "/rice/return",
       "placements": {
@@ -1420,6 +1444,7 @@
           "RICE_CHECKOUT_ORIGIN",
           "RICE_POINT_ID",
           "RICE_PAYMENT_KEY",
+          "RICE_PAYEE_ACCOUNT_ID",
           "RICE_RETURN_URL",
           "RICE_ASSET_KIND"
         ],
@@ -1429,6 +1454,7 @@
           "RICE_CHECKOUT_ORIGIN",
           "RICE_POINT_ID",
           "RICE_PAYMENT_KEY",
+          "RICE_PAYEE_ACCOUNT_ID",
           "RICE_RETURN_URL",
           "RICE_ASSET_KIND"
         ],
@@ -1443,18 +1469,22 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "建一个最小金额订单再查询状态，并走一遍收银页与跳回",
+        "how_to_confirm": "用固定 10 DEMO 创建订单并查询，两处校验 payee_account_id，再验证付款后手动返回",
         "expect": "订单可创建、可查询，跳回后核对通过"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "RICE_ASSET_KIND 为 demo；ALLOW_REAL_RICE 不进任何落点，只能人工在阶段 B 设置；Vercel 一列仅 manual-test 分支"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T03:09:56Z",
+        "summary": "DEMO 建单 201，查单 200，金额与资产相符。两次响应均缺收款钱包字段。"
+      },
+      "notes": "用户确认测试应用已登记。七项配置在本机及 manual-test Preview，应用密钥为敏感变量。返回地址为主域 HTTPS 的 /rice/return，公开探测返回 404。严格钱包核对、付款与回跳待验。自动预览使用 Mock。"
     },
     {
       "id": "s-12",
       "name": "Semi OAuth 应用（后台登录：管理员、师傅）",
-      "where_to_get": "在 Semi 的应用注册页创建应用，回调地址为中转域名加 /auth/semi/callback，注册、授权、换令牌三处必须完全一致；scope 为 openid profile；取 client_id 与 client_secret；把管理员和师傅的 issuer 与 sub 登记进后台名单",
+      "where_to_get": "HTTPS 联调主机名确认后在 Semi 应用注册页填写 /auth/semi/callback，注册、授权和换令牌的完整地址必须一致。scope 为 openid profile。",
       "budget_alert": null,
       "callback_url": "/auth/semi/callback",
       "placements": {
@@ -1685,8 +1715,8 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T12:16:39Z",
-        "summary": "GitHub db-admin 仅允许 main 分支"
+        "checked_at": "2026-11-29T02:33:53Z",
+        "summary": "GitHub API 确认 db-admin 只有 main 分支一条允许策略。"
       },
       "notes": "md 的验证步骤：D1"
     },
@@ -1748,9 +1778,13 @@
         "expect": "四个文件齐全"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 的验证步骤：派单前"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:52:52Z",
+        "summary": "D1 工作树已放入四份指定 RTL 文档、原始 MIT 许可证和固定版本源链接。"
+      },
+      "notes": "资料放在 docs/rtl/。待合入后供派单使用。"
     },
     {
       "id": "m-09",
