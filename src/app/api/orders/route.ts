@@ -12,6 +12,8 @@ export async function POST(request: Request) {
   if (!await rateLimit("checkout-place", session.run?.runId ?? clientIp(request.headers), 30)) return limited();
   const input = orderInput.safeParse(await readJson(request, 8192));
   if (!input.success) return invalid();
-  const result = await placeOrder({ ...session, owner: session.owner }, input.data);
+  // Never let a database error reach the framework log: its context can repeat the buyer's address and email.
+  const result = await placeOrder({ ...session, owner: session.owner }, input.data).catch(() => undefined);
+  if (!result) return privateJson({ code: "order_unavailable" }, 503);
   return "order" in result ? privateJson(result.order, result.status) : privateJson({ code: result.code }, 422);
 }

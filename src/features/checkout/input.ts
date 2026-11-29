@@ -14,14 +14,18 @@ export const orderInput = quoteInput.omit({ category: true }).extend({
   confirmations: z.tuple([z.literal(true), z.literal(true), z.literal(true)]), email: z.email().max(254),
   address: z.unknown().optional(), quoteToken: z.string().max(1600).optional(),
 });
+// A NUL or other control character (tab and line breaks are fine) makes PostgreSQL reject the jsonb document, and its
+// error context repeats the surrounding address text, so refuse them before anything is stored.
+export const freeText = (max: number) => z.string().trim().min(1).max(max)
+  .refine((value) => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value), "Remove control characters.");
 const address = {
-  recipient: z.string().trim().min(1).max(80),
-  detail: z.string().trim().min(1).max(250),
-  district: z.string().trim().min(1).max(80),
+  recipient: freeText(80),
+  detail: freeText(250),
+  district: freeText(80),
 };
 export const mainland = z.strictObject({
   ...address, phone: z.string().regex(/^1[0-9]{10}$/),
-  province: z.string().trim().min(1).max(80), city: z.string().trim().min(1).max(80),
+  province: freeText(80), city: freeText(80),
 });
 export const hongKong = z.strictObject({
   ...address, phone: z.string().regex(/^\+852[0-9]{8}$/), area: z.enum(["hong-kong-island", "kowloon", "new-territories"]),
