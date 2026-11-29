@@ -1101,10 +1101,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T01:40:03Z",
-        "summary": "沙箱 Checkout Session 的读取、创建和过期均返回 HTTP 200。会话保持未付款。Vercel 回读确认 API Secret 仅用于 manual-test Preview。Webhook 待部署。"
+        "checked_at": "2026-11-29T02:22:10Z",
+        "summary": "沙箱 Checkout 读取、创建、过期成功。Webhook 创建、停用及清单回读均为 HTTP 200。"
       },
-      "notes": "Stripe 用于常规付款。Vercel 凭据仅用于 manual-test Preview。自动预览使用 Mock。首次成功部署后再验证 Webhook。"
+      "notes": "Stripe 用于常规付款。固定端点已登记 checkout.session.completed，待应用路由就绪后启用。API 密钥及端点签名密钥在本机及 manual-test Preview，已回读 Vercel 范围。CLI 本地转发使用自己的签名密钥。E3 核对部署保护下 Stripe 能到达路由、完成测试投递并拒绝错误签名。自动预览使用 Mock。"
     },
     {
       "id": "s-02",

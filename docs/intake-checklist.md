@@ -61,7 +61,7 @@
 
 | 编号 | 项目 | 你要做什么 | 本机 | 服务器 | Vercel | GitHub | 预算与告警 | 冒烟类型 / 在哪一步验 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
-| S-01 | **Stripe 沙箱**（支付） | 邮箱注册即可（**沙箱不需认证**）；取沙箱密钥；用 Stripe CLI `listen` 本地转发 Webhook；**固定回调地址**：`manual-test` 分支稳定预览域名 `[占位]` + `/api/webhooks/stripe`；每个回调端点有各自的签名 secret | `sk_test_…`、`whsec_…` | — | 仅 `manual-test` 分支 | — | 沙箱不产生真实费用；仍设调用配额 | `api-auth`（创建并过期一笔未付款的测试 Checkout Session）、`webhook-signature`（用测试事件打回调）；D1 验证沙箱 API，E3 验证最小真实链路 | 已配置（API 已验证，Webhook 待部署） |
+| S-01 | **Stripe 沙箱**（支付） | 邮箱注册即可（**沙箱不需认证**）；取沙箱密钥；用 Stripe CLI `listen` 本地转发 Webhook；**固定回调地址**：`manual-test` 分支稳定预览域名 `[占位]` + `/api/webhooks/stripe`；每个回调端点有各自的签名 secret | `sk_test_…`、`whsec_…` | — | 仅 `manual-test` 分支 | — | 沙箱不产生真实费用；仍设调用配额 | `api-auth`（创建并过期一笔未付款的测试 Checkout Session）、`webhook-signature`（用测试事件打回调）；D1 验证沙箱 API，E3 验证最小真实链路 | 已验证沙箱 API。固定 Webhook 已登记并停用，端点签名密钥已配置。E3 待验部署保护、实际投递与验签 |
 | S-02 | Telegram **测试** bot（应用异常提醒，与 I-16 分开） | 只发到已确认的私聊 | bot token、`chat_id` | — | 仅 `manual-test` 分支 | — | 限流远高于需求 | D1 一条 Bot API 测试消息，发送回执成功；应用实际扫描留 E3 | 已验证 |
 | S-03 | 生图 API（样图生成） | 在 W-11 选定一家后开账号（**暂定 OpenAI：一家同时覆盖文本和生图**，可再比较其他）；取 key；设月度上限 | key | — | 仅 `manual-test` 分支 | — | 月度调用/金额上限放 `settings`，默认值宽松；超额停止并通知 | `balance-or-quota`、`api-auth`；`content-library` 验收（人工窗口） | 未开始 |
 | S-04 | LLM（文案、翻译、回译，运行时） | 开一家账号（**暂定 OpenAI**；模型 ID 走配置，可换；**回译可选另一家模型以提高独立性**）；回译要和翻译分开调用 | key | — | 仅 `manual-test` 分支 | — | 同上 | `balance-or-quota`、`api-auth`；`content-library` | 未开始 |
