@@ -95,7 +95,7 @@
       "status": "pending",
       "evidence": null,
       "waiting_for": "主办方提供 DEMO 资产、测试收款应用与测试账号",
-      "notes": "rice-points 联调前（批次 b4）"
+      "notes": "2026-11-29 项目记录显示已向主办方发起。等待 DEMO 资产、测试收款应用、测试账号及余额补充说明。原始发起时间待补。未到前沿用 Mock。"
     },
     {
       "id": "w-04",
@@ -219,8 +219,12 @@
       },
       "verify_step": "E3",
       "status": "pending",
-      "evidence": null,
-      "notes": "域名等待项；D1 不执行 DNS 冒烟，实际验证须在 /cn 中转联调前完成",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:08:41Z",
+        "summary": "Vercel 回读人工预览域名绑定成功。域名区尚无 cn 的专用 A、AAAA 或 CNAME 记录。"
+      },
+      "notes": "人工预览域名已绑定 manual-test。应用部署及香港中转地址到位后，分别验证人工预览 HTTPS 和 cn 的解析与转发。",
       "waiting_for": "DNS 记录配置与生效"
     },
     {
@@ -645,10 +649,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-28T12:18:30Z",
-        "summary": "Vercel 已创建项目放行凭据, GitHub Actions 已回读密钥名, E2 预览请求待验"
+        "checked_at": "2026-11-29T02:06:41Z",
+        "summary": "静态 Preview 的匿名访问跳转到 Vercel 登录页。通过已认证的 Vercel CLI 请求返回 HTTP 200，且内容与探针一致。GitHub 仓库级自动化放行密钥已回读名称。"
       },
-      "notes": "md 写 D1 配置、E2 用 CI 请求预览；风险见附录 B.7"
+      "notes": "E2 使用 GitHub Actions 内的实际自动化放行凭据验证。"
     },
     {
       "id": "i-07",
@@ -785,16 +789,16 @@
         "api_path": "/repos/<owner>/<repo>/actions/variables",
         "method": "GET",
         "expect_status": 200,
-        "expect": "返回变量名清单并包含上述变量名（只看名字，不打印值）"
+        "expect": "D1 变量通过 GitHub API 回读，预览来源与一次真实 Vercel 成功部署一致。首次迁移的审核 SHA 在审核后填写。"
       },
       "verify_step": "D1",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-29T01:48:18Z",
-        "summary": "4 项变量已配置并回读验证。预览部署来源与迁移审核仍待验证。"
+        "conclusion": "pass",
+        "checked_at": "2026-11-29T02:06:41Z",
+        "summary": "七项 D1 变量均通过 GitHub API 回读。静态探针的成功部署事件与 Vercel Preview 的提交、网址和创建者一致。"
       },
-      "notes": "部分配置：TEST_VERCEL_PROJECT_ID、TEST_VERCEL_PROJECT_SLUG、EXPECTED_DATABASE_HOST、MAINTAINER_GITHUB_LOGIN 已通过 GitHub API 回读。DEPLOYMENT_ENV、ACTOR_ID、PREVIEW_SUFFIX 待首个成功部署。审核后的迁移 SHA 在首次迁移前填写。"
+      "notes": "探针仅验证预览来源。应用与端到端测试仍待地基交付。REVIEWED_MIGRATION_SHA 等首次迁移审查后填写。"
     },
     {
       "id": "i-11",
@@ -869,10 +873,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T12:39:10Z",
-        "summary": "管理用户及 agent 均能 SSH 登录, 项目 Mock 环境文件权限为 600"
+        "checked_at": "2026-11-29T02:06:41Z",
+        "summary": "既有记录确认管理用户与 agent 可 SSH。D1 再次用 agent 实测登录并回读项目环境文件权限 600。"
       },
-      "notes": "路径中的项目名为占位；ssh 登录另需人工确认"
+      "notes": "已检查 56 GiB 可用磁盘、系统版本和网络。服务器工作树有一个未跟踪文件，本地 PostgreSQL 客户端已安装，缺服务端程序。"
     },
     {
       "id": "i-13",
@@ -904,12 +908,16 @@
         "expect": "以机器账号身份读到自己的用户信息"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:10:13Z",
+        "summary": "机器账号能登录，GitHub API 确认仓库权限为 Write。令牌含 repo 权限，未见 workflow 权限。"
+      },
       "credential_scopes": [
         "repo"
       ],
-      "notes": "md 写 A1 验登录，E3 验无绕过权；MACHINE_ACCOUNT_TOKEN 是逻辑名，实际是 gh 登录态"
+      "notes": "已核对服务器仓库使用 gh credential helper 和 noreply 提交邮箱。D3 验证任务推送。E3 验证规则集无绕过权限。"
     },
     {
       "id": "i-14",
@@ -939,9 +947,13 @@
         "expect": "两款均可用且未要求重新登录"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "AGENT_CLI_LOGIN 是逻辑名，不是环境变量"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:06:41Z",
+        "summary": "Codex 和 Claude 均在 Cezar 实际服务 PATH 中，两款 CLI 的登录检查均通过。"
+      },
+      "notes": "D3 验证完整的无人值守任务。还需确认两款 CLI 的固定版本与额度。"
     },
     {
       "id": "i-15",
@@ -971,9 +983,13 @@
         "expect": "两端均登入成功且服务身份为 agent"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "CEZAR_SERVICE_PASSPHRASE 是逻辑名；md 写 A1 验证，A1 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:10:13Z",
+        "summary": "Cezar 用户级服务活跃，工作流 Webhook 已启用，项目已登记。"
+      },
+      "notes": "仍需核对固定版本、HTTPS 与访问范围以及手机和电脑登录。提交单元已启用，当前无运行实例。"
     },
     {
       "id": "i-16",
@@ -1011,8 +1027,8 @@
     {
       "id": "i-17",
       "name": "腾讯云香港托管中转（/cn 入口）",
-      "where_to_get": "入口子域名为 cn.<域名>（域名已购，DNS 待配）；开通腾讯云账号与香港节点服务器；装反向代理并按 tools/relay 模板配置（地基交付后）；证书用免费证书；转发 X-Forwarded 头；默认在中转注入放行头（放行密钥只存中转环境变量）；规格、价格、备案要求未核实",
-      "budget_alert": "服务器月租、流量费；用量告警",
+      "where_to_get": "入口子域名为 cn.<域名>（域名已购，DNS 待配）；开通腾讯云账号与香港节点服务器；装反向代理并按 tools/relay 模板配置（地基交付后）；证书用免费证书；转发 X-Forwarded 头；默认在中转注入放行头（放行密钥只存中转环境变量）；腾讯云价格表与备案说明已核实，实例与实际网络待验证",
+      "budget_alert": "香港 Linux 入门档官方定价 38 元/月，流量 512 GB/月，套餐外 1 元/GB。实际价格以结算页为准。",
       "callback_url": null,
       "placements": {
         "local_env_local": [],
@@ -1037,7 +1053,7 @@
       "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "中转机器只由你登录，worker 不碰；md 写 W-13 实测"
+      "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。实例只由用户登录。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
     },
     {
       "id": "s-01",

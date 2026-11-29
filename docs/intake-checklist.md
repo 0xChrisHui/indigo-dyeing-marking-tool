@@ -16,11 +16,11 @@
 |---|---|---|---|---|---|---|---|---|---|
 | W-01 | 收款主体与 Stripe 账号激活（**真实收款前才需要**） | 先选定收款主体（个人账户或公司账户），据第三方说法大陆主体可能不在 Stripe 支持地区【待核实】，到 Stripe 官方确认；沙箱不需要激活 | — | — | — | — | — | `manual-check`；真实收款前，不在本期 | 未开始 |
 | W-02 | 货代国际段单价表 | 向货代按目的地国家/区域询每 kg 价格与币种，填进配置（`shipping_rates`）；表里没有的国家本期不可结算 | — | — | — | — | — | `manual-check`；E2 前填入示例以外的真值（没填则全部标"示例"） | 未开始 |
-| W-03 | 稻米接口：DEMO 积分与测试账户（**阶段 A 联调前提**） | 接入文档已到（`xjdao2025/integration`）。你正在向主办方要：①DEMO 资产 ②测试收款应用（取 `RICE_PAYMENT_KEY` 等，真实值只放本机和 `manual-test`）③测试账号与余额补充办法 ④测试环境域名；并问清稻米金额的**整数单位和最小单位**是否另有缩放 | — | — | — | — | — | `manual-check`；`rice-points` 联调前 | 已发起 |
+| W-03 | 稻米接口：DEMO 积分与测试账户（**阶段 A 联调前提**） | 接入文档已到（`xjdao2025/integration`）。你正在向主办方要：①DEMO 资产 ②测试收款应用（取 `RICE_PAYMENT_KEY` 等，真实值只放本机和 `manual-test`）③测试账号与余额补充办法 ④测试环境域名；并问清稻米金额的**整数单位和最小单位**是否另有缩放 | — | — | — | — | — | `manual-check`；`rice-points` 联调前 | 已向主办方发起，2026-11-29 项目记录仍在等候。发起时间待补 |
 | W-04 | 商品价格档、尺寸、预估重量真值 | 在 `docs/config-values.md` 里改数字（现在是估算值） | — | — | — | — | — | `manual-check`；C3 后、E2 前 | 未开始 |
 | W-05 | 可用卖点清单 3～5 条 | 写进 `docs/` 指定文件（路径由 `content-library` 板块给出）；没写之前文案只出草稿并标"待补卖点" | — | — | — | — | — | `manual-check`；`content-library` 验收 | 未开始 |
 | W-06 | 合作方的面料成分与洗护信息 | 向合作方询问并提供（目标市场可能有标识要求） | — | — | — | — | — | `manual-check`；上线前 | 未开始 |
-| W-07 | 域名与 DNS（**`/cn` 联调前必须**：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；**域名已购买（2026-11-29），DNS 记录待配置** | `cn.<域名>` 指向腾讯云香港中转（I-17）；`manual.<域名>` 在 Vercel 分配给 `manual-test` 分支；主域暂不指向站点；Resend 的 SPF/DKIM/DMARC 先验证送达再决定是否用于正式邮件。**域名不写进仓库，文档里用 `<域名>`** | — | — | — | — | 域名续费价待确认 | `dns-resolve`；`/cn` 联调前 | 已发起 |
+| W-07 | 域名与 DNS（**`/cn` 联调前必须**：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；**域名已购买（2026-11-29），人工预览域名已绑定，中转 DNS 待配置** | `cn.<域名>` 指向腾讯云香港中转（I-17）；`manual.<域名>` 在 Vercel 分配给 `manual-test` 分支；主域暂不指向站点；Resend 的 SPF/DKIM/DMARC 先验证送达再决定是否用于正式邮件。**域名不写进仓库，文档里用 `<域名>`** | — | — | — | — | 域名续费价待确认 | `dns-resolve`；`/cn` 联调前 | 人工预览域名绑定已验证，中转 DNS 待配 |
 | W-08 | Instagram 创作者/专业账号（+ Facebook 页面 + Meta 应用） | **前期配置，非必须完成项**：新建账号并关联；没有它第一阶段用"草稿包 + 手动发布" | — | — | — | — | — | `login`；`ig-drafts` 之前（非必须） | 未开始 |
 | W-09 | 合规核实（**国内部分你已决定不管**，不再是 `/cn` 的启用条件）：仅保留欧盟/英国（隐私、Cookie）、Instagram 与目标地区对 AI 内容的披露要求 | 由你向专业人士或官方核实；**不由我们下结论**；结论写进 `docs/` 并更新 `plan-draft.md` 8.6 | — | — | — | — | — | `manual-check`；接收真实买家数据前 / Instagram 发布前 | 未开始 |
 | W-10 | 商品 3D 模型（可选） | 有方巾/T 恤/帆布袋的 GLB 或多角度实拍就提供；没有则用 CC0 通用模型做原型 | — | — | — | — | — | `manual-check`；`visual-fx` 之前 | 未开始 |
@@ -40,18 +40,18 @@
 | I-03 | `production-lock` 规则集 | 对名为 `production` 的分支限制创建、更新、删除，绕过名单只有你（D1 把 Vercel 生产分支暂设为它） | — | — | — | — | — | `manual-check`；D2 | 未开始 |
 | I-04 | `integration` 规则集 | E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，**关闭**"合并前必须基于最新分支"，绕过名单只有你 | — | — | — | — | — | `manual-check`；E3 | 未开始 |
 | I-05 | Vercel 项目与套餐 | Pro 项目已使用 Next.js 预设，生产分支为受保护的 `production`；人工联调使用 `manual-test`；并发和 CI 时限留待实测 | — | — | 项目（单项目） | — | 用户确认现有额度足够，不设置每月用量告警 | 已回读分支和项目设置，已有失败部署记录；D1 | 已验证 |
-| I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 未开始 |
+| I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 已配置。匿名访问跳转登录，授权访问返回 200。CI 凭据留 E2 验证 |
 | I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 12.7） | 应用角色池化连接串覆盖所有 Preview 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用 | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证 |
 | I-08 | Neon Auth 与第一个管理员（**本期先不做，F1 后台登录走 Mock**；**保留作测试与兜底登录**；管理员/师傅的主登录见 S-12） | 在 Neon 控制台启用 Neon Auth，创建合成测试用户；变量名以 Neon 官方文档为准（例如 `NEON_AUTH_BASE_URL`、`NEON_AUTH_COOKIE_SECRET`【待验证】）；E2 前用地基的一次性脚本把该用户绑定为 `profiles` 的管理员 | Auth 变量 | — | 仅 `manual-test` 分支 | — | 免费档含 6 万月活 | `login`；E2（`/debug` 管理员可用） | 未开始 |
 | I-10 | `db-admin` Environment | GitHub 里新建 Environment `db-admin`，**只允许 `main`**；放测试库**迁移角色**连接串 `TEST_MIGRATOR_DATABASE_URL`（direct 连接，模板工作流要求的名字）和**只读体检角色**连接串（名字由地基定，此处为示意）；**不配** `SUPABASE_*` | — | — | — | Environment `db-admin`（仅 `main`） | — | `api-auth`；D1 查限制；E2 验迁移和体检 | 未开始 |
-| I-18 | **GitHub Actions 变量（部署来源与迁移核对，模板工作流要求）** | 仓库设置里添加**变量**（不是密钥）：`TEST_VERCEL_DEPLOYMENT_ENV`、`TEST_VERCEL_PROJECT_ID`、`TEST_VERCEL_PROJECT_SLUG`、`TEST_VERCEL_PREVIEW_SUFFIX`、`TEST_VERCEL_ACTOR_ID`（首个预览部署出来后，从部署事件和 Vercel 项目设置取值）、`MAINTAINER_GITHUB_LOGIN`、`EXPECTED_DATABASE_HOST`、`REVIEWED_MIGRATION_SHA`（首次迁移前再填）。**缺任何一个，每个 PR 的 e2e 都会一直"暂未出结果"** | — | — | — | 仓库变量（非密钥） | — | `gh_api_read` 读变量名清单（不打印值）；D1 | 项目标识、测试库主机和维护者账号已配置并回读。其余等待首个成功部署或迁移审核 |
+| I-18 | **GitHub Actions 变量（部署来源与迁移核对，模板工作流要求）** | 仓库设置里添加**变量**（不是密钥）：`TEST_VERCEL_DEPLOYMENT_ENV`、`TEST_VERCEL_PROJECT_ID`、`TEST_VERCEL_PROJECT_SLUG`、`TEST_VERCEL_PREVIEW_SUFFIX`、`TEST_VERCEL_ACTOR_ID`（首个预览部署出来后，从部署事件和 Vercel 项目设置取值）、`MAINTAINER_GITHUB_LOGIN`、`EXPECTED_DATABASE_HOST`、`REVIEWED_MIGRATION_SHA`（首次迁移前再填）。**缺任何一个，每个 PR 的 e2e 都会一直"暂未出结果"** | — | — | — | 仓库变量（非密钥） | — | `gh_api_read` 读变量名清单（不打印值）；D1 | D1 部署和迁移变量已验证。首次迁移审查后填写 SHA |
 | I-11 | Vercel Blob 测试 store | 四个 store 均为私有，`samples-public` 经应用路由读取；**创建 store 时只勾选需要的环境**，否则存储令牌会被默认注入自动预览 | 四个独立测试令牌，名称见 JSON 清单 | Mock worker 不配置 | Development 用于本机；Preview 仅 `manual-test` 分支 | — | 用户确认现有额度足够，不设置每月用量告警 | CLI 上传并读回 8 MB 合成图，哈希一致；浏览器直传留 E3 | 已验证 |
-| I-12 | 云服务器（D1 范围） | A1 开机；检查管理用户与 `agent` 都能 ssh；服务器环境文件 `~/secrets/<项目名>.env.local` 权限 600 | — | `~/secrets/<项目名>.env.local` | — | — | 月租、续费、磁盘；清理已推送且结束的旧 worktree | `file-perm`、`login`；D1 | 未开始 |
-| I-13 | 机器账号（A1、D3 范围） | `main-lock` 生效后邀请机器账号，给 Write；经典令牌 `repo` 范围、**无 `workflow`**；服务器上以 `agent` 执行 `gh auth login --with-token` | — | 令牌（`agent` 身份配置） | — | — | — | `login`；A1 验登录，E3 验无绕过权 | 未开始 |
-| I-14 | AI 命令行登录（A1、D3 范围） | 在服务器以 `agent` 登录**干活**和**审查**两款工具（审查与写计划不同模型家族） | — | AI 工具登录（`agent`） | — | — | 模型费用限额 | `login`；D3 读文档提交并跑无界面任务 | 未开始 |
-| I-15 | Cezar 驾驶舱（A1、D3 范围） | 安装固定版本；服务以 `agent` 运行；仅经 Tailscale 或 IP 白名单访问；口令另存密码管理器 | — | 服务口令 | — | — | 单任务预算 | `login`；A1 手机和电脑各登录一次 | 未开始 |
+| I-12 | 云服务器（D1 范围） | A1 开机；检查管理用户与 `agent` 都能 ssh；服务器环境文件 `~/secrets/<项目名>.env.local` 权限 600 | — | `~/secrets/<项目名>.env.local` | — | — | 月租、续费、磁盘；清理已推送且结束的旧 worktree | `file-perm`、`login`；D1 | SSH 权限检查通过。服务器初检发现缺 PostgreSQL 服务端、工作树有未跟踪文件 |
+| I-13 | 机器账号（A1、D3 范围） | `main-lock` 生效后邀请机器账号，给 Write；经典令牌 `repo` 范围、**无 `workflow`**；服务器上以 `agent` 执行 `gh auth login --with-token` | — | 令牌（`agent` 身份配置） | — | — | — | `login`；A1 验登录，E3 验无绕过权 | 登录和 Write 权限已回读。实际推送与规则集仍待验 |
+| I-14 | AI 命令行登录（A1、D3 范围） | 在服务器以 `agent` 登录**干活**和**审查**两款工具（审查与写计划不同模型家族） | — | AI 工具登录（`agent`） | — | — | 模型费用限额 | `login`；D3 读文档提交并跑无界面任务 | 两款 CLI 在 Cezar 服务路径可用且已登录。无人值守任务待验证 |
+| I-15 | Cezar 驾驶舱（A1、D3 范围） | 安装固定版本；服务以 `agent` 运行；仅经 Tailscale 或 IP 白名单访问；口令另存密码管理器 | — | 服务口令 | — | — | 单任务预算 | `login`；A1 手机和电脑各登录一次 | Cezar 服务活跃，项目已登记，待核对设备访问 |
 | I-16 | 运维通知渠道（A1 范围，**与应用的测试 bot 是两条不同链路**） | 用 @BotFather 建 bot，取自己的 `chat_id`；`CEZ_WORKFLOW_WEBHOOKS=1` | — | 通知地址、令牌、`chat_id`（服务配置） | — | — | — | `api-auth`；A1 发测试消息 | 未开始 |
-| I-17 | **腾讯云香港托管中转（`/cn` 入口）** | 入口子域名为 `cn.<域名>`（域名已购，DNS 待配）；开通腾讯云账号与香港节点的服务器；装反向代理，按 `tools/relay/` 模板配置（地基交付后）；证书用免费证书；转发 `X-Forwarded-*` 头；默认在中转注入放行头（放行密钥只存中转环境变量，见 plan 14.9）；**我没有核实规格、价格和备案要求** | — | —（中转机器只由你登录，worker 不碰） | — | — | 服务器月租、流量费；用量告警 | `http-status`、`dns-resolve`、`manual-check`；W-13 | 未开始 |
+| I-17 | **腾讯云香港托管中转（`/cn` 入口）** | 入口子域名为 `cn.<域名>`（域名已购，DNS 待配）；开通腾讯云账号与香港节点的服务器；装反向代理，按 `tools/relay/` 模板配置（地基交付后）；证书用免费证书；转发 `X-Forwarded-*` 头；默认在中转注入放行头（放行密钥只存中转环境变量，见 plan 14.9）；香港 Linux 入门档为 2 核 2 GB、512 GB 月流量，官方定价 38 元/月、超额 1 元/GB。腾讯云提示跨境质量无保障。香港实例的 ICP 备案说明见官方文档。 [价格](https://cloud.tencent.com/document/product/1207/73452) [备案](https://cloud.tencent.com/document/product/243/19630) | — | —（中转机器只由你登录，worker 不碰） | — | — | 服务器月租、流量费；用量告警 | `http-status`、`dns-resolve`、`manual-check`；W-13 | 未开始 |
 
 ---
 
