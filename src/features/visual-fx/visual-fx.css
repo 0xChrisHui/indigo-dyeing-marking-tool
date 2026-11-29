@@ -1,0 +1,38 @@
+.hero-image:has(+ .fx-dye) {
+  display: none;
+}
+
+.fx-dye {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1672 / 941;
+  margin-block: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background-color: var(--surface);
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--muted) 35%, transparent) 3px 4px),
+    repeating-linear-gradient(0deg, transparent 0 2px, color-mix(in srgb, var(--border) 12%, transparent) 2px 3px);
+}
+
+.fx-product-swatch,
+.fx-model {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(10rem, 34vw, 16rem);
+  background: var(--muted);
+}
+
+.fx-product-swatch {
+  object-fit: cover;
+}
+
+.fx-model-frame {
+  position: relative;
+}
+
+.fx-model-placeholder {
+  position: absolute;
+  inset: 0;
+}
