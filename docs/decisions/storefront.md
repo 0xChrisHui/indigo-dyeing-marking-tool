@@ -33,9 +33,9 @@
    - 撤回：调整 `contact-input.ts` 中的 `messageLimit`。
 5. **本地锁定验收在临时副本中启用板块开关。**
    - 决定：本分支的 `e2e/acceptance/delivered/storefront.json` 仍为 `false`。本地通过锁定验收的证据见下文。
-   - 原因：本任务的可写路径清单未列此文件。计划 0.5 和守卫允许板块自己的开关从 `false` 改为 `true`。CI 会跳过开关关闭的板块用例，且 `e2e:check` 要求当前板块开启开关。
-   - 替代：由工作流明确授权这一个文件。在本地锁定验收通过后开启，随后由 CI 对包含开关的提交执行锁定验收。
-   - 撤回：如暂缓交付，保留当前的 `false` 并停止交付流程。
+   - 原因：本任务的可写路径清单未列此文件。计划 0.5 和附录 B.4 允许交付时开启本板块开关，守卫也有对应例外。CI 中关闭的开关会使板块锁定用例跳过，`e2e:check` 要求当前板块已开启。
+   - 替代：由维护者明确授权一次只改该文件的交付步骤，具体顺序见下文。
+   - 撤回：如暂缓交付，保留 `false`，按依赖图安排本批其余工作。
 
 ## 需要地基变更
 
@@ -47,6 +47,9 @@
 - 本地隔离 PostgreSQL 验证迁移、类型生成和行级权限。并发发送五条合成留言，仅两条写入，同一运行的记录可独立清理。
 - 在本地临时副本启用板块开关后，对预构建应用运行锁定用例及板块用例，桌面和移动端共 16 项通过。覆盖 RTL 横竖视口、对比度、滚动溢出、留言诊断脱敏和夹具清理。
 
-## 卡点
+## 卡点（needs-human）
 
-- 工作流需明确指定可将 `e2e/acceptance/delivered/storefront.json` 从 `false` 改为 `true` 的步骤。此文件须在板块 PR 的 CI 验收前开启，CI 随后校验包含开关的确切提交。现有工作流在提交至板块 CI 之间没有单独开启该开关的步骤。本步骤运行 `MODULE_ID=storefront corepack pnpm e2e:check`，确认校验在开关检查处退出。
+- **当前证据。** `module/storefront` 的实现提交 `0f8982b` 仍含 `{"delivered": false}`。Cezar 事件 1428 记录临时副本开启后的 16 项浏览器用例通过。事件 1620 记录返修时复现了开关检查失败，事件 1657 记录 `must_human`，事件 1669 确认本次进入 `needs-human`。本次在原工作树再次运行 `MODULE_ID=storefront corepack pnpm e2e:check`，退出码为 1，报错为 `Set only this module's delivery flag after passing its required acceptance cases.`。因此临时副本的结果只用于本地验证，包含开关的确切提交仍待 CI 验收。
+- **请维护者决定。** 是否授权此分支安排一次交付步骤，仅将 `e2e/acceptance/delivered/storefront.json` 的 `delivered` 从 `false` 改为 `true`。任务许可缺少该路径，常规工作流从本地验证进入提交和 CI，未安排单独获授权的开启步骤。`.github/scripts/guard.mjs` 已明确允许所属板块的这一转换。
+- **建议批准。** 在待交付实现的本地锁定验收通过后开启开关，再将其纳入提交。按现有板块流程，让 CI 在该确切提交对应的测试预览上运行锁定验收和 storefront 功能用例，由独立审查核对结果。合入 `integration` 后等待包含该合并提交的全量 e2e 通过，再放行满足其他依赖条件的下游。沿用现有守卫、CI 和验收标准。
+- **若暂缓授权。** 保留当前分支和 `false`，将 storefront 记为搁置。批次继续推进 `customize`、`content-library`，以及满足自身上游条件后的 `ig-drafts`。依赖 storefront 的 `checkout`、`seo-geo`、`visual-fx`，以及经依赖链受阻的 `payments`、`admin`、`rice-points`、`template-final` 按计划第 1 节标为跳过。获授权并通过集成验收后，再按依赖顺序重提受影响板块。
