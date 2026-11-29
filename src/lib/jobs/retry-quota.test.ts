@@ -5,18 +5,22 @@ import type { JobHandler } from "./types";
 
 vi.mock("server-only", () => ({}));
 
-const { query, withDatabase, handlers, fetchProvider } = vi.hoisted(() => {
+const { query, withDatabase, handlers, failureNotices, fetchProvider } = vi.hoisted(() => {
   const query = vi.fn<(statement: string, values: unknown[]) => Promise<{ rowCount: number; rows: unknown[] }>>();
   return {
     query,
     withDatabase: vi.fn(async (_actor: unknown, run: (client: { query: typeof query }) => Promise<unknown>) => run({ query })),
     handlers: new Map<string, JobHandler>(),
+    failureNotices: new Map<string, string>(),
     fetchProvider: vi.fn<typeof fetch>(),
   };
 });
 
 vi.mock("../db/server", () => ({ withDatabase }));
-vi.mock("./registry", () => ({ loadHandlers: () => handlers }));
+vi.mock("./registry", () => ({
+  defaultFailureNotice: "job_failed",
+  loadRegistry: () => ({ handlers, failureNotices }),
+}));
 vi.mock("@/features/content-library/adapters/sandbox", () => ({
   sandboxAdapters: { llm: { async complete() { return "fixture"; } } },
 }));
@@ -32,6 +36,7 @@ beforeEach(() => {
   withDatabase.mockClear();
   fetchProvider.mockReset();
   handlers.clear();
+  failureNotices.clear();
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("TARGET_KIND", "manual-test");
   vi.stubEnv("ADAPTER_LLM", "sandbox");
@@ -79,7 +84,7 @@ it("reserves call and cost quota for each failed attempt and stops after the thi
     expect(finish?.[0]).toMatch(/lease_token = \$2 and status = 'running'/);
     expect(finish?.[0]).toMatch(/insert into notifications_outbox/);
     expect(finish?.[1]).toEqual(["fixture-job", leaseToken, attempt < 3 ? "pending" : "failed",
-      "handler_failed", new Date(now.getTime() + 60_000 * attempt)]);
+      "handler_failed", new Date(now.getTime() + 60_000 * attempt), "job_failed"]);
   }
 
   const nextScan = new Date(start.getTime() + 360_000);
@@ -106,4 +111,42 @@ it("rejects an over-quota retry before fetch and records a deduplicated failed t
   expect(recorded?.[0]).toMatch(/from recorded/);
   expect(recorded?.[1]).toEqual(["llm:" + month.toISOString()]);
   expect(withDatabase).toHaveBeenCalledTimes(2);
+});
+
+it("records the failure notice kind a feature registered for its job type", async () => {
+  handlers.set("fixture.library", async () => { throw new Error("Synthetic failure"); });
+  failureNotices.set("fixture.library", "sample_generation_failed");
+  query.mockResolvedValueOnce(noRows);
+  query.mockResolvedValueOnce({
+    rowCount: 1,
+    rows: [{ id: "fixture-job", type: "fixture.library", idempotencyKey: "fixture-key", attempts: 3, leaseToken: "fixture-lease" }],
+  });
+  query.mockResolvedValueOnce(noRows);
+
+  await expect(runJobs(start)).resolves.toBe(1);
+  const [expire, , finish] = query.mock.calls.slice(-3);
+  expect(finish?.[1]?.at(-1)).toBe("sample_generation_failed");
+  expect(finish?.[0]).toMatch(/select \$6, 'error'/);
+  // The lease-expiry path resolves the same kind from the registered map.
+  expect(expire?.[0]).toMatch(/coalesce\(\$4::jsonb ->> task_type, 'job_failed'\)/);
+  expect(JSON.parse(String(expire?.[1]?.[3]))).toEqual({ "fixture.library": "sample_generation_failed" });
+});
+
+it("limits claims to the requested job types and acceptance run", async () => {
+  await expect(runJobs(start, { types: ["library.generate"], acceptanceRun: "e2e-fixture-run" })).resolves.toBe(0);
+  const [expire, claim] = query.mock.calls.slice(-2);
+  for (const call of [expire, claim]) {
+    expect(call?.[0]).toMatch(/task_type = any\(\$2\)/);
+    expect(call?.[0]).toMatch(/acceptance_run = \$3/);
+    expect(call?.[1]?.slice(0, 3)).toEqual([start, ["library.generate"], "e2e-fixture-run"]);
+  }
+});
+
+it("leaves tasks queued for an acceptance run alone when no run is given", async () => {
+  await runJobs(start);
+  const [expire, claim] = query.mock.calls.slice(-2);
+  for (const call of [expire, claim]) {
+    expect(call?.[0]).toMatch(/\$3::text is null and acceptance_run is null/);
+    expect(call?.[1]?.slice(0, 3)).toEqual([start, null, null]);
+  }
 });
