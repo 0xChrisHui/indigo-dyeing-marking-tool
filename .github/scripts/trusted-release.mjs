@@ -98,7 +98,8 @@ function releasesThrough(target, requireChecks = true) {
       const owner = classifyMainMerge(pr.head.ref, git("diff", "--name-status", "--no-renames", fields[1], sha)
         .split("\n").filter(Boolean).map((line) => line.split("\t")));
       if (owner) {
-        releases.push({ sha, owner });
+        // "types": the committed types are frozen and must equal what the trusted rehearsal generated for this release.
+        releases.push({ sha, owner: owner === "types" ? "none" : owner, typeSync: owner === "types" });
         continue;
       }
     }
