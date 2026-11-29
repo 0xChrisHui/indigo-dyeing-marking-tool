@@ -17,6 +17,7 @@
   "place": "提交訂單",
   "email": "郵箱",
   "orders": "訂單狀態",
+  "payNow": "立即支付",
   "cancel": "取消訂單",
   "lookup": "查詢訂單",
   "notFound": "訂單不存在",
