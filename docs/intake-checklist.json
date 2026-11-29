@@ -218,14 +218,13 @@
         "expect_value": "<中转的公网地址>"
       },
       "verify_step": "E3",
-      "status": "pending",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-29T07:19:21Z",
-        "summary": "主域和人工预览域名绑定 manual-test。注册局与公共解析器确认 Route 53 委派。CN 与 Default 查询通过，用户确认大陆可访问 /cn。"
+        "conclusion": "pass",
+        "checked_at": "2026-11-29T07:47:53Z",
+        "summary": "Route 53 委派和主域地理分流已核对。临时子域实测回落与恢复，Resend 发信域已验证。"
       },
-      "notes": "注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天可申请转出授权码。AWS 根账号的 MFA 已启用。原 Stripe 端点保持独立；邮件记录等待发信域设置。",
-      "waiting_for": "实际故障回落及 AWS 预算告警。"
+      "notes": "注册局 RDAP 未公开注册人信息并显示转出锁。AWS 根账号的 MFA 已启用，预算告警按用户决定免配。原 Stripe 回调保持独立。主域实际 503 回落未演练。"
     },
     {
       "id": "w-08",
@@ -1071,10 +1070,10 @@
       "status": "pending",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T07:19:21Z",
-        "summary": "香港 HTTPS 回源返回 edge 和 no-store，健康端点 204。用户确认大陆 /cn 的边缘标记正常。"
+        "checked_at": "2026-11-29T07:47:53Z",
+        "summary": "香港 HTTPS 回源和大陆访问已验证。临时子域实测回落与恢复，D1 专用 SSH 公钥已撤销。"
       },
-      "waiting_for": "8～12 MB 实际上传及线上故障回落。",
+      "waiting_for": "8～12 MB 实际上传及主域实际故障回落。",
       "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。阶段预览通过中转访问；动态代理缓存关闭。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
     },
     {
@@ -1187,7 +1186,7 @@
       "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "Vercel 一列仅 manual-test 分支；md 写 content-library 验收（人工窗口）"
+      "notes": "D1 的样图制作采用 Codex CLI，原创蓝染衍生提示词已实测成功。应用运行时走 Mock，若以后启用真实调用，凭据仅限 manual-test。"
     },
     {
       "id": "s-04",
@@ -1221,7 +1220,7 @@
       "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "Vercel 一列仅 manual-test 分支"
+      "notes": "D1 的文本制作采用 Codex CLI，已完成蓝染商品标题翻译。应用运行时走 Mock，若以后启用真实调用，凭据仅限 manual-test。"
     },
     {
       "id": "s-05",
@@ -1326,9 +1325,14 @@
         "expect_value": "<Resend 给出的验证记录>"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "域名验证后才执行真实发信验收，未就绪期间邮件走 Mock；Vercel 凭据仅限 manual-test"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T07:47:53Z",
+        "summary": "Resend 发信子域已登记，四条 Route 53 记录公开可查，服务回读 verified 并已启用发送。"
+      },
+      "notes": "发信域已验证。首期邮件走 Mock，应用发信凭据与实际投递在邮件联调时验证，Vercel 凭据仅限 manual-test。",
+      "waiting_for": "应用发信凭据和实际投递。"
     },
     {
       "id": "s-08",
