@@ -1,0 +1,58 @@
+.hero {
+  position: relative;
+}
+
+.heroImage,
+.sampleImage {
+  inline-size: 100%;
+  block-size: auto;
+  display: block;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+
+.heroImage {
+  aspect-ratio: 1672 / 941;
+  object-position: center;
+}
+
+.sampleImage {
+  aspect-ratio: 4 / 3;
+}
+
+.sampleGrid,
+.productGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.sampleGrid {
+  max-inline-size: 68rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+
+.priceTable {
+  inline-size: 100%;
+  max-inline-size: 40rem;
+  border-collapse: collapse;
+}
+
+.priceTable th,
+.priceTable td {
+  padding: 0.65rem;
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+}
+
+.priceTable caption {
+  padding-block-end: 0.55rem;
+  text-align: start;
+}
+
+@media (max-width: 40rem) {
+  .heroImage {
+    aspect-ratio: 4 / 5;
+    block-size: auto;
+  }
+}
