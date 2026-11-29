@@ -994,10 +994,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:10:13Z",
-        "summary": "Cezar 用户级服务活跃，工作流 Webhook 已启用，项目已登记。"
+        "checked_at": "2026-11-29T02:27:00Z",
+        "summary": "Cezar 服务活跃，回环接口读到项目和四张文件工作流，未报告工作流加载错误。"
       },
-      "notes": "仍需核对固定版本、HTTPS 与访问范围以及手机和电脑登录。提交单元已启用，当前无运行实例。"
+      "notes": "工作流 Webhook 已启用。提交单元已启用，核对时无运行实例。Cezar 项目接口返回的集成基准分支、默认运行器和任务分支命名未满足提交器检查，服务器副本也缺 .ai/cezar/config.json。D3 对齐提交器配置并跑完整任务。仍需核对固定版本、HTTPS 与访问范围以及手机和电脑登录。"
     },
     {
       "id": "i-16",
