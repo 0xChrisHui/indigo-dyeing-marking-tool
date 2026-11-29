@@ -38,13 +38,15 @@ jobs:
           TEST_VERCEL_PREVIEW_SUFFIX: ${{ vars.TEST_VERCEL_PREVIEW_SUFFIX }}
           PRODUCTION_ORIGIN: ${{ vars.PRODUCTION_ORIGIN }}
         run: node .github/scripts/preview-evidence.mjs publish
-      - uses: actions/upload-artifact@v4
+      - if: steps.decide.outputs.sha != ''
+        uses: actions/upload-artifact@v4
         with:
           name: e2e-${{ steps.decide.outputs.sha }}
           path: deployment-evidence.json
           if-no-files-found: error
   publish:
     needs: decide
+    if: needs.decide.outputs.sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:

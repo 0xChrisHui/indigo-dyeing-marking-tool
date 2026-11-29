@@ -46,3 +46,10 @@
 ^src/features/[^/]+/jobs\.ts$
 ^contracts/(foundry\.toml|remappings\.txt|lib/|test/Toolchain\.t\.sol)
 ^e2e/acceptance/delivered/
+^src/app/\[region\]/layout\.tsx$
+^src/app/admin/layout\.tsx$
+^env\.manifest\.json$
+^tools/vercel-env/
+^src/instrumentation\.ts$
+^src/app/api/(health/|foundation/|jobs/run/|region/|webhooks/sample/)
+^src/app/\[region\]/foundation/

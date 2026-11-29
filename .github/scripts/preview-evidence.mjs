@@ -50,7 +50,7 @@ function validate(deployment, status) {
     "Use the immutable Vercel deployment URL instead of a branch alias.");
   assert(!process.env.PRODUCTION_ORIGIN || exact.origin !== new URL(process.env.PRODUCTION_ORIGIN).origin,
     "Reject the configured production origin.");
-  return { id: deployment.id, statusId: status.id, origin: exact.origin, sha: deployment.sha, ref: deployment.ref };
+  return { id: deployment.id, statusId: status.id, origin: exact.origin, sha: deployment.sha, ref: deployment.ref, project, environment };
 }
 
 try {
@@ -63,6 +63,25 @@ try {
     const statusId = event.deployment_status.id;
     const evidence = validate(api("deployments/" + id), api("deployments/" + id + "/statuses/" + statusId));
     assert(evidence.sha === event.deployment.sha && evidence.sha === process.env.GITHUB_SHA, "Deployment and workflow SHAs differ.");
+    const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    const response = await fetch(evidence.origin + "/api/health", {
+      headers: secret ? { "x-vercel-protection-bypass": secret } : {},
+      redirect: "error", signal: AbortSignal.timeout(10000),
+    });
+    assert(response.ok, "Reach the verified deployment application before running acceptance.");
+    const health = await response.json();
+    assert(health.revision === evidence.sha, "The deployed application revision must match the verified SHA.");
+    if (health.target === "manual-test") {
+      const manualRef = "refs/remotes/origin/manual-test";
+      const manualHead = execFileSync("git", ["for-each-ref", "--format=%(objectname)", manualRef], {
+        encoding: "utf8", timeout: 15000,
+      }).trim();
+      assert(evidence.ref === "manual-test" || evidence.ref === "refs/heads/manual-test" ||
+        (evidence.ref === evidence.sha && evidence.sha === manualHead), "Verify the manual-test deployment branch.");
+      writeFileSync("deployment-evidence.json", JSON.stringify({ ...evidence, manual: true }));
+      process.exit(0);
+    }
+    assert(health.target === "test", "Only verified test previews can run browser acceptance.");
     let branch = evidence.ref?.replace(/^refs\/heads\//, "");
     if (branch === evidence.sha) {
       const integrationHead = execFileSync("git", ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/integration"],
@@ -94,6 +113,11 @@ try {
     assert(numeric(evidence.id) && numeric(evidence.statusId) && evidence.sha === run.head_sha &&
       validate(api("deployments/" + evidence.id), api("deployments/" + evidence.id + "/statuses/" + evidence.statusId)).sha === evidence.sha,
     "Require deployment evidence bound to the E2E run SHA.");
+    if (evidence.manual === true) {
+      const jobs = api("actions/runs/" + run.id + "/jobs").jobs;
+      assert(jobs.some((job) => job.name === "browser" && job.conclusion === "skipped"), "Verify that the browser job was skipped.");
+      process.exit(0);
+    }
     const state = run.conclusion === "success" ? "success" : "failure";
     appendFileSync(process.env.GITHUB_OUTPUT, "sha=" + evidence.sha + "\nstate=" + state + "\n");
   } else if (mode === "schema") {
