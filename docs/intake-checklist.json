@@ -193,8 +193,8 @@
     {
       "id": "w-07",
       "name": "域名与 DNS（/cn 联调前必须：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；域名已购买，DNS 记录待配置",
-      "where_to_get": "cn 子域名指向腾讯云香港中转（i-17）；manual 子域名在 Vercel 分配给 manual-test 分支；主域暂不指向站点；Resend 的 SPF、DKIM、DMARC 先验证送达再决定是否用于正式邮件；域名不写进仓库",
-      "budget_alert": "Vercel 已开启自动续费，当前一年续费报价为 45 美元，2027-11-29 到期（北京时间）。",
+      "where_to_get": "先在 Route 53 备齐记录，再改 Vercel 名称服务器。主域地理路由 CN 指向香港中转并设置健康检查，Default 指向 Vercel。Stripe 固定回调保留独立的预览主机名。Resend 等发信域验证。域名不写进仓库。",
+      "budget_alert": "Vercel 自动续费已开启，报价 45 美元每年，2027-11-29 到期（北京时间）。Route 53 首档公共托管区 0.50 美元每月，地理查询 0.70 美元每百万次，健康检查另计。",
       "callback_url": null,
       "placements": {
         "local_env_local": [],
@@ -224,8 +224,8 @@
         "checked_at": "2026-11-29T02:24:32Z",
         "summary": "Vercel DNS 和人工预览域名绑定已回读。注册记录未公开注册人信息，当前处于转出锁定。"
       },
-      "notes": "人工预览域名已绑定 manual-test。主域和 www 暂未绑定该项目。Vercel 定价表显示该后缀含免费 WHOIS 隐私，注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天后可申请转出授权码。应用部署及香港中转地址到位后，分别验证人工预览 HTTPS 和 cn 的解析与转发。邮件验证记录等待发信域设置。",
-      "waiting_for": "香港中转地址及应用部署"
+      "notes": "人工预览域名已绑定 manual-test。注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天可申请转出授权码，当前支持在域名控制台设置自定义名称服务器。实际切换等待托管区记录完整；主域后续绑定 manual-test，原 Stripe 端点保持独立。邮件记录等待发信域设置。",
+      "waiting_for": "用户的 AWS 账号 MFA 与告警、Route 53 托管区、香港中转及应用套件"
     },
     {
       "id": "w-08",
@@ -1039,7 +1039,7 @@
     {
       "id": "i-17",
       "name": "腾讯云香港托管中转（/cn 入口）",
-      "where_to_get": "入口子域名为 cn.<域名>（域名已购，DNS 待配）；开通腾讯云账号与香港节点服务器；装反向代理并按 tools/relay 模板配置（地基交付后）；证书用免费证书；转发 X-Forwarded 头；默认在中转注入放行头（放行密钥只存中转环境变量）；腾讯云价格表与备案说明已核实，实例与实际网络待验证",
+      "where_to_get": "接入主域的 CN 地理路由。用户购置香港 Debian 实例并放入专用 SSH 公钥，机密由用户放在权限 600 的环境文件中。按地基模板配置 nginx、acme.sh DNS-01、HTTPS 回源和不落盘转发，健康检查失败回落 Default。腾讯云价格与备案说明已核实。",
       "budget_alert": "香港 Linux 入门档官方定价 38 元/月，流量 512 GB/月，套餐外 1 元/GB。实际价格以结算页为准。",
       "callback_url": null,
       "placements": {
@@ -1065,7 +1065,7 @@
       "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。实例只由用户登录。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
+      "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。实例和专用 SSH 尚未就绪。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
     },
     {
       "id": "s-01",
@@ -1247,7 +1247,7 @@
     {
       "id": "s-06",
       "name": "加密货币（测试网：Sepolia USDC、比特币测试网 BTC），不部署监听服务",
-      "where_to_get": "取免费公共 RPC 地址（可用性与限流未验证）；领取测试币（能否顺利领到未验证）；准备一次性测试钱包，收款地址写进受保护配置，不放私钥；测试网自动退款用的测试私钥只放本机和 manual-test；主网链不存在，不要放任何主网私钥或助记词",
+      "where_to_get": "准备公开测试网查询服务；准备一次性测试钱包及测试币。收款地址按地基约定写入受保护配置。测试退款私钥只放本机和 manual-test。",
       "budget_alert": "测试网无费用",
       "callback_url": null,
       "placements": {
@@ -1277,9 +1277,14 @@
         "expect": "查询成功且能领到测试币"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "变量名为示意，以地基的 env.manifest.json 为准；Vercel 一列仅 manual-test 分支；测试私钥只用于测试网，不得用于主网"
+      "status": "pending",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:42:00Z",
+        "summary": "Sepolia 链 ID 和区块高度查询成功。BTC Testnet3 REST 区块高度返回 HTTP 200。"
+      },
+      "notes": "Sepolia JSON-RPC 为 ethereum-sepolia-rpc.publicnode.com。BTC 测试链查询使用 mempool.space 的 Testnet3 REST，不能直接填作 Bitcoin Core JSON-RPC。未验证限流。以地基 env.manifest.json 为准。",
+      "waiting_for": "BTC 适配器协议、一次性测试钱包及测试币"
     },
     {
       "id": "s-07",
@@ -1425,7 +1430,7 @@
     {
       "id": "s-11",
       "name": "稻米支付应用（DEMO 资产，阶段 A）",
-      "where_to_get": "等 w-03；在稻米开发者页面登记应用，返回地址为 manual-test 稳定预览域名加 /rice/return；取应用 ID、收款钱包、应用密钥；没有回调，靠跳回查询加定时对账",
+      "where_to_get": "核对收款账号已有启用的 DEMO 默认个人钱包，再以收款账号登记。付款使用另一个账号。HTTPS 返回地址为主域加 /rice/return；支付后用户手动返回，后台查询对账。",
       "budget_alert": "DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效",
       "callback_url": "/rice/return",
       "placements": {
@@ -1434,6 +1439,7 @@
           "RICE_CHECKOUT_ORIGIN",
           "RICE_POINT_ID",
           "RICE_PAYMENT_KEY",
+          "RICE_PAYEE_ACCOUNT_ID",
           "RICE_RETURN_URL",
           "RICE_ASSET_KIND"
         ],
@@ -1443,6 +1449,7 @@
           "RICE_CHECKOUT_ORIGIN",
           "RICE_POINT_ID",
           "RICE_PAYMENT_KEY",
+          "RICE_PAYEE_ACCOUNT_ID",
           "RICE_RETURN_URL",
           "RICE_ASSET_KIND"
         ],
@@ -1457,18 +1464,18 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "建一个最小金额订单再查询状态，并走一遍收银页与跳回",
+        "how_to_confirm": "用固定 10 DEMO 创建订单并查询，两处校验 payee_account_id，再验证付款后手动返回",
         "expect": "订单可创建、可查询，跳回后核对通过"
       },
       "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "RICE_ASSET_KIND 为 demo；ALLOW_REAL_RICE 不进任何落点，只能人工在阶段 B 设置；Vercel 一列仅 manual-test 分支"
+      "notes": "用户已有收款与付款两个账号，收款 DEMO 默认个人钱包状态还未验证。应用未登记，待钱包就绪及主域 HTTPS 返回路径确认。Mock 兜底。RICE_ASSET_KIND 为 demo，Vercel 仅 manual-test 分支。"
     },
     {
       "id": "s-12",
       "name": "Semi OAuth 应用（后台登录：管理员、师傅）",
-      "where_to_get": "在 Semi 的应用注册页创建应用，回调地址为中转域名加 /auth/semi/callback，注册、授权、换令牌三处必须完全一致；scope 为 openid profile；取 client_id 与 client_secret；把管理员和师傅的 issuer 与 sub 登记进后台名单",
+      "where_to_get": "HTTPS 联调主机名确认后在 Semi 应用注册页填写 /auth/semi/callback，注册、授权和换令牌的完整地址必须一致。scope 为 openid profile。",
       "budget_alert": null,
       "callback_url": "/auth/semi/callback",
       "placements": {
