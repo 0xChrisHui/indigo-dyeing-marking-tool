@@ -13,27 +13,18 @@ jobs:
     timeout-minutes: 10
     environment: db-admin
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .github/scripts
       - env:
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || vars.SUPABASE_PROJECT_REF }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: |
-          node --input-type=module <<'JS'
-          const ref = process.env.SUPABASE_PROJECT_REF;
-          const token = process.env.SUPABASE_ACCESS_TOKEN;
-          if (!/^[a-z0-9]{20}$/.test(ref ?? "") || !token) throw new Error("Configure the test project and read-only Advisor token");
-          const response = await fetch("https://api.supabase.com/v1/projects/" + ref + "/advisors/security", {
-            headers: { authorization: "Bearer " + token },
-            redirect: "error", signal: AbortSignal.timeout(45_000),
-          });
-          if (!response.ok) throw new Error("Supabase security advisors returned HTTP " + response.status);
-          const { lints } = await response.json();
-          if (!Array.isArray(lints) || lints.some((lint) => !["INFO", "WARN", "ERROR"].includes(lint?.level))) {
-            throw new Error("Supabase returned an unexpected response shape");
-          }
-          const errors = lints.filter((lint) => lint.level === "ERROR");
-          console.log("Supabase security advisors: " + errors.length + " errors, " + lints.length + " total findings");
-          if (errors.length) process.exitCode = 1;
-          JS
+          EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
+          EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
+          EXPECTED_NEON_POOLED_HOST: ${{ vars.EXPECTED_NEON_POOLED_HOST }}
+          TEST_ADVISOR_DATABASE_URL: ${{ secrets.TEST_ADVISOR_DATABASE_URL }}
+          TEST_WEB_DATABASE_URL: ${{ secrets.TEST_WEB_DATABASE_URL }}
+        run: node .github/scripts/neon-advisors.mjs
