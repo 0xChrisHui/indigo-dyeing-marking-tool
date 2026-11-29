@@ -1,0 +1,1298 @@
+{
+  "foundation": [
+    {
+      "id": "foundation:home",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "foundation:routing",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "foundation:fixed-paths",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "foundation:mock-target",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "foundation:routing-combinations",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "storefront": [
+    {
+      "id": "storefront:catalog",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "storefront:region-switch",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "storefront:entry-precedence",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "storefront:cn-contact",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "storefront:legal",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "storefront:traditional",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "customize": [
+    {
+      "id": "customize:preview",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "customize:large-upload",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "customize:upload-idempotency",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "customize:retry-limit",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "customize:daily-limit",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "customize:moderation-toggle",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "customize:private-media",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "content-library": [
+    {
+      "id": "content-library:approval",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "content-library:sample-lifecycle",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "content-library:banned-prompt",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "content-library:back-translation",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "content-library:generation-failure",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "content-library:offline-archive",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "checkout": [
+    {
+      "id": "checkout:shipping",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:international-shipping",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:cn-address",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:place-and-lookup",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:double-submit",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:production-dates",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:cancel-rules",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:preview-snapshot",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:illegal-transitions",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "checkout:atomic-lookup",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "ig-drafts": [
+    {
+      "id": "ig-drafts:draft-pack",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "ig-drafts:weekly-generation",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "ig-drafts:pending-blocked",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "ig-drafts:approved-zip",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "ig-drafts:register-once",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "ig-drafts:daily-cap",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "ig-drafts:generation-retries",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "payments": [
+    {
+      "id": "payments:callback",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:card-paid",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:webhook-deduplication",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:signature-rejected",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:server-amount",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:reconcile-missing-webhook",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:transaction-races",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:mainnet-config",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-choice",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-refund-address-validation",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-quote-display",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-sufficient",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-amount-mismatch",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-duplicate-hash",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-non-whitelisted",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-late",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-refund",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-address-immutable",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "payments:crypto-mainnet-rejected",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "admin": [
+    {
+      "id": "admin:guest-denied",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:order-data-visibility",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:concurrent-update",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:shipping-audit",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:private-forwarder",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:paid-unconfirmed-alert",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:restore-lead",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:withdraw-media",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-session-rotation",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-expired-state",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-cross-browser",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-replay",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-unregistered-subject",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:test-orders-and-tracking",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-missing-state",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-wrong-state",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-duplicate-state",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-duplicate-code",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-expired-code",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-wrong-verifier",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:semi-redirect-mismatch",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:permissions-admin",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:permissions-maker-a",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:permissions-maker-b",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:permissions-buyer-a",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:permissions-buyer-b",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "admin:permissions-guest",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "seo-geo": [
+    {
+      "id": "seo-geo:indexing",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "seo-geo:sitemap-locales",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "seo-geo:product-jsonld",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "seo-geo:reciprocal-alternates",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "seo-geo:bot-fallback",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "seo-geo:regional-info",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "seo-geo:noindex",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "visual-fx": [
+    {
+      "id": "visual-fx:degradation",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "visual-fx:hero-dye-and-fade",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "visual-fx:automatic-degradation",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "visual-fx:product-viewer",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "visual-fx:checkout-exclusion",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "full-page",
+        "axe"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "visual-fx:critical-script-budget",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "fx-resources"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "rice-points": [
+    {
+      "id": "rice-points:scope",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:return-paid",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:return-idempotent",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:verification-mismatch",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:reconcile-without-return",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:expiry-and-restart",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:idempotency-conflict",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:real-asset-gate",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:fixed-amounts",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "rice-points:cn-only",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ],
+  "template-final": [
+    {
+      "id": "template-final:shell",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [],
+      "adapterModes": [
+        "mock"
+      ]
+    },
+    {
+      "id": "template-final:config-copy",
+      "viewports": [
+        "desktop",
+        "mobile"
+      ],
+      "evidence": [
+        "template-verify",
+        "template-e2e"
+      ],
+      "adapterModes": [
+        "mock"
+      ]
+    }
+  ]
+}

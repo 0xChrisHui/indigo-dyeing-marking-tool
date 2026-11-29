@@ -26,4 +26,6 @@ jobs:
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
       - run: corepack pnpm verify
+      - run: corepack pnpm messages --check
+      - run: node scripts/check-stage0.mjs
       - run: corepack pnpm secrets

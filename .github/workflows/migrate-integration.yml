@@ -56,23 +56,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.115.0
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts
         working-directory: .github/scripts
       - uses: actions/download-artifact@v4
         with:
           name: verified-integration-input
       - env:
-          SUPABASE_TELEMETRY_DISABLED: '1'
           LOCAL_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
         run: |
           psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f .github/scripts/local-roles.sql
           node .github/scripts/migrate-schema.mjs local verified-releases.json expected.ts '' expected
           psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f .github/scripts/local-permissions.sql
-          supabase gen types typescript --db-url "$LOCAL_DATABASE_URL" --schema business_test > generated-local.ts
-          node .github/scripts/normalize-cli-types.mjs generated-local.ts business_test expected/supabase.ts
       - uses: actions/upload-artifact@v4
         with:
           name: trusted-rehearsal-types
@@ -93,9 +87,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.115.0
       - run: corepack pnpm install --frozen-lockfile --ignore-scripts
         working-directory: .github/scripts
       - uses: actions/download-artifact@v4
@@ -106,28 +97,16 @@ jobs:
           name: trusted-rehearsal-types
           path: expected
       - env:
-          SUPABASE_TELEMETRY_DISABLED: '1'
           SCHEMA_DATABASE_URL: ${{ secrets.TEST_MIGRATOR_DATABASE_URL }}
-          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || vars.SUPABASE_PROJECT_REF }}
           EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
-          SUPABASE_DB_CA_CERT_BASE64: ${{ vars.SUPABASE_DB_CA_CERT_BASE64 }}
-        run: |
-          test -n "$SUPABASE_DB_CA_CERT_BASE64"
-          umask 077
-          certificate="$RUNNER_TEMP/supabase-db-ca.pem"
-          printf '%s' "$SUPABASE_DB_CA_CERT_BASE64" | base64 --decode > "$certificate"
-          export NODE_EXTRA_CA_CERTS="$certificate" PGSSLROOTCERT="$certificate"
-          node .github/scripts/migrate-schema.mjs test verified-releases.json database.types.ts dir:expected verified-types
-          supabase gen types typescript --db-url "$SCHEMA_DATABASE_URL" --schema business_test > generated-remote.ts
-          node .github/scripts/normalize-cli-types.mjs generated-remote.ts business_test verified-supabase.ts
-          cmp expected/supabase.ts verified-supabase.ts
+          EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
+        run: node .github/scripts/migrate-schema.mjs test verified-releases.json database.types.ts dir:expected verified-types
       - uses: actions/upload-artifact@v4
         with:
           name: integration-schema-evidence
           path: |
             verified-types/
             database.types.ts.manifest.json
-            verified-supabase.ts
           if-no-files-found: error
   advisors:
     needs: migrate

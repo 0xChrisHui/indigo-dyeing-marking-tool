@@ -5,6 +5,7 @@
 
 # 依赖和构建产物
 node_modules/
+/.pnpm-store/
 .next/
 out/
 coverage/
@@ -32,3 +33,7 @@ desktop.ini
 
 # Vercel CLI link metadata (contains project IDs)
 .vercel
+
+# Local compiler output
+*.tsbuildinfo
+next-env.d.ts
