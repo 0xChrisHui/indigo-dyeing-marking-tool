@@ -958,10 +958,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:06:41Z",
-        "summary": "Codex 和 Claude 均在 Cezar 实际服务 PATH 中，两款 CLI 的登录检查均通过。"
+        "checked_at": "2026-11-29T02:26:11Z",
+        "summary": "Codex 和 Claude 使用 Cezar 服务环境完成无终端调用，退出码均为 0，均返回指定文本。"
       },
-      "notes": "D3 验证完整的无人值守任务。还需确认两款 CLI 的固定版本与额度。"
+      "notes": "最小调用使用独立工作目录和禁工具或不询问审批参数。D3 验证实际工作流审批策略和完整无人值守任务。还需确认两款 CLI 的固定版本与额度。"
     },
     {
       "id": "i-15",
