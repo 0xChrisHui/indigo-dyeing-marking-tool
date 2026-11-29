@@ -192,7 +192,7 @@
     },
     {
       "id": "w-07",
-      "name": "域名与 DNS（/cn 联调前必须：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；域名已购买，DNS 记录待配置",
+      "name": "域名与 DNS（/cn 联调前必须：中转要对外提供 HTTPS；同时用于 Resend 发信域名验证）；域名已购买，主域和人工预览域名已绑定，DNS 委派传播中",
       "where_to_get": "先在 Route 53 备齐记录，再改 Vercel 名称服务器。主域地理路由 CN 指向香港中转并设置健康检查，Default 指向 Vercel。Stripe 固定回调保留独立的预览主机名。Resend 等发信域验证。域名不写进仓库。",
       "budget_alert": "Vercel 自动续费已开启，报价 45 美元每年，2027-11-29 到期（北京时间）。Route 53 首档公共托管区 0.50 美元每月，地理查询 0.70 美元每百万次，健康检查另计。",
       "callback_url": null,
@@ -221,11 +221,11 @@
       "status": "pending",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:24:32Z",
-        "summary": "Vercel DNS 和人工预览域名绑定已回读。注册记录未公开注册人信息，当前处于转出锁定。"
+        "checked_at": "2026-11-29T05:16:27Z",
+        "summary": "主域和人工预览域名均绑定 manual-test。注册局已登记 Route 53 委派，CN 与 Default 查询测试通过，部分公共递归查询仍收到旧记录。注册期转出锁生效。"
       },
-      "notes": "人工预览域名已绑定 manual-test。注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天可申请转出授权码，当前支持在域名控制台设置自定义名称服务器。实际切换等待托管区记录完整；主域后续绑定 manual-test，原 Stripe 端点保持独立。邮件记录等待发信域设置。",
-      "waiting_for": "用户的 AWS 账号 MFA 与告警、Route 53 托管区、香港中转及应用套件"
+      "notes": "注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天可申请转出授权码。AWS 根账号的 MFA 已启用。原 Stripe 端点保持独立；邮件记录等待发信域设置。",
+      "waiting_for": "公共 DNS 委派传播、主域的大陆来源端到端测试、实际故障回落及 AWS 预算告警。"
     },
     {
       "id": "w-08",
@@ -1039,7 +1039,7 @@
     {
       "id": "i-17",
       "name": "腾讯云香港托管中转（/cn 入口）",
-      "where_to_get": "接入主域的 CN 地理路由。用户购置香港 Debian 实例并放入专用 SSH 公钥，机密由用户放在权限 600 的环境文件中。按地基模板配置 nginx、acme.sh DNS-01、HTTPS 回源和不落盘转发，健康检查失败回落 Default。腾讯云价格与备案说明已核实。",
+      "where_to_get": "接入主域的 CN 地理路由。复用香港 Debian 实例并使用专用 SSH 公钥，凭据经用户授权配置在仅 root 可读的权限 600 环境文件中。按地基模板配置 nginx、acme.sh DNS-01、HTTPS 回源和不落盘转发，健康检查失败回落 Default。腾讯云价格与备案说明已核实。",
       "budget_alert": "香港 Linux 入门档官方定价 38 元/月，流量 512 GB/月，套餐外 1 元/GB。实际价格以结算页为准。",
       "callback_url": null,
       "placements": {
@@ -1063,9 +1063,14 @@
         "expect": "中转可用且中转机器上没有应用密钥"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。实例和专用 SSH 尚未就绪。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
+      "status": "pending",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T05:16:27Z",
+        "summary": "专用 SSH 和受信任的 HTTPS 证书已验证，/api/ping 返回 edge，香港中转访问 /cn 返回 200，16 个 AWS 健康探测均返回 204。"
+      },
+      "waiting_for": "大陆端到端访问、8–12 MB 实际上传及线上故障回落",
+      "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。阶段预览通过中转访问；动态代理缓存关闭。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
     },
     {
       "id": "s-01",
