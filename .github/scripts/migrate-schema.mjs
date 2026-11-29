@@ -116,7 +116,7 @@ async function assertIsolation(client, scope, schema, migrator) {
   if (publicGrants.rowCount) throw new Error("Revoke public or runtime CREATE schema privileges");
 }
 
-async function assertTables(client, schema, scope) {
+export async function assertTables(client, schema, scope) {
   const { rows } = await client.query(`
     select c.relname from pg_class c
     join pg_namespace n on n.oid=c.relnamespace
@@ -137,7 +137,7 @@ async function assertTables(client, schema, scope) {
   if (rows.length) throw new Error("Fix RLS, explicit policies and role grants on " + rows.map((row) => row.relname).join(", "));
 }
 
-function connect(target, scope) {
+export function connect(target, scope) {
   const expected = scope + "_migrator";
   if (target === "local") {
     const url = new URL(process.env.LOCAL_DATABASE_URL ?? "");
