@@ -221,10 +221,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-29T07:47:53Z",
-        "summary": "Route 53 委派和主域地理分流已核对。临时子域实测回落与恢复，Resend 发信域已验证。"
+        "checked_at": "2026-11-29T13:06:20Z",
+        "summary": "主域实测 503 回落，大陆 DNS 从香港切到 Vercel 再恢复到香港。境外始终返回 Vercel。"
       },
-      "notes": "注册局 RDAP 未公开注册人信息并显示转出锁。AWS 根账号的 MFA 已启用，预算告警按用户决定免配。原 Stripe 回调保持独立。主域实际 503 回落未演练。"
+      "notes": "注册局 RDAP 未公开注册人信息并显示转出锁。AWS 根账号的 MFA 已启用，预算告警按用户决定免配。原 Stripe 回调保持独立。主域 503 回落和自动恢复已演练。"
     },
     {
       "id": "w-08",
@@ -622,10 +622,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T12:49:02Z",
-        "summary": "Pro 和 Next.js 已回读, production 受保护, manual-test 已建, 有失败的部署记录"
+        "checked_at": "2026-11-29T12:51:42Z",
+        "summary": "自动预览的 12 个适配器全为 Mock，真实外呼 0。0dadb8a 已部署到 manual-test，健康接口确认实际运行目标。"
       },
-      "notes": "用户确认现有额度足够，不设置 Vercel 团队每月用量告警；并发和 CI 时限留待实际运行核对"
+      "notes": "通用 Preview 没有第三方凭据和 Blob 令牌，仍有两个第一方旧变量。manual-test 的 27 个分支变量名符合环境清单，四个禁止项均未配置。用户确认现有额度足够，并发和 CI 时限留待实测。"
     },
     {
       "id": "i-06",
@@ -1070,10 +1070,10 @@
       "status": "pending",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T07:47:53Z",
-        "summary": "香港 HTTPS 回源和大陆访问已验证。临时子域实测回落与恢复，D1 专用 SSH 公钥已撤销。"
+        "checked_at": "2026-11-29T13:06:20Z",
+        "summary": "香港中转已回源地基。主域健康端点实测 204 到 503 再到 204，Route 53 最终 16 个探针均恢复 204。"
       },
-      "waiting_for": "8～12 MB 实际上传及主域实际故障回落。",
+      "waiting_for": "8～12 MB 大陆实际上传，待应用入口。",
       "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。阶段预览通过中转访问；动态代理缓存关闭。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
     },
     {
