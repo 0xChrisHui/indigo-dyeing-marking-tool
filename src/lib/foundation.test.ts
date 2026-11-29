@@ -103,3 +103,70 @@ it("opts in to the rice DEMO adapter only on the manual test target", async () =
   expect(adapterMode("rice-points", { ...toggle, TARGET_KIND: "manual-test", VERCEL_ENV: "production" })).toBe("mock");
   expect(adapterMode("rice-points", { ...toggle, TARGET_KIND: "manual-test", RICE_ASSET_KIND: "real" })).toBe("mock");
 });
+
+describe("12.4 combined entry and client IP inputs", () => {
+  it("applies the complete entry matrix with a trusted relay configured", async () => {
+    const { resolveRegion } = await routing;
+    const { routingCases, routingHeaders } = await import("../../e2e/support/region-cases");
+    const value = crypto.randomUUID();
+    for (const input of routingCases) {
+      expect(resolveRegion("choice" in input ? input.choice : undefined, new Headers(routingHeaders(input, value)), value), input.name)
+        .toBe(input.region);
+    }
+  });
+
+  it("ignores the client IP from an untrusted relay", async () => {
+    const { clientIp } = await routing;
+    const value = crypto.randomUUID();
+    const env = { NODE_ENV: "test" as const, EDGE_PROXY_SECRET: value, VERCEL_ENV: "preview" };
+    const headers = new Headers({ "x-edge-client-ip": "192.0.2.1", "x-vercel-forwarded-for": "198.51.100.1" });
+    expect(clientIp(headers, env)).toBe("198.51.100.1");
+    headers.set("x-edge-secret", "invalid-" + value);
+    expect(clientIp(headers, env)).toBe("198.51.100.1");
+    headers.set("x-edge-secret", value);
+    expect(clientIp(headers, env)).toBe("192.0.2.1");
+    headers.set("x-edge-client-ip", "invalid");
+    expect(clientIp(headers, env)).toBe("198.51.100.1");
+  });
+});
+
+describe("acceptance fixture cleanup", () => {
+  it("scopes every retry to the same synthetic run and validated origin", async () => {
+    const { cleanupFixture } = await import("../../e2e/support/fixture-cleanup");
+    const origin = "http://localhost:3100";
+    const identity = {
+      origin,
+      runId: "e2e-" + crypto.randomUUID(),
+      owner: "fixture-" + crypto.randomUUID(),
+      expiresAt: new Date(0).toISOString(),
+    };
+    const remove = vi.fn(async () => ({ status: () => 204 }));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await cleanupFixture({ delete: remove }, origin, "customize", identity, true);
+    }
+    const call = [origin + "/api/customize/acceptance", { data: { ...identity, expiredOnly: true }, maxRedirects: 0 }];
+    expect(remove.mock.calls).toEqual([call, call]);
+  });
+
+  it("rejects the wrong target, an ordinary ID, a different owner format and an invalid expiry before DELETE", async () => {
+    const { cleanupFixture } = await import("../../e2e/support/fixture-cleanup");
+    const origin = "http://localhost:3100";
+    const identity = {
+      origin,
+      runId: "e2e-" + crypto.randomUUID(),
+      owner: "fixture-" + crypto.randomUUID(),
+      expiresAt: new Date(0).toISOString(),
+    };
+    const remove = vi.fn(async () => ({ status: () => 204 }));
+    for (const invalid of [
+      { origin: "http://localhost:3101" },
+      { runId: "orders" },
+      { owner: "buyer-a" },
+      { expiresAt: "never" },
+    ]) {
+      await expect(cleanupFixture({ delete: remove }, origin, "checkout", { ...identity, ...invalid }, true))
+        .rejects.toThrow("original synthetic namespace");
+    }
+    expect(remove).not.toHaveBeenCalled();
+  });
+});

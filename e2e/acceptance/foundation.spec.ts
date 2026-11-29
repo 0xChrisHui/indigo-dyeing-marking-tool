@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { checkPage, pageErrors } from "../support/assertions";
 import { labels } from "../support/labels";
+import { checkEntryRouting } from "../support/routing-matrix";
 
 test("foundation:home", async ({ page }, info) => {
   const errors = pageErrors(page);
@@ -10,6 +11,13 @@ test("foundation:home", async ({ page }, info) => {
     await expect(page.locator("html")).toHaveAttribute("dir", region === "me" ? "rtl" : "ltr");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await checkPage(page, info, errors);
+    if (region === "me") {
+      const viewport = page.viewportSize();
+      if (!viewport) throw new Error("Expected a configured viewport");
+      await page.setViewportSize({ width: viewport.height, height: viewport.width });
+      await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      await checkPage(page, info, errors);
+    }
   }
 });
 
@@ -50,4 +58,9 @@ test("foundation:mock-target", async ({ request }) => {
   expect(health.realCalls).toBe(0);
   expect(Object.keys(health.modes)).toHaveLength(12);
   expect(Object.values(health.modes)).toEqual(Array(12).fill("mock"));
+});
+
+test("foundation:routing-combinations", async ({ request }) => {
+  await checkEntryRouting(request);
+  expect((await request.get("/api/health")).status()).toBe(200);
 });

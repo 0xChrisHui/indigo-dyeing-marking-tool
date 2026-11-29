@@ -1,9 +1,10 @@
 import { existsSync, readdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { acceptance } from "../support/acceptance";
 import { checkPage, pageErrors } from "../support/assertions";
-import { delivered } from "../support/delivered";
+import { rehearseTemplate } from "../support/template-rehearsal";
 
-if (delivered("template-final")) {
+acceptance("template-final", () => {
   test("template-final:shell", async ({ page }, info) => {
     expect(existsSync("docs/template-guide.md")).toBe(true);
     expect(readdirSync("config").length).toBeGreaterThan(0);
@@ -15,4 +16,16 @@ if (delivered("template-final")) {
     }
     await checkPage(page, info, errors);
   });
-}
+
+  test("template-final:config-copy", async ({ browser }, info) => {
+    test.setTimeout(17 * 60_000);
+    const context = await browser.newContext({ extraHTTPHeaders: {} });
+    try {
+      const page = await context.newPage();
+      await rehearseTemplate(page, info);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Synthetic Indigo Scarf");
+    } finally {
+      await context.close();
+    }
+  });
+});
