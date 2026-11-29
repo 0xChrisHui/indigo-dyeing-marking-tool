@@ -1,11 +1,11 @@
 # intake-checklist.md：接入清单（C4 动作 1）
 
-> **依据：** `docs/plan.md`（含第 12、15 节；与第 15 节冲突时以第 15 节为准）、`docs/workflow-manual.md` 3.6、附录 B.6、B.7。格式按手册 3.6，另加"编号"和"冒烟类型"两列，方便之后转成机器可读的 json（`P-C4-intake-machine`）。
+> **依据：** `docs/plan.md`（第 5 版整合版；旧章节号对照见其附录 A）、`docs/workflow-manual.md` 3.6、附录 B.6、B.7。格式按手册 3.6，另加"编号"和"冒烟类型"两列，方便之后转成机器可读的 json（`P-C4-intake-machine`）。
 > **范围：** 只列**沙箱 / 测试 / 开发环境**。生产和不可逆操作相关项只放在文末"人工操作"，**无人值守运行中不使用**。
 > **本仓库公开：** 不含任何真实账号、域名、服务器地址、`chat_id`、联系方式；需要时写 `[占位]`；密钥的真实值放密码管理器，不写进任何会提交的文件。
 > **状态四档：** 未开始 / 已发起（等待项）/ 已配置 / 已验证。**我（AI）无法替你核对外部服务的真实状态，下表状态只来自你在会话里说过的话，凡未经冒烟的一律不写"已验证"。**
 > **缩写：** 四处落点 = **本机** `.env.local` ／ **服务器** 环境文件（`~/secrets/<项目名>.env.local`，worker 读取）／ **Vercel**（预览变量）／ **GitHub**（Secrets 或 Environment）。
-> **Vercel 的单项目约定（plan 12.4）：** 自动预览（所有 PR 与 `integration` 预览）**不放任何第三方实测凭据**，在下表 Vercel 列写"自动预览：—"；真实沙箱凭据只给分支 `manual-test` 的预览，写"仅 `manual-test` 分支"，用 `tools/vercel-env/sync.sh` 配置（地基交付后可用；之前可手动用 `vercel env add … --environment preview --git-branch manual-test`）。服务器 worker 默认走 Mock，不放第三方测试 key。
+> **Vercel 的单项目约定（plan 6.3）：** 自动预览（所有 PR 与 `integration` 预览）**不放任何第三方实测凭据**，在下表 Vercel 列写"自动预览：—"；真实沙箱凭据只给分支 `manual-test` 的预览，写"仅 `manual-test` 分支"，用 `tools/vercel-env/sync.sh` 配置（地基交付后可用；之前可手动用 `vercel env add … --environment preview --git-branch manual-test`）。服务器 worker 默认走 Mock，不放第三方测试 key。
 > **冒烟类型**（固定几种，不自由写命令）：`http-status`（HTTP 状态码）、`api-auth`（用最小调用验证凭据）、`balance-or-quota`（查余额/配额）、`dns-resolve`（DNS 解析）、`webhook-signature`（回调验签）、`login`（登录成功）、`file-perm`（文件权限）、`manual-check`（人工在页面核对）。
 
 ---
@@ -26,7 +26,7 @@
 | W-10 | 商品 3D 模型（可选） | 有方巾/T 恤/帆布袋的 GLB 或多角度实拍就提供；没有则用 CC0 通用模型做原型 | — | — | — | — | — | `manual-check`；`visual-fx` 之前 | 未开始 |
 | W-11 | 生图厂商对比（人工窗口） | 同样 10 个提示词（含 meme 衍生类）在 2～3 家各出一轮，你选一家 | — | — | — | — | 各家测试额度 | `manual-check`；`content-library` 之前 | 未开始 |
 | W-12 | 国内运费：**固定 20 元/kg**（你已定，全国统一，**含香港，费用不变**）；快递公司与实际承运 | 确认"固定 20 元"是 20 元/kg 还是每单 20 元（我按 20 元/kg 处理）；确认实际发货用的快递公司，用于后台"快递公司"选项 | — | — | — | — | — | `manual-check`；E2 前 | 已发起 |
-| W-13 | 国内访问实测（经中转） | 在中转搭好后，让大陆朋友经中转域名实测：打开 `/cn`、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 14.9 降级 | — | — | — | — | — | `http-status`（朋友实测）；`/cn` 联调前 | 未开始 |
+| W-13 | 国内访问实测（经中转） | 在中转搭好后，让大陆朋友经中转域名实测：打开 `/cn`、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 plan 14.6 降级 | — | — | — | — | — | `http-status`（朋友实测）；`/cn` 联调前 | 未开始 |
 | W-14 | **工程素材入库**（首页大图、预览测试用 10 张图、样图库占位图、CC0 3D 模型与纹理、阿拉伯语 RTL 规则） | 选素材放进仓库并逐个核对许可证。**`reference/` 只在你本机，服务器上的 worker 看不到**；`prompts/P-hero-image.md` 使用 Codex 内置生图制作示例图；**meme 素材不进仓库** | — | — | — | — | — | `manual-check`；E1 之前 | 素材和来源记录已在 D1 工作树，待合入。已用 ChatGPT 登录的 Codex CLI 生成并读取 1254 × 1254 的 PNG，未配置生图 API 密钥。应用内构图和效果待部署后目检 |
 
 ---
@@ -41,7 +41,7 @@
 | I-04 | `integration` 规则集 | E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，**关闭**"合并前必须基于最新分支"，绕过名单只有你 | — | — | — | — | — | `manual-check`；E3 | 未开始 |
 | I-05 | Vercel 项目与套餐 | Pro 项目已使用 Next.js 预设，生产分支为受保护的 `production`；人工联调使用 `manual-test`；并发和 CI 时限留待实测 | — | — | 项目（单项目） | — | 用户确认现有额度足够，不设置每月用量告警 | 已回读分支和项目设置，已有失败部署记录；D1 | 已验证 |
 | I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 已配置。匿名访问跳转登录，授权访问返回 200。CI 凭据留 E2 验证 |
-| I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 12.7） | 应用角色池化连接串覆盖所有 Preview 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用，空闲 5 分钟自动休眠 [Neon Free](https://neon.com/docs/introduction/plans) | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证连接与角色。池化首次只读探针约 3.1 秒，随后约 2.5 秒。E2 验证预览端到端冷启动 |
+| I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 7.2） | 应用角色池化连接串覆盖所有 Preview 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用，空闲 5 分钟自动休眠 [Neon Free](https://neon.com/docs/introduction/plans) | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证连接与角色。池化首次只读探针约 3.1 秒，随后约 2.5 秒。E2 验证预览端到端冷启动 |
 | I-08 | Neon Auth 与第一个管理员（**本期先不做，F1 后台登录走 Mock**；**保留作测试与兜底登录**；管理员/师傅的主登录见 S-12） | 在 Neon 控制台启用 Neon Auth，创建合成测试用户；变量名以 Neon 官方文档为准（例如 `NEON_AUTH_BASE_URL`、`NEON_AUTH_COOKIE_SECRET`【待验证】）；E2 前用地基的一次性脚本把该用户绑定为 `profiles` 的管理员 | Auth 变量 | — | 仅 `manual-test` 分支 | — | 免费档含 6 万月活 | `login`；E2（`/debug` 管理员可用） | 未开始 |
 | I-10 | `db-admin` Environment | GitHub 里新建 Environment `db-admin`，**只允许 `main`**；放测试库**迁移角色**连接串 `TEST_MIGRATOR_DATABASE_URL`（direct 连接，模板工作流要求的名字）和**只读体检角色**连接串（名字由地基定，此处为示意）；**不配** `SUPABASE_*` | — | — | — | Environment `db-admin`（仅 `main`） | — | `api-auth`；D1 查限制；E2 验迁移和体检 | 已配置。GitHub 回读仅允许 `main`；迁移及体检密钥只在 `db-admin` 环境。实际工作流留 E2 |
 | I-18 | **GitHub Actions 变量（部署来源与迁移核对，模板工作流要求）** | 仓库设置里添加**变量**（不是密钥）：`TEST_VERCEL_DEPLOYMENT_ENV`、`TEST_VERCEL_PROJECT_ID`、`TEST_VERCEL_PROJECT_SLUG`、`TEST_VERCEL_PREVIEW_SUFFIX`、`TEST_VERCEL_ACTOR_ID`（首个预览部署出来后，从部署事件和 Vercel 项目设置取值）、`MAINTAINER_GITHUB_LOGIN`、`EXPECTED_DATABASE_HOST`、`REVIEWED_MIGRATION_SHA`（首次迁移前再填）。**缺任何一个，每个 PR 的 e2e 都会一直"暂未出结果"** | — | — | — | 仓库变量（非密钥） | — | `gh_api_read` 读变量名清单（不打印值）；D1 | D1 部署和迁移变量已验证。首次迁移审查后填写 SHA |
@@ -57,7 +57,7 @@
 
 ## 三、应用运行时的第三方服务（沙箱 / 测试）
 
-> 以下默认**走 Mock**：没有 key 时应用降级、不阻塞开发。真实调用只在你把 key 放进本机和 `manual-test` 分支后才打开；每项都有调用前配额（plan 2.1 第 11 项、12.16）。
+> 以下默认**走 Mock**：没有 key 时应用降级、不阻塞开发。真实调用只在你把 key 放进本机和 `manual-test` 分支后才打开；每项都有调用前配额（plan 2.1 第 11 项、6.7）。
 
 | 编号 | 项目 | 你要做什么 | 本机 | 服务器 | Vercel | GitHub | 预算与告警 | 冒烟类型 / 在哪一步验 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -66,7 +66,7 @@
 | S-03 | 生图 API（样图生成） | 在 W-11 选定一家后开账号（**暂定 OpenAI：一家同时覆盖文本和生图**，可再比较其他）；取 key；设月度上限 | key | — | 仅 `manual-test` 分支 | — | 月度调用/金额上限放 `settings`，默认值宽松；超额停止并通知 | `balance-or-quota`、`api-auth`；`content-library` 验收（人工窗口） | 未开始 |
 | S-04 | LLM（文案、翻译、回译，运行时） | 开一家账号（**暂定 OpenAI**；模型 ID 走配置，可换；**回译可选另一家模型以提高独立性**）；回译要和翻译分开调用 | key | — | 仅 `manual-test` 分支 | — | 同上 | `balance-or-quota`、`api-auth`；`content-library` | 未开始 |
 | S-05 | 上传图审核（**首期默认关闭**） | 现在不用配；接收真实买家数据前至少打开免费的 OpenAI Moderation；Google Vision 默认关 | （关闭，无 key） | — | — | — | 免费额度之外不自动付费 | `api-auth`；打开前验 | 未开始 |
-| S-06 | **加密货币（测试网：Sepolia USDC、比特币测试网 BTC）**——**不部署监听服务**（plan 15.9、15.10） | 准备公共测试网查询服务，Sepolia JSON-RPC 与 BTC Testnet3 REST 已通过只读探针；领取测试币（能否顺利领到**未验证**）；准备**一次性测试钱包**，收款地址写进受保护配置 `src/lib/crypto/addresses.ts`（**不放私钥**）；测试网自动退款用的**测试私钥**只放本机和 `manual-test`（B.7 允许测试钱包私钥）；**主网链不存在**，不要放任何主网私钥或助记词 | RPC 地址、测试退款私钥（变量名为示意，以地基 `env.manifest.json` 为准） | — | 仅 `manual-test` 分支 | — | 测试网无费用 | `manual-check`；`payments` 验收 | 两条测试网交易查询已通过，一次性收款地址已生成，测试币待领取 |
+| S-06 | **加密货币（测试网：Sepolia USDC、比特币测试网 BTC）**——**不部署监听服务**（plan 第 13 节） | 准备公共测试网查询服务，Sepolia JSON-RPC 与 BTC Testnet3 REST 已通过只读探针；领取测试币（能否顺利领到**未验证**）；准备**一次性测试钱包**，收款地址写进受保护配置 `src/lib/crypto/addresses.ts`（**不放私钥**）；测试网自动退款用的**测试私钥**只放本机和 `manual-test`（B.7 允许测试钱包私钥）；**主网链不存在**，不要放任何主网私钥或助记词 | RPC 地址、测试退款私钥（变量名为示意，以地基 `env.manifest.json` 为准） | — | 仅 `manual-test` 分支 | — | 测试网无费用 | `manual-check`；`payments` 验收 | 两条测试网交易查询已通过，一次性收款地址已生成，测试币待领取 |
 | S-07 | Resend（交易邮件，**买域名后**） | W-07 完成后注册、绑定域名、配 DNS；之前邮件走 Mock | key | — | 仅 `manual-test` 分支 | — | 免费档约每月 3000 封、每天 100 封【待核实】；超额是否停发待确认 | `dns-resolve`、`api-auth`；买域名后 | 未开始 |
 | S-08 | PayPal 沙箱（**可选，仅接口**） | 不要求；想验证时在开发者后台建沙箱买卖双方 | 沙箱 client id/secret | — | 仅 `manual-test` 分支 | — | — | `api-auth`；可选 | 未开始 |
 | S-09 | Instagram 官方接口（**首期不放令牌**） | 首期走草稿包；等 W-08 完成后再评估官方接口 | — | — | — | — | — | `login`；非本期 | 未开始 |
@@ -83,12 +83,12 @@
 | M-01 | GitHub 账号前提 | 确认私有仓库有 GitHub Pro，或改为公开 | B1（项目已在开）/ I-01 |
 | M-02 | Settings → General | 开 Allow auto-merge、squash 和 merge commit；合并后自动删功能分支 | D2 |
 | M-03 | 推 `main` 并建 `main-lock`、`production-lock` | D2 推完文档后先建，D3 邀请机器账号前确认 Active | D2 |
-| M-04 | 把可信侧文件单独推到 `main` | `migrate.yml`、`guard.yml`、`protected-paths.txt`、迁移依赖（plan 12.2 第 1 步） | E2 |
+| M-04 | 把可信侧文件单独推到 `main` | `migrate.yml`、`guard.yml`、`protected-paths.txt`、迁移依赖（plan 6.6 第 1 步） | E2 |
 | M-05 | Vercel：导入仓库、放行密钥、`manual-test` 分支变量 | 用 `tools/vercel-env/sync.sh` 配分支变量；生产分支暂设 `production` | D1 / 地基交付后 |
 | M-06 | `db-admin` Environment | 限定只允许 `main` | D1 |
 | M-07 | `integration` 规则集 | E3 新建 | E3 |
 | M-08 | 复制阿拉伯语规则到 `docs/rtl/` | 复制 `arabic-rtl-skill` 的 `SKILL.md` 与 `references/web.md`、`copy.md`、`numbers-dates.md`，保留 MIT 许可证和固定版本来源 | 派单前 |
-| M-09 | 地基首次建库 | 从 `main` 手动触发 `migrate.yml` 的 `bootstrap-test`，填审核过的提交号和 PR 编号；**之后各板块的迁移在合入 `integration` 后自动应用，不再有手动迁移步骤**（plan 15.2） | E2 |
+| M-09 | 地基首次建库 | 从 `main` 手动触发 `migrate.yml` 的 `bootstrap-test`，填审核过的提交号和 PR 编号；**之后各板块的迁移在合入 `integration` 后自动应用，不再有手动迁移步骤**（plan 6.2） | E2 |
 | M-10 | 首位管理员绑定 | 控制台创建合成测试用户；地基的一次性脚本写入 `profiles` | E2 前 |
 
 ---
@@ -98,10 +98,10 @@
 | 编号 | 事项 | 为什么放这里 | 何时 |
 |---|---|---|---|
 | H-01 | 真实收款：收款主体、PayPal 商家账号/Stripe 账号激活、条款与退换政策、生产 Neon 项目与 Blob store、生产密钥 | 真实资金，不可逆 | G2，满足 `plan-draft.md` 8.6 全部启用条件后 |
-| H-02 | 加密货币主网与真实收款 | 链上转账无法撤回；**本期无主网入口**；主网链与白名单另行决定；**主网退款由你手动签名，服务器不持有私钥**（plan 15.10） | 单独立项 |
+| H-02 | 加密货币主网与真实收款 | 链上转账无法撤回；**本期无主网入口**；主网链与白名单另行决定；**主网退款由你手动签名，服务器不持有私钥**（plan 第 13 节） | 单独立项 |
 | H-03 | **阶段 B：真实稻米 + 真实发货** | 积分扣减不可逆，且是真实订单；需要 `ALLOW_REAL_RICE=true`（你亲手设，任何自动环境不设）、`RICE_ASSET_KIND=real`、真实应用与密钥 | 满足 `plan-draft.md` 8.6 的真实收款条件，且 W-09（含国内合规）完成并单独评审后 |
 | H-04 | Instagram 真实发布与官方接口令牌 | 发布后无法完全收回 | W-08 完成后；首期你手动发布并在系统登记 |
-| H-05 | 把 Vercel 生产分支切回 `main`、撤销旧放行密钥并重配 | 放行密钥是项目级的（plan 12.4） | G2 |
+| H-05 | 把 Vercel 生产分支切回 `main`、撤销旧放行密钥并重配 | 放行密钥是项目级的（plan 6.3） | G2 |
 | H-06 | 真实 Cron 联调与 `CRON_SECRET` | 本期无 Production 部署 | 上线前（G2 前置项） |
 | H-07 | 公开站点、取消 `noindex`、对外邮件与客户通知 | 公开内容、给真实用户发消息 | 满足启用条件后 |
 | H-08 | 买家上传图的物理删除（含撤回请求） | 删数据必须由你确认 | 随时，由后台"待你确认删除"项触发 |

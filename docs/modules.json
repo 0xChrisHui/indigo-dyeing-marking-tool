@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "note": "与模板 template-v1 的 .ai/bin/batch-state.mjs 和 .github/scripts/guard.mjs 对账后的版本。校验函数只读 id、dependsOn、writablePaths，其余字段（name、owns）供人阅读。迁移由各板块自带（supabase/migrations/<14位时间戳>_<板块ID>_<名称>.sql），不再有中央迁移任务。详见 plan.md 第 15 节。",
+  "version": 5,
+  "note": "与模板 template-v1 的 .ai/bin/batch-state.mjs 和 .github/scripts/guard.mjs 对账后的版本。校验函数只读 id、dependsOn、writablePaths，其余字段（name、owns）供人阅读。迁移由各板块自带（supabase/migrations/<14位时间戳>_<板块ID>_<名称>.sql），不再有中央迁移任务。详见 plan.md 第 1 节、2.7、6.2。稻米返回页 /rice/return 不带区域前缀，归 rice-points（src/app/rice/**）。",
   "modules": [
     {
       "id": "foundation",
@@ -231,6 +231,7 @@
       ],
       "writablePaths": [
         "src/app/api/rice/**",
+        "src/app/rice/**",
         "src/app/[region]/rice/**",
         "src/features/rice-points/**",
         "docs/modules/rice-points.md",

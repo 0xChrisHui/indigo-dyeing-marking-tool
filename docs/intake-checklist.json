@@ -386,7 +386,7 @@
     {
       "id": "w-13",
       "name": "国内访问实测（经中转）",
-      "where_to_get": "在中转搭好后让大陆朋友经中转域名实测：打开 /cn、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 plan 14.9 降级",
+      "where_to_get": "在中转搭好后让大陆朋友经中转域名实测：打开 /cn、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 plan 14.6 降级",
       "budget_alert": null,
       "callback_url": null,
       "placements": {
@@ -1622,7 +1622,7 @@
     {
       "id": "m-04",
       "name": "把可信侧文件单独推到 main",
-      "where_to_get": "migrate.yml、guard.yml、protected-paths.txt、迁移依赖（plan 12.2 第 1 步）",
+      "where_to_get": "migrate.yml、guard.yml、protected-paths.txt、迁移依赖（plan 6.6 第 1 步）",
       "budget_alert": null,
       "callback_url": null,
       "placements": {
@@ -1789,7 +1789,7 @@
     {
       "id": "m-09",
       "name": "地基首次建库",
-      "where_to_get": "从 main 手动触发 migrate.yml 的 bootstrap-test，填审核过的提交号和 PR 编号；之后各板块的迁移在合入 integration 后自动应用，不再有手动迁移步骤（plan 15.2）",
+      "where_to_get": "从 main 手动触发 migrate.yml 的 bootstrap-test，填审核过的提交号和 PR 编号；之后各板块的迁移在合入 integration 后自动应用，不再有手动迁移步骤（plan 6.2）",
       "budget_alert": null,
       "callback_url": null,
       "placements": {
@@ -1876,7 +1876,7 @@
     {
       "id": "h-02",
       "name": "加密货币主网与真实收款",
-      "where_to_get": "链上转账无法撤回；本期无主网入口；主网链与白名单另行决定；主网退款由你手动签名，服务器不持有私钥（plan 15.10）；以后可评估云端密钥服务（clarified-requirements 第 14 节）",
+      "where_to_get": "链上转账无法撤回；本期无主网入口；主网链与白名单另行决定；主网退款由你手动签名，服务器不持有私钥（plan 第 13 节）；以后可评估云端密钥服务（clarified-requirements 第 14 节）",
       "budget_alert": null,
       "unattended_use": false,
       "forbidden_placements": [
@@ -1945,7 +1945,7 @@
     {
       "id": "h-05",
       "name": "把 Vercel 生产分支切回 main、撤销旧放行密钥并重配",
-      "where_to_get": "放行密钥是项目级的（plan 12.4）；G2 操作",
+      "where_to_get": "放行密钥是项目级的（plan 6.3）；G2 操作",
       "budget_alert": null,
       "unattended_use": false,
       "forbidden_placements": [
