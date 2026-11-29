@@ -61,6 +61,7 @@ test("Middle East preview works in both orientations and China is sample-only", 
   await page.getByRole("button", { name: names("预览")[0], exact: true }).click();
   const preview = page.getByRole("img", { name: previewName, exact: true });
   await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute("src", /^\/api\/customize\/previews\/[0-9a-f-]{36}$/);
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByRole("link", { name: names("继续下单")[0], exact: true })).toHaveAttribute("href", /^\/me\/checkout\?previewId=/);
   await checkPage(page, info, errors);

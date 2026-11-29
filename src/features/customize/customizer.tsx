@@ -196,7 +196,8 @@ export function Customize({ region, samples }: { region: RegionKey; samples: Sam
           {preview?.state === "ready" && preview.imageRoute && <>
             <figure className="grid gap-2">
               <div className="relative aspect-video overflow-hidden rounded-sm bg-muted">
-                <Image src={preview.imageRoute} alt={t("description")} fill unoptimized
+                {/* Keep the authenticated snapshot route stable across deployments. */}
+                <Image src={preview.imageRoute} overrideSrc={preview.imageRoute} alt={t("description")} fill unoptimized
                   className="object-contain" sizes="(max-width: 1024px) 90vw, 600px" />
               </div>
               <figcaption className="text-sm text-muted-foreground">{t("description")}</figcaption>
