@@ -1,1 +1,28 @@
-{}
+{
+  "catalog": "Colección índigo",
+  "emptyCatalog": "No hay piezas disponibles en este momento.",
+  "categories": {"scarf": "Pañuelo índigo", "t-shirt": "Camiseta índigo", "tote": "Bolsa de lona índigo"},
+  "concept": "Pieza de muestra: se hace por encargo",
+  "illustration": "Imagen ilustrativa. Cada pieza teñida a mano es única.",
+  "leadTime": "Se confecciona por encargo en unos 7 días y se despacha un día después. El envío internacional se cobra aparte.",
+  "duties": "Los aranceles e impuestos de importación corren por cuenta del comprador.",
+  "customize": "Personalizar esta pieza",
+  "samplePrice": "Precio de ejemplo",
+  "tiers": "Precios por talla",
+  "sizes": "Tallas",
+  "size": "Talla",
+  "price": "Precio",
+  "variants": {"small": "Pequeña (50 × 50 cm)", "large": "Grande (90 × 90 cm)", "standard": "Estándar"},
+  "legal": {
+    "label": "Políticas",
+    "pending": "Pendiente de revisión legal",
+    "terms": "Condiciones",
+    "privacy": "Privacidad",
+    "returns": "Devoluciones",
+    "report": "Informar de un problema"
+  },
+  "contact": "Consultar al taller",
+  "groupQuote": "Solicitar un presupuesto de grupo",
+  "email": "Correo electrónico",
+  "unavailable": "Los datos de contacto estarán disponibles próximamente."
+}

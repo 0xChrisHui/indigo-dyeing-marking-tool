@@ -1,0 +1,6 @@
+@media (max-width: 40rem) {
+  .home :global(.hero-image) {
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
+}

@@ -1,1 +1,36 @@
-{}
+{
+  "catalog": "藍染商品",
+  "emptyCatalog": "目前沒有可瀏覽的商品。",
+  "categories": {
+    "scarf": "藍染方巾",
+    "t-shirt": "藍染 T 恤",
+    "tote": "藍染帆布袋"
+  },
+  "concept": "概念款：下單後手工定製",
+  "illustration": "僅為效果示意，每件手工扎染都不同。",
+  "leadTime": "手工定製：約 7 天，另加 1 天發出，國際運輸另計",
+  "duties": "關税與進口税由買家承擔",
+  "customize": "開始定製",
+  "samplePrice": "示例價格",
+  "tiers": "價格檔",
+  "sizes": "尺寸",
+  "size": "尺寸",
+  "price": "價格",
+  "variants": {
+    "small": "小號（50 × 50 釐米）",
+    "large": "大號（90 × 90 釐米）",
+    "standard": "標準款"
+  },
+  "legal": {
+    "label": "政策",
+    "pending": "待法務確認",
+    "terms": "條款",
+    "privacy": "隱私",
+    "returns": "退換",
+    "report": "投訴與下架"
+  },
+  "contact": "諮詢工坊",
+  "groupQuote": "團體定製詢價",
+  "email": "郵箱",
+  "unavailable": "聯繫方式正在準備中。"
+}

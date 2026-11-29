@@ -1,1 +1,28 @@
-{}
+{
+  "catalog": "Indigo collection",
+  "emptyCatalog": "No pieces are currently available.",
+  "categories": {"scarf": "Indigo scarf", "t-shirt": "Indigo T-shirt", "tote": "Indigo canvas tote"},
+  "concept": "Concept piece: made after you order",
+  "illustration": "Illustration only. Every hand-dyed piece is unique.",
+  "leadTime": "Made to order: about 7 days, plus 1 day to ship. International shipping extra.",
+  "duties": "Duties and import taxes are paid by the buyer.",
+  "customize": "Customize this piece",
+  "samplePrice": "Sample price",
+  "tiers": "Price tiers",
+  "sizes": "Sizes",
+  "size": "Size",
+  "price": "Price",
+  "variants": {"small": "Small (50 × 50 cm)", "large": "Large (90 × 90 cm)", "standard": "Standard"},
+  "legal": {
+    "label": "Policies",
+    "pending": "Pending legal review",
+    "terms": "Terms",
+    "privacy": "Privacy",
+    "returns": "Returns",
+    "report": "Report a problem"
+  },
+  "contact": "Consult the workshop",
+  "groupQuote": "Request a group quote",
+  "email": "Email",
+  "unavailable": "Contact details are being prepared."
+}
