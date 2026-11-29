@@ -221,11 +221,11 @@
       "status": "pending",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T05:16:27Z",
-        "summary": "主域和人工预览域名均绑定 manual-test。注册局已登记 Route 53 委派，CN 与 Default 查询测试通过，部分公共递归查询仍收到旧记录。注册期转出锁生效。"
+        "checked_at": "2026-11-29T07:19:21Z",
+        "summary": "主域和人工预览域名绑定 manual-test。注册局与公共解析器确认 Route 53 委派。CN 与 Default 查询通过，用户确认大陆可访问 /cn。"
       },
       "notes": "注册局 RDAP 未公开注册人信息并显示转出锁。Vercel 注册满 60 天可申请转出授权码。AWS 根账号的 MFA 已启用。原 Stripe 端点保持独立；邮件记录等待发信域设置。",
-      "waiting_for": "公共 DNS 委派传播、主域的大陆来源端到端测试、实际故障回落及 AWS 预算告警。"
+      "waiting_for": "实际故障回落及 AWS 预算告警。"
     },
     {
       "id": "w-08",
@@ -410,9 +410,14 @@
         "expect": "页面可打开且上传结果已记录"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "/cn 联调前"
+      "status": "pending",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T07:19:21Z",
+        "summary": "用户确认大陆 /cn 经中转可用。实付 1 DEMO 后浏览器携订单号返回已登录的占位应用，匿名访问遇到部署保护。"
+      },
+      "notes": "/cn 联调前",
+      "waiting_for": "应用的 8～12 MB 上传、匿名稻米回跳和 Semi 登录实测。"
     },
     {
       "id": "w-14",
@@ -441,13 +446,13 @@
         "expect": "素材齐全且许可证已记录"
       },
       "verify_step": "D3",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-29T01:52:52Z",
-        "summary": "D1 工作树含首页示例图、10 张预览测试图、3 张样图库占位图、CC0 模型和纹理及 MIT RTL 文档。素材完整性和来源已核对。"
+        "conclusion": "pass",
+        "checked_at": "2026-11-29T07:19:21Z",
+        "summary": "PR 3 已合入 main。首页图、10 张测试图、3 张样图占位图、CC0 模型及纹理和 MIT RTL 规则已入库并核对来源。"
       },
-      "notes": "首次部署后检查首页中心裁切和预览流水线效果。示例图由 Codex 内置生图生成。2026-11-29 使用 ChatGPT 登录的 Codex CLI 实测生成并读取 1254 × 1254 的 PNG，未配置生图 API 密钥。素材待合入，合入后供服务器侧使用。"
+      "notes": "首次部署后检查首页中心裁切和预览流水线效果。示例图由 Codex 内置生图生成。2026-11-29 使用 ChatGPT 登录的 Codex CLI 实测生成并读取 1254 × 1254 的 PNG，未配置生图 API 密钥。"
     },
     {
       "id": "i-01",
@@ -1066,10 +1071,10 @@
       "status": "pending",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T05:16:27Z",
-        "summary": "专用 SSH 和受信任的 HTTPS 证书已验证，/api/ping 返回 edge，香港中转访问 /cn 返回 200，16 个 AWS 健康探测均返回 204。"
+        "checked_at": "2026-11-29T07:19:21Z",
+        "summary": "香港 HTTPS 回源返回 edge 和 no-store，健康端点 204。用户确认大陆 /cn 的边缘标记正常。"
       },
-      "waiting_for": "大陆端到端访问、8–12 MB 实际上传及线上故障回落",
+      "waiting_for": "8～12 MB 实际上传及线上故障回落。",
       "notes": "入门档为 2 核 2 GB、40 GB SSD、20 Mbps 峰值。官方提示中港跨境质量无保障，需做 W-13。阶段预览通过中转访问；动态代理缓存关闭。价格 https://cloud.tencent.com/document/product/1207/73452 和备案 https://cloud.tencent.com/document/product/243/19630。"
     },
     {
@@ -1476,10 +1481,11 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T03:09:56Z",
-        "summary": "DEMO 建单 201，查单 200，金额与资产相符。两次响应均缺收款钱包字段。"
+        "checked_at": "2026-11-29T07:19:21Z",
+        "summary": "10 DEMO 建单及查单成功，均缺收款钱包字段。1 DEMO 实付后查单成功，订单、金额和资产匹配，登录态手动回跳成功。"
       },
-      "notes": "用户确认测试应用已登记。七项配置在本机及 manual-test Preview，应用密钥为敏感变量。返回地址为主域 HTTPS 的 /rice/return，公开探测返回 404。严格钱包核对、付款与回跳待验。自动预览使用 Mock。"
+      "notes": "测试配置仅用于本机和 manual-test。返回地址保持主域 HTTPS 的 /rice/return。自动预览使用 Mock。",
+      "waiting_for": "按应用计划验证固定 10 DEMO 完整流程、配置收款钱包时的两次字段核对及匿名回跳。"
     },
     {
       "id": "s-12",

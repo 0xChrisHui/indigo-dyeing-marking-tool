@@ -1,0 +1,51 @@
+# Include the rendered file from Nginx's http context.
+# Runtime only. Render the two header values from root-owned environment files.
+log_format relay_access '$time_iso8601 $request_method $status $body_bytes_sent $request_time';
+
+server {
+    listen 443 ssl;
+    server_name __SITE_DOMAIN__;
+
+    ssl_certificate /etc/relay/tls/fullchain.pem;
+    ssl_certificate_key /etc/relay/tls/key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    access_log /var/log/relay/access.log relay_access;
+    error_log /dev/null crit;
+    client_max_body_size 20m;
+
+    location = /_relay-health {
+        add_header Cache-Control no-store always;
+        if (!-f /run/relay/ready) {
+            return 503;
+        }
+        return 204;
+    }
+
+    location / {
+        proxy_pass https://__VERCEL_UPSTREAM__;
+        proxy_ssl_server_name on;
+        proxy_ssl_name __VERCEL_UPSTREAM__;
+        proxy_ssl_verify on;
+        proxy_ssl_verify_depth 3;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host __VERCEL_UPSTREAM__;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header __EDGE_CLIENT_IP_HEADER__ $remote_addr;
+        proxy_set_header __EDGE_SECRET_HEADER__ "__EDGE_SECRET__";
+        proxy_set_header x-vercel-protection-bypass "__VERCEL_BYPASS__";
+        proxy_set_header x-vercel-set-bypass-cookie "";
+
+        proxy_cache off;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+    }
+}
