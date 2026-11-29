@@ -1,6 +1,7 @@
 import { type APIRequestContext, type Page, expect, test } from "@playwright/test";
 import { json, later, moduleTest, names, open, type AcceptanceFixture, type Actor, acceptance } from "../support/acceptance";
 import { actors, adminMatrix } from "../support/admin-matrix";
+import { cookieHeader } from "../support/cookies";
 
 const write = moduleTest("admin");
 const orders = "/api/admin/orders";
@@ -203,7 +204,7 @@ async function startSemi(request: APIRequestContext, fixture: AcceptanceFixture)
     expect(after).toMatchObject({ httpOnly: true });
     expect(after?.value).toBeTruthy();
     expect(after?.value).not.toBe(before);
-    const old = await page.request.get(orders, { headers: { cookie: "indigo_session=" + before }, maxRedirects: 0 });
+    const old = await page.request.get(orders, { headers: { cookie: await cookieHeader(page.request, "indigo_session=" + before) }, maxRedirects: 0 });
     expect([401, 403, 404]).toContain(old.status());
     expect((await page.request.get(orders)).status()).toBe(200);
     expect((await fixture.state<AdminState>()).sessions).toEqual([expect.objectContaining({ actor: fixture.id("admin") })]);
