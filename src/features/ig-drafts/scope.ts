@@ -3,7 +3,6 @@ import { createHmac } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import type { PoolClient } from "pg";
 import { adminIdentity, matchesSecret, testTarget } from "@/lib/access";
-import { acceptanceCookie } from "@/lib/acceptance/token";
 import { authorizeFixture } from "@/lib/acceptance/authorize";
 import { parseIdentity, requireRun, type RunIdentity } from "@/lib/acceptance/runs";
 import { sameOrigin } from "@/features/content-library/scope";
@@ -36,7 +35,7 @@ export async function draftAdmin(request?: Request): Promise<DraftScope | undefi
   const jar = await cookies();
   const value = jar.get(sessionCookie)?.value;
   const secret = process.env.JOBS_SHARED_SECRET;
-  if (!value && !jar.has(acceptanceCookie)) return { actor };
+  // Automatic test targets are always scoped to one registered, token-authorised run; only manual-test is unscoped.
   if (!value || !secret) return undefined;
   const incoming = request ?? new Request("http://localhost", { headers: await headers() });
   if (!authorizeFixture(incoming, fixtureModule)) return undefined;
