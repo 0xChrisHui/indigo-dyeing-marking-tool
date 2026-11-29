@@ -86,3 +86,11 @@
 | 写入前拦截（本地合成输入，Node 24.14.0 离线） | 缺部署 URL、正式部署、`/api/health` 的 target 不是 test、空报告、缺单个视口（desktop 与 mobile 各一次）、只翻开关而用例跳过、改其他板块开关。 | 七类全部被拦（退出码 1，原因明确），有效对照退出 0。注意：d～f 的检查发生在浏览器测试之后，失败运行仍会发布 `failure` 状态并上传报告，这是预期行为。未在真实 CI 上重放。 |
 | manual-test 专属变量隔离 | `vercel env ls` 只看变量名与分支范围，未读取任何值。 | RICE、SEMI、STRIPE、EDGE_PROXY、各 BLOB 令牌、TELEGRAM 等均限定在 `manual-test` 分支，普通 Preview 读不到。全分支共享的 Preview 变量只有测试库、`TARGET_KIND`、`JOBS_SHARED_SECRET`、`SAMPLE_WEBHOOK_HMAC_SECRET` 及库的期望值。副作用：普通预览没有 Blob 令牌，上传类用例只能在 `manual-test` 或人工窗口验证。 |
 | noindex | 对 `integration` 预览做未带放行头的请求，只看响应头。 | Vercel 保护层返回 `X-Robots-Tag: noindex`；应用侧 `next.config.ts` 对所有路径设 `noindex, nofollow`。**注意：该规则不分环境，G2 上线前必须按环境去掉，否则正式站也不被收录。** |
+
+### C2 真实库演练（2026-11-29）
+
+| 项 | 做法 | 结果 |
+|---|---|---|
+| 普通维护者账号建表 | 直接在 `business_test` 建表。 | 被拒（permission denied for schema），说明该 schema 的 CREATE 权限已收紧。 |
+| C2 体检失败 | 先 `GRANT test_migrator` 给维护者账号，再 `SET ROLE test_migrator` 建未开 RLS 的表，手动触发 db-advisors。 | 失败，报 "Fix RLS, grants or owner on: e3_c2_no_rls"。 |
+| 清理与复验 | 维护者 DROP 临时表并 REVOKE 角色，再触发体检。 | 成功，"Checked 17 tables"。临时表已清掉，角色授予已撤销。 |
