@@ -25,7 +25,7 @@ function summary(ledger, forge, stoppedByDeadline) {
     stoppedByDeadline ? '已到批次时限，以下保留未完成任务的实际状态。' : '本批板块和返修均已到终态。',
     '', '计划提交 `' + ledger.planSha + '`', '', '## 板块和返修', '',
   ];
-  for (const entry of [...ledger.modules, ...ledger.repairs]) {
+  for (const entry of [...ledger.modules, ...(ledger.repairs ?? [])]) {
     const link = privatePrLink(entry);
     const prText = link ? ' [PR #' + entry.prNumber + '](' + link + ')' : (entry.prNumber ? ' PR #' + entry.prNumber : '');
     const source = entry.headSha ?? entry.mergeSha;
@@ -148,6 +148,7 @@ async function advanceReport(ledger, { cezar, forge, save, now, summaryPath }) {
     }
   }
   report.status = 'failed';
+  report.reason = 'Cezar did not confirm a report draft';
   return true;
 }
 
@@ -170,6 +171,10 @@ export async function finishBatch(ledger, services) {
   notifyOnce(ledger, 'complete', 'complete', notice, services);
 
   if (!timedOut && !await advanceReport(ledger, services)) return false;
+  if (ledger.report?.status === 'failed') {
+    notifyOnce(ledger, 'report-failed', 'blocked',
+      '批次 ' + ledger.batch + ' 的总报告未交付，详细摘要已保存在服务器。', services);
+  }
   ledger.completedAt = now;
   save(ledger);
   return true;

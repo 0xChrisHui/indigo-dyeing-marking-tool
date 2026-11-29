@@ -42,6 +42,9 @@ nodes:
   - id: "ci_red"
     type: "check"
     command: "bash .ai/bin/ci-red.sh '{{nodes.pr.number}}'"
+  - id: "ci_conflict"
+    type: "check"
+    command: "bash .ai/bin/ci-red.sh '{{nodes.pr.number}}' conflict"
   - id: "review"
     type: "agent"
     runner: "claude"
@@ -161,9 +164,11 @@ edges:
   - { from: pr.created, to: ci }
   - { from: pr.failed, to: prepare_blocked }
   - { from: ci.pass, to: review }
-  - { from: ci.fail, to: ci_red }
+  - { from: ci.fail, to: ci_conflict }
+  - { from: ci_conflict.pass, to: requeue }
+  - { from: ci_conflict.fail, to: ci_red }
   - { from: ci_red.pass, to: retry }
-  - { from: ci_red.fail, to: prepare_blocked }
+  - { from: ci_red.fail, to: log }
   - { from: review.approve, to: merge }
   - { from: review.changes, to: retry }
   - { from: review.human, to: decisions }
@@ -181,9 +186,9 @@ edges:
   - { from: merge.pass, to: wait_merged }
   - { from: merge.fail, to: needs_sync }
   - { from: needs_sync.true, to: requeue }
-  - { from: needs_sync.false, to: prepare_blocked }
+  - { from: needs_sync.false, to: log }
   - { from: wait_merged.pass, to: ok }
-  - { from: wait_merged.fail, to: requeue }
+  - { from: wait_merged.fail, to: log }
   - { from: requeue.repeat, to: sync }
   - { from: requeue.exhausted, to: prepare_blocked }
   - { from: prepare_blocked.pass, to: writeup }

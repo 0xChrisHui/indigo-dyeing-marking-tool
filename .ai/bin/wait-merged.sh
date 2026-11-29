@@ -12,12 +12,20 @@ minutes=${2:-}
 require_integration_task && read_approved_sha "$pr" || exit 1
 deadline=$((SECONDS + 60 * 10#$minutes))
 
+query_errors=0
 while true; do
   if ! read_integration_pr "$pr"; then
-    restore_draft "$pr" || true
-    printf '%s\n' 'Could not verify merge status.' >&2
-    exit 1
+    (( query_errors += 1 ))
+    remaining=$((deadline - SECONDS))
+    if (( query_errors >= 3 || remaining <= 0 )); then
+      restore_draft "$pr" || true
+      printf '%s\n' 'Could not verify merge status.' >&2
+      exit 1
+    fi
+    if (( remaining < 10 )); then sleep "$remaining"; else sleep 10; fi
+    continue
   fi
+  query_errors=0
   if [[ "$pr_state" == MERGED ]]; then
     [[ "$pr_sha" == "$approved_sha" ]]
     exit
