@@ -62,7 +62,7 @@ async function prepareDatabase(root: string, work: string, env: NodeJS.ProcessEn
   try {
     const dbEnv = { ...env, PGHOST: work, PGPORT: String(port), PGUSER: "postgres", PGDATABASE: "postgres" };
     const args = ["-X", "--set=ON_ERROR_STOP=1"];
-    await run(join(bin, "psql"), [...args, "-f", join(root, "stage0/github/scripts/local-roles.sql")],
+    await run(join(bin, "psql"), [...args, "-f", join(root, ".github/scripts/local-roles.sql")],
       { env: dbEnv, timeout: 15_000 });
     await run(join(bin, "psql"), [...args, "-c", "alter role test_web login"], { env: dbEnv, timeout: 15_000 });
     const change = spawn(join(bin, "psql"), args, { env: dbEnv, stdio: ["pipe", "ignore", "ignore"], timeout: 15_000 });
