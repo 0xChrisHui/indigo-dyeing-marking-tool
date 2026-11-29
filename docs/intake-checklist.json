@@ -666,7 +666,7 @@
       "id": "i-07",
       "name": "Neon 测试项目（数据库）",
       "where_to_get": "新建测试项目，取连接串；不要建生产项目（G2 才建）",
-      "budget_alert": "Neon Free 为零费用硬上限；每项目存储 1 GB 和每月计算 100 CU 小时；达到额度会限制使用",
+      "budget_alert": "Neon Free 每项目存储 1 GB、每月计算 100 CU 小时。空闲 5 分钟自动休眠，达到额度会限制使用。",
       "callback_url": null,
       "placements": {
         "local_env_local": [
@@ -694,10 +694,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-29T01:48:18Z",
-        "summary": "三种测试角色已通过 TLS 与权限检查。Vercel API 回读确认应用凭据覆盖所有 Preview 分支及 manual-test 专用覆盖。部署后的实际连接待 E2 验证。"
+        "checked_at": "2026-11-29T02:29:01Z",
+        "summary": "三种测试角色已通过 TLS 与权限检查。池化角色首次只读探针约 3.1 秒，后续约 2.5 秒。"
       },
-      "notes": "应用角色池化连接用于本机和所有 Vercel Preview 分支。manual-test 已同步相同测试库凭据。迁移直连仅在 GitHub db-admin 配置（见 I-10）。"
+      "notes": "应用角色池化连接用于本机和所有 Vercel Preview 分支。manual-test 已同步相同测试库凭据。迁移直连仅在 GitHub db-admin 配置（见 I-10）。首次 SELECT 1 返回时 PostgreSQL 进程启动仅 0.6 秒，探针计时包含本机联网、TLS 和 SQL。保留 Free 的休眠配置。E2 在 Vercel Preview 路径实测冷启动并记录应用请求及 E2E 超时。"
     },
     {
       "id": "i-08",
