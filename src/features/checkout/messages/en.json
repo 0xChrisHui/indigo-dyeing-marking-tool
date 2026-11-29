@@ -17,6 +17,7 @@
   "place": "Place order",
   "email": "Email",
   "orders": "Order status",
+  "payNow": "Pay now",
   "cancel": "Cancel order",
   "lookup": "Look up order",
   "notFound": "Order not found",

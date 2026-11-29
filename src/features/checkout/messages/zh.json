@@ -17,6 +17,7 @@
   "place": "提交订单",
   "email": "邮箱",
   "orders": "订单状态",
+  "payNow": "立即支付",
   "cancel": "取消订单",
   "lookup": "查询订单",
   "notFound": "订单不存在",
