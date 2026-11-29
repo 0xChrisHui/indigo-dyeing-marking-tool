@@ -36,8 +36,8 @@
 | 编号 | 项目 | 你要做什么 | 本机 | 服务器 | Vercel | GitHub | 预算与告警 | 冒烟类型 / 在哪一步验 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
 | I-01 | GitHub 规则集与账号前提 | **私有仓库需要 GitHub Pro，否则规则集不生效；或改为公开**；按 B.6 开规则 | — | — | — | — | 私有仓库 Actions 分钟数 | `manual-check`；E3 验 `integration` 规则集 | 未开始 |
-| I-02 | `main-lock` 规则集 | 网页限制 `main` 更新（含合并 PR）、禁止删除和强推，绕过名单只有你 | — | — | — | — | — | `manual-check`；D2 后、D3 邀请机器账号前确认 Active；E3 验机器账号不能合并全绿 PR【待验证】 | 未开始 |
-| I-03 | `production-lock` 规则集 | 对名为 `production` 的分支限制创建、更新、删除，绕过名单只有你（D1 把 Vercel 生产分支暂设为它） | — | — | — | — | — | `manual-check`；D2 | 未开始 |
+| I-02 | `main-lock` 规则集 | 网页限制 `main` 更新（含合并 PR）、禁止删除和强推，绕过名单只有你 | — | — | — | — | — | `manual-check`；D2 后、D3 邀请机器账号前确认 Active；E3 验机器账号不能合并全绿 PR【待验证】 | 已从 GitHub API 确认 Active，规则覆盖更新、删除和强推。机器账号实际合并拒绝留 E3 |
+| I-03 | `production-lock` 规则集 | 对名为 `production` 的分支限制创建、更新、删除，绕过名单只有你（D1 把 Vercel 生产分支暂设为它） | — | — | — | — | — | `manual-check`；D2 | 已从 GitHub API 确认 Active，规则覆盖创建、更新和删除。绕过权限待核对 |
 | I-04 | `integration` 规则集 | E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，**关闭**"合并前必须基于最新分支"，绕过名单只有你 | — | — | — | — | — | `manual-check`；E3 | 未开始 |
 | I-05 | Vercel 项目与套餐 | Pro 项目已使用 Next.js 预设，生产分支为受保护的 `production`；人工联调使用 `manual-test`；并发和 CI 时限留待实测 | — | — | 项目（单项目） | — | 用户确认现有额度足够，不设置每月用量告警 | 已回读分支和项目设置，已有失败部署记录；D1 | 已验证 |
 | I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 已配置。匿名访问跳转登录，授权访问返回 200。CI 凭据留 E2 验证 |
@@ -46,8 +46,8 @@
 | I-10 | `db-admin` Environment | GitHub 里新建 Environment `db-admin`，**只允许 `main`**；放测试库**迁移角色**连接串 `TEST_MIGRATOR_DATABASE_URL`（direct 连接，模板工作流要求的名字）和**只读体检角色**连接串（名字由地基定，此处为示意）；**不配** `SUPABASE_*` | — | — | — | Environment `db-admin`（仅 `main`） | — | `api-auth`；D1 查限制；E2 验迁移和体检 | 未开始 |
 | I-18 | **GitHub Actions 变量（部署来源与迁移核对，模板工作流要求）** | 仓库设置里添加**变量**（不是密钥）：`TEST_VERCEL_DEPLOYMENT_ENV`、`TEST_VERCEL_PROJECT_ID`、`TEST_VERCEL_PROJECT_SLUG`、`TEST_VERCEL_PREVIEW_SUFFIX`、`TEST_VERCEL_ACTOR_ID`（首个预览部署出来后，从部署事件和 Vercel 项目设置取值）、`MAINTAINER_GITHUB_LOGIN`、`EXPECTED_DATABASE_HOST`、`REVIEWED_MIGRATION_SHA`（首次迁移前再填）。**缺任何一个，每个 PR 的 e2e 都会一直"暂未出结果"** | — | — | — | 仓库变量（非密钥） | — | `gh_api_read` 读变量名清单（不打印值）；D1 | D1 部署和迁移变量已验证。首次迁移审查后填写 SHA |
 | I-11 | Vercel Blob 测试 store | 四个 store 均为私有，`samples-public` 经应用路由读取；**创建 store 时只勾选需要的环境**，否则存储令牌会被默认注入自动预览 | 四个独立测试令牌，名称见 JSON 清单 | Mock worker 不配置 | Development 用于本机；Preview 仅 `manual-test` 分支 | — | 用户确认现有额度足够，不设置每月用量告警 | CLI 上传并读回 8 MB 合成图，哈希一致；浏览器直传留 E3 | 已验证 |
-| I-12 | 云服务器（D1 范围） | A1 开机；检查管理用户与 `agent` 都能 ssh；服务器环境文件 `~/secrets/<项目名>.env.local` 权限 600 | — | `~/secrets/<项目名>.env.local` | — | — | 月租、续费、磁盘；清理已推送且结束的旧 worktree | `file-perm`、`login`；D1 | SSH 权限检查通过。服务器初检发现缺 PostgreSQL 服务端、工作树有未跟踪文件 |
-| I-13 | 机器账号（A1、D3 范围） | `main-lock` 生效后邀请机器账号，给 Write；经典令牌 `repo` 范围、**无 `workflow`**；服务器上以 `agent` 执行 `gh auth login --with-token` | — | 令牌（`agent` 身份配置） | — | — | — | `login`；A1 验登录，E3 验无绕过权 | 登录和 Write 权限已回读。实际推送与规则集仍待验 |
+| I-12 | 云服务器（D1 范围） | A1 开机；检查管理用户与 `agent` 都能 ssh；服务器环境文件 `~/secrets/<项目名>.env.local` 权限 600 | — | `~/secrets/<项目名>.env.local` | — | — | 月租、续费、磁盘；清理已推送且结束的旧 worktree | `file-perm`、`login`；D1 | SSH 权限检查通过。服务器副本落后 GitHub `main` 8 个提交，另有一个未跟踪文件。缺 PostgreSQL 服务端。可见 journal 用量约 21 MiB |
+| I-13 | 机器账号（A1、D3 范围） | `main-lock` 生效后邀请机器账号，给 Write；经典令牌 `repo` 范围、**无 `workflow`**；服务器上以 `agent` 执行 `gh auth login --with-token` | — | 令牌（`agent` 身份配置） | — | — | — | `login`；A1 验登录，E3 验无绕过权 | 机器账号为 Write，服务器非交互式新分支推送预演通过。D3 验证任务实际推送，E3 验证受保护分支拒绝合并 |
 | I-14 | AI 命令行登录（A1、D3 范围） | 在服务器以 `agent` 登录**干活**和**审查**两款工具（审查与写计划不同模型家族） | — | AI 工具登录（`agent`） | — | — | 模型费用限额 | `login`；D3 读文档提交并跑无界面任务 | 两款 CLI 在 Cezar 服务路径可用且已登录。无人值守任务待验证 |
 | I-15 | Cezar 驾驶舱（A1、D3 范围） | 安装固定版本；服务以 `agent` 运行；仅经 Tailscale 或 IP 白名单访问；口令另存密码管理器 | — | 服务口令 | — | — | 单任务预算 | `login`；A1 手机和电脑各登录一次 | Cezar 服务活跃，项目已登记，待核对设备访问 |
 | I-16 | 运维通知渠道（A1 范围，**与应用的测试 bot 是两条不同链路**） | 用 @BotFather 建 bot，取自己的 `chat_id`；`CEZ_WORKFLOW_WEBHOOKS=1` | — | 通知地址、令牌、`chat_id`（服务配置） | — | — | — | `api-auth`；A1 发测试消息 | 未开始 |

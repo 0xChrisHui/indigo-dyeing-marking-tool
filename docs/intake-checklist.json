@@ -511,9 +511,13 @@
         "expect": "存在名为 main-lock 且状态为 active 的规则集"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 写 D2 后、D3 邀请机器账号前确认 Active；E3 另验机器账号不能合并全绿 PR【待验证】；D2 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:15:57Z",
+        "summary": "GitHub API 回读规则集 Active，目标为 main，限制更新、删除和强推。绕过列表只有一个仓库角色条目。"
+      },
+      "notes": "E3 验证机器账号不能合并全绿 PR。"
     },
     {
       "id": "i-03",
@@ -544,9 +548,13 @@
         "expect": "存在针对 production 分支且状态为 active 的规则集"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 的验证步骤为 D2；D2 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:15:57Z",
+        "summary": "GitHub API 回读规则集 Active，目标为 production，限制创建、更新和删除。绕过列表只有一个仓库角色条目。"
+      },
+      "notes": "已完成规则配置回读。绕过权限待核对。"
     },
     {
       "id": "i-04",
@@ -876,7 +884,7 @@
         "checked_at": "2026-11-29T02:06:41Z",
         "summary": "既有记录确认管理用户与 agent 可 SSH。D1 再次用 agent 实测登录并回读项目环境文件权限 600。"
       },
-      "notes": "已检查 56 GiB 可用磁盘、系统版本和网络。服务器工作树有一个未跟踪文件，本地 PostgreSQL 客户端已安装，缺服务端程序。"
+      "notes": "已检查磁盘、系统版本和网络。服务器副本落后 GitHub main 8 个提交，工作树有一个未跟踪文件。本地 PostgreSQL 已安装客户端，缺服务端程序。journald 活跃，agent 可见用量约 21 MiB，配置未覆盖系统默认存储和保留限制。"
     },
     {
       "id": "i-13",
@@ -911,8 +919,8 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:10:13Z",
-        "summary": "机器账号能登录，GitHub API 确认仓库权限为 Write。令牌含 repo 权限，未见 workflow 权限。"
+        "checked_at": "2026-11-29T02:15:57Z",
+        "summary": "机器账号能登录，GitHub API 确认仓库权限为 Write。令牌含 repo 权限，未见 workflow 权限。服务器非交互式 HTTPS 新分支推送预演通过。"
       },
       "credential_scopes": [
         "repo"
