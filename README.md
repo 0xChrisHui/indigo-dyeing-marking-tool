@@ -39,3 +39,4 @@ gh repo create <新项目名> --template <模板仓库所有者>/auto-dev-for-no
 
 体检脚本等本机工具不在模板里，它们放在源仓库的 `tools/`，不会被复制进任何项目。模板里不含任何令牌、登录态或个人信息。
 D3 smoke test verified this README path.
+D3 CI restart drill verified the named check.
