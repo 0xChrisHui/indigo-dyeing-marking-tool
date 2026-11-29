@@ -25,7 +25,7 @@ function summary(ledger, forge, stoppedByDeadline) {
     stoppedByDeadline ? '已到批次时限，以下保留未完成任务的实际状态。' : '本批板块和返修均已到终态。',
     '', '计划提交 `' + ledger.planSha + '`', '', '## 板块和返修', '',
   ];
-  for (const entry of [...ledger.modules, ...ledger.repairs]) {
+  for (const entry of [...ledger.modules, ...(ledger.repairs ?? [])]) {
     const link = privatePrLink(entry);
     const prText = link ? ' [PR #' + entry.prNumber + '](' + link + ')' : (entry.prNumber ? ' PR #' + entry.prNumber : '');
     const source = entry.headSha ?? entry.mergeSha;
