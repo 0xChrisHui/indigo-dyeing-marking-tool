@@ -10,6 +10,7 @@ import { assertTables, checkSeed, connect, safeMigration } from "./migrate-schem
 export const slotPattern = /^pr_slot_[0-9]{2}$/;
 const shaPattern = /^[a-f0-9]{40}$/;
 export const slotHours = 6;
+export const staleMinutes = 60;
 const roles = ["test_web", "test_worker"];
 
 const quote = (name) => '"' + name.replaceAll('"', '""') + '"';
@@ -69,6 +70,15 @@ export async function claim(client, sha, now, hours = slotHours) {
   if (!slot) {
     const free = await client.query("select schema_name from pr_schemas where status = 'free' order by schema_name limit 1 for update");
     slot = free.rows[0]?.schema_name;
+  }
+  if (!slot) {
+    // Every push to a pull request and to integration takes a slot, and only the last head of a closed pull request is
+    // released, so earlier heads linger until their lease ends. When none is free, recycle the least recently used slot
+    // that is old enough for its tests to be certainly finished (an e2e run lasts at most 60 minutes).
+    const cutoff = new Date(now.getTime() - staleMinutes * 60_000);
+    const stale = await client.query(
+      "select schema_name from pr_schemas where status <> 'free' and updated_at <= $1 order by updated_at limit 1 for update", [cutoff]);
+    slot = stale.rows[0]?.schema_name;
   }
   if (!slot) throw new Error("No free acceptance schema slot; wait for one to expire or release one.");
   requireSlot(slot);

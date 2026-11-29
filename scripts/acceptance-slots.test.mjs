@@ -71,6 +71,29 @@ describe("claim", () => {
     }
   });
 
+  it("recycles the least recently used slot that is older than an hour when none is free", async () => {
+    const client = fakeClient([
+      [/where sha = \$1/, () => []],
+      [/status <> 'free' and updated_at <= \$1/, () => [{ schema_name: "pr_slot_14" }]],
+    ]);
+    await expect(claim(client, sha("f"), now)).resolves.toEqual({ slot: "pr_slot_14", reuse: false });
+    const stale = client.calls.find(([text]) => /status <> 'free'/.test(text));
+    expect(stale?.[1]).toEqual([new Date("2026-01-04T23:00:00Z")]);
+    expect(stale?.[0]).toMatch(/order by updated_at limit 1 for update/);
+    const update = client.calls.find(([text]) => /set status = 'building'/.test(text));
+    expect(update?.[1]?.[0]).toBe("pr_slot_14");
+  });
+
+  it("never recycles a slot that was touched within the last hour", async () => {
+    const client = fakeClient([
+      [/where sha = \$1/, () => []],
+      // The database applies the cutoff; a fake that returns nothing is what it answers for fresh slots.
+      [/status <> 'free' and updated_at <= \$1/, () => []],
+    ]);
+    await expect(claim(client, sha("a"), now)).rejects.toThrow(/No free acceptance schema slot/);
+    expect(client.calls.some(([text]) => /set status = 'building'/.test(text))).toBe(false);
+  });
+
   it("fails clearly when no slot is free and rejects a malformed revision", async () => {
     await expect(claim(fakeClient([]), sha("c"), now)).rejects.toThrow(/No free acceptance schema slot/);
     await expect(claim(fakeClient([]), "short", now)).rejects.toThrow(/40-character/);
