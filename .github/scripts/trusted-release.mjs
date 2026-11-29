@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { branchOwner } from "./guard.mjs";
-import { classifyMainMerge, isLockedDataFix } from "./release-rules.mjs";
+import { classifyMainMerge, isLockedDataFix, isMainSync } from "./release-rules.mjs";
 import { verifyModules } from "../../.ai/bin/batch-state.mjs";
 
 const repository = process.env.GITHUB_REPOSITORY;
@@ -30,6 +30,26 @@ function hasRunEvidence(run, name) {
 
 function isMaintainer(login) {
   return typeof maintainer === "string" && maintainer.length > 0 && login === maintainer;
+}
+
+// True when this exact blob is one of the versions of the path that main has had.
+function blobOnMain(path, blob) {
+  return git("rev-list", "origin/main", "--", path).split("\n").filter(Boolean).some((commit) => {
+    try {
+      return git("rev-parse", commit + ":" + path) === blob;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function syncChanges(parent, sha) {
+  return git("diff", "--name-status", "--no-renames", parent, sha).split("\n").filter(Boolean).map((line) => {
+    const [status, path] = line.split("\t");
+    const entry = status === "D" ? "" : git("ls-tree", sha, "--", path);
+    const [mode, , blob] = entry.split(/[ \t]/);
+    return [status, path, blob, mode];
+  });
 }
 
 const approvedFoundationRepairs = new Map();
@@ -120,9 +140,11 @@ function releasesThrough(target, requireChecks = true) {
       git("diff", "--name-status", fields[1], sha) === "M\tsrc/lib/database.types.ts";
     const lockedDataFix = isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login) &&
       isLockedDataFix(branch, git("diff", "--name-status", "--no-renames", fields[1], sha));
+    const mainSync = isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login) &&
+      isMainSync(branch, syncChanges(fields[1], sha), blobOnMain);
     const foundationRepair = isApprovedFoundationRepair(pr, fields[1], sha);
-    requireEvidence(owner || auxiliary || typeSync || lockedDataFix || foundationRepair, "Unrecognised integration merge " + sha);
-    if (requireChecks && !typeSync && !lockedDataFix && !hasTrustedSchemaStatus(sha)) {
+    requireEvidence(owner || auxiliary || typeSync || lockedDataFix || mainSync || foundationRepair, "Unrecognised integration merge " + sha);
+    if (requireChecks && !typeSync && !lockedDataFix && !mainSync && !hasTrustedSchemaStatus(sha)) {
       const head = pr.head.sha;
       requireEvidence(fullSha.test(head), "Missing reviewed pull request head");
       // GitHub requires these named checks on the reviewed head. The target guard
