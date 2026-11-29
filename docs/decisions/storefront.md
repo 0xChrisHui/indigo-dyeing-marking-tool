@@ -28,3 +28,9 @@
 - Node 24.22.3、Corepack pnpm 10.28.2。通过 `timeout 40m corepack pnpm verify`（89 项单元测试）、`corepack pnpm secrets` 和繁体消息一致性检查。
 - 在隔离 PostgreSQL 验证追加迁移、类型生成和 RLS。构建后对本地 Mock 应用运行 foundation 与 storefront 锁定验收和 storefront 功能用例，桌面和移动端合计 28 项通过。覆盖 RTL 横竖屏、对比度、横向溢出、人民币价格、并发限流与诊断脱敏。
 - `e2e:check` 确认 storefront 锁定验收 12 项通过、零跳过。测试结束时合成留言、运行登记及留言审计记录均清理完毕。通过后才开启工作树内的 storefront 交付开关。
+
+## 返修记录：区域首页 hreflang 与商品页 Product JSON-LD（维护者接手）
+
+- **原因：** 计划 4.8 要求区域页面 `hreflang` 互指、商品页有 Product JSON-LD，两个页面归 storefront，`seo-geo` 按规则不能改。`seo-geo` 板块因此无法让锁定用例 `reciprocal-alternates`、`product-jsonld` 通过，被判 needs-human。
+- **改动：** `src/features/storefront/seo.ts` 提供 `regionAlternates`（六区域互指，`x-default` 指向 Global 同路径）与 `productJsonLd`；区域首页和商品页输出对应的 `alternates` 与 JSON-LD 脚本。JSON-LD 转义 `<`，不含评分或评价。
+- **边界：** 图片用已批准样图，没有时回退到随仓库的示例图（相对路径）；站点正式域名确定后再换成绝对地址。`seo-geo` 的 sitemap 自己生成各区域备选，与这里的映射一致但各自维护。
