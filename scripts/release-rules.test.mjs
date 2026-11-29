@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyMainMerge, isLockedDataFix } from "../.github/scripts/release-rules.mjs";
+import { classifyMainMerge, isLockedDataFix, isMainSync, maxSyncFiles } from "../.github/scripts/release-rules.mjs";
 
 const migration = (name) => "supabase/migrations/" + name;
 
@@ -66,5 +66,50 @@ describe("isLockedDataFix", () => {
     expect(isLockedDataFix("fix/foundation-7", "D" + String.fromCharCode(9) + "e2e/support/labels.ts")).toBe(false);
     expect(isLockedDataFix("fix/foundation-7", labels + String.fromCharCode(10) + "M" + String.fromCharCode(9) + "docs/plan.md")).toBe(false);
     expect(isLockedDataFix("fix/foundation-7", "")).toBe(false);
+  });
+});
+
+describe("isMainSync", () => {
+  const blob = "a".repeat(40);
+  const change = (status, path, mode = "100644") => [status, path, blob, mode];
+  const everything = () => true;
+  const nothing = () => false;
+
+  it("accepts added and modified ordinary files whose content is already on main", () => {
+    expect(isMainSync("fix/foundation-14", [change("M", "src/lib/access.ts"), change("A", "docs/wiring.md"), change("A", "e2e/acceptance/admin.spec.ts")], everything)).toBe(true);
+  });
+
+  it("asks main about each path and blob", () => {
+    const asked = [];
+    isMainSync("fix/foundation-14", [change("M", "docs/plan.md"), change("A", "src/features/admin/index.ts")], (path, id) => { asked.push([path, id]); return true; });
+    expect(asked).toEqual([["docs/plan.md", blob], ["src/features/admin/index.ts", blob]]);
+  });
+
+  it("rejects content that main never had, even for one file among many", () => {
+    expect(isMainSync("fix/foundation-14", [change("M", "docs/plan.md")], nothing)).toBe(false);
+    expect(isMainSync("fix/foundation-14", [change("M", "docs/plan.md"), change("M", "src/lib/access.ts")], (path) => path === "docs/plan.md")).toBe(false);
+  });
+
+  it("rejects deletions, renames, links and executables", () => {
+    expect(isMainSync("fix/foundation-14", [change("D", "docs/plan.md")], everything)).toBe(false);
+    expect(isMainSync("fix/foundation-14", [change("R", "docs/plan.md")], everything)).toBe(false);
+    expect(isMainSync("fix/foundation-14", [change("A", "docs/link.md", "120000")], everything)).toBe(false);
+    expect(isMainSync("fix/foundation-14", [change("A", "scripts/run.sh", "100755")], everything)).toBe(false);
+  });
+
+  it("never covers workflows, migrations or the generated types", () => {
+    for (const path of [".github/workflows/e2e.yml", ".github/scripts/guard.mjs", "supabase/migrations/20261201000000_checkout_x.sql", "src/lib/database.types.ts"]) {
+      expect(isMainSync("fix/foundation-14", [change("M", path)], everything), path).toBe(false);
+    }
+  });
+
+  it("only serves foundation fix branches and bounds the size", () => {
+    expect(isMainSync("module/checkout", [change("M", "docs/plan.md")], everything)).toBe(false);
+    expect(isMainSync("fix/checkout-1", [change("M", "docs/plan.md")], everything)).toBe(false);
+    expect(isMainSync("fix/foundation-0", [change("M", "docs/plan.md")], everything)).toBe(false);
+    expect(isMainSync("fix/foundation-14", [], everything)).toBe(false);
+    const many = Array.from({ length: maxSyncFiles + 1 }, (_, index) => change("M", "docs/file-" + index + ".md"));
+    expect(isMainSync("fix/foundation-14", many, everything)).toBe(false);
+    expect(isMainSync("fix/foundation-14", many.slice(0, maxSyncFiles), everything)).toBe(true);
   });
 });

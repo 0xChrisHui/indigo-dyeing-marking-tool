@@ -28,3 +28,18 @@ export const lockedDataFiles = ["e2e/support/labels.ts", "src/lib/crypto/address
 export function isLockedDataFix(headRef, nameStatus) {
   return /^fix\/foundation-[1-9][0-9]*$/.test(headRef) && lockedDataFiles.some((file) => nameStatus === "M\t" + file);
 }
+
+// A foundation sync: a maintainer-merged fix/foundation-N pull request into integration whose every change adds or
+// modifies an ordinary file with content that is byte-identical to a version already on main. Main is the reviewed
+// source of truth, so identical content needs no second review. Paths that can change workflows, the database or the
+// generated types never qualify, and the number of files is bounded.
+const syncExcluded = [/^\.github\//, /^supabase\/migrations\//, /^src\/lib\/database\.types\.ts$/];
+export const maxSyncFiles = 80;
+
+// `changes` is a list of [status, path, blob, mode]; onMain(path, blob) says whether that exact blob is a version of the
+// path on main.
+export function isMainSync(headRef, changes, onMain) {
+  if (!/^fix\/foundation-[1-9][0-9]*$/.test(headRef) || changes.length === 0 || changes.length > maxSyncFiles) return false;
+  return changes.every(([status, path, blob, mode]) => (status === "A" || status === "M") && mode === "100644" &&
+    !syncExcluded.some((rule) => rule.test(path)) && onMain(path, blob));
+}
