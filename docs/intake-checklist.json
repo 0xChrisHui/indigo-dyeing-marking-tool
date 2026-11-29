@@ -437,9 +437,13 @@
         "expect": "素材齐全且许可证已记录"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 的验证时点是 E1 之前；E1 不在枚举内，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:52:52Z",
+        "summary": "D1 工作树含首页示例图、10 张预览测试图、3 张样图库占位图、CC0 模型和纹理及 MIT RTL 文档。素材完整性和来源已核对。"
+      },
+      "notes": "首次部署后检查首页中心裁切和预览流水线效果。示例图由 Codex 内置生图生成。素材待合入，合入后供服务器侧使用。"
     },
     {
       "id": "i-01",
@@ -678,10 +682,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T12:41:31Z",
-        "summary": "三个角色均通过 TLS 登录, 仅本机和 manual-test 使用应用角色, Neon CLI 确认 Free 配额硬限制"
+        "checked_at": "2026-11-29T01:48:18Z",
+        "summary": "三种测试角色已通过 TLS 与权限检查。Vercel API 回读确认应用凭据覆盖所有 Preview 分支及 manual-test 专用覆盖。部署后的实际连接待 E2 验证。"
       },
-      "notes": "仅服务端使用；当前 worker 使用 Mock，按 plan 12.7 不配置数据库凭据；Vercel 仅 manual-test 分支"
+      "notes": "应用角色池化连接用于本机和所有 Vercel Preview 分支。manual-test 已同步相同测试库凭据。迁移直连仅在 GitHub db-admin 配置（见 I-10）。"
     },
     {
       "id": "i-08",
@@ -784,9 +788,13 @@
         "expect": "返回变量名清单并包含上述变量名（只看名字，不打印值）"
       },
       "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "这些是变量不是密钥，所以四处落点都为空；变量名读自模板的 e2e 与迁移工作流"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:48:18Z",
+        "summary": "4 项变量已配置并回读验证。预览部署来源与迁移审核仍待验证。"
+      },
+      "notes": "部分配置：TEST_VERCEL_PROJECT_ID、TEST_VERCEL_PROJECT_SLUG、EXPECTED_DATABASE_HOST、MAINTAINER_GITHUB_LOGIN 已通过 GitHub API 回读。DEPLOYMENT_ENV、ACTOR_ID、PREVIEW_SUFFIX 待首个成功部署。审核后的迁移 SHA 在首次迁移前填写。"
     },
     {
       "id": "i-11",
@@ -1058,43 +1066,17 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "建一个测试 PaymentIntent，再用测试事件打回调并检查验签",
-        "expect": "测试支付成功且错误签名被拒"
+        "how_to_confirm": "创建并过期一笔未付款的测试 Checkout Session，再用测试事件投递回调并检查验签",
+        "expect": "Checkout Session 创建及过期成功，测试支付回调通过验签且错误签名被拒"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "Vercel 一列仅 manual-test 分支；md 写 D1 配置、E3 最小真实链路"
-    },
-    {
-      "id": "s-14",
-      "name": "Stripe 稳定币支付可用性确认",
-      "where_to_get": "在 Stripe Dashboard 的支付方式里查看稳定币支付对你的收款主体是否可开通（可开通、不可开通、私有预览需申请），把结果告诉主工作区；零成本，决定主网路径能否走 Stripe",
-      "budget_alert": null,
-      "callback_url": null,
-      "placements": {
-        "local_env_local": [],
-        "server_env_file": [],
-        "vercel_preview": [],
-        "github_repo_secrets": [],
-        "github_environment_db_admin": []
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:40:03Z",
+        "summary": "沙箱 Checkout Session 的读取、创建和过期均返回 HTTP 200。会话保持未付款。Vercel 回读确认 API Secret 仅用于 manual-test Preview。Webhook 待部署。"
       },
-      "forbidden_placements": [
-        "local_env_local",
-        "server_env_file",
-        "vercel_preview",
-        "github_repo_secrets",
-        "github_environment_db_admin",
-        "git_repository"
-      ],
-      "smoke": {
-        "type": "manual",
-        "how_to_confirm": "在 Stripe Dashboard 的支付方式页面查看稳定币支付的状态并记录结果",
-        "expect": "得到可开通、不可开通或需申请之一的明确结论"
-      },
-      "verify_step": "D1",
-      "status": "not_started",
-      "evidence": null
+      "notes": "Stripe 用于常规付款。Vercel 凭据仅用于 manual-test Preview。自动预览使用 Mock。首次成功部署后再验证 Webhook。"
     },
     {
       "id": "s-02",
@@ -1404,9 +1386,13 @@
         "expect_status": 401
       },
       "verify_step": "E2",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "无密钥访问应返回 401；Vercel 一列仅 manual-test 分支"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:48:18Z",
+        "summary": "Vercel API 回读两个变量均为仅 Preview 生效的敏感变量。运行时鉴权仍待部署。"
+      },
+      "notes": "本机和所有 Vercel Preview 分支已配置两个签名密钥。应用部署后，E2 验证无密钥访问返回 401，并验证样板 Webhook 签名。"
     },
     {
       "id": "s-11",
@@ -1748,9 +1734,13 @@
         "expect": "四个文件齐全"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 的验证步骤：派单前"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T01:52:52Z",
+        "summary": "D1 工作树已放入四份指定 RTL 文档、原始 MIT 许可证和固定版本源链接。"
+      },
+      "notes": "资料放在 docs/rtl/。待合入后供派单使用。"
     },
     {
       "id": "m-09",

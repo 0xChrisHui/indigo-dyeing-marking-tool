@@ -27,7 +27,7 @@
 | W-11 | 生图厂商对比（人工窗口） | 同样 10 个提示词（含 meme 衍生类）在 2～3 家各出一轮，你选一家 | — | — | — | — | 各家测试额度 | `manual-check`；`content-library` 之前 | 未开始 |
 | W-12 | 国内运费：**固定 20 元/kg**（你已定，全国统一，**含香港，费用不变**）；快递公司与实际承运 | 确认"固定 20 元"是 20 元/kg 还是每单 20 元（我按 20 元/kg 处理）；确认实际发货用的快递公司，用于后台"快递公司"选项 | — | — | — | — | — | `manual-check`；E2 前 | 已发起 |
 | W-13 | 国内访问实测（经中转） | 在中转搭好后，让大陆朋友经中转域名实测：打开 `/cn`、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 14.9 降级 | — | — | — | — | — | `http-status`（朋友实测）；`/cn` 联调前 | 未开始 |
-| W-14 | **工程素材入库**（首页大图、预览测试用 10 张图、样图库占位图、CC0 3D 模型与纹理、阿拉伯语 RTL 规则） | 选素材放进仓库并逐个核对许可证。**`reference/` 只在你本机，服务器上的 worker 看不到**；`prompts/P-hero-image.md` 需要图像生成能力，先确认它靠什么生成；**meme 素材不进仓库** | — | — | — | — | — | `manual-check`；E1 之前 | 未开始 |
+| W-14 | **工程素材入库**（首页大图、预览测试用 10 张图、样图库占位图、CC0 3D 模型与纹理、阿拉伯语 RTL 规则） | 选素材放进仓库并逐个核对许可证。**`reference/` 只在你本机，服务器上的 worker 看不到**；`prompts/P-hero-image.md` 使用 Codex 内置生图制作示例图；**meme 素材不进仓库** | — | — | — | — | — | `manual-check`；E1 之前 | 素材和来源记录已在 D1 工作树，待合入。应用内构图和效果待部署后目检 |
 
 ---
 
@@ -41,10 +41,10 @@
 | I-04 | `integration` 规则集 | E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，**关闭**"合并前必须基于最新分支"，绕过名单只有你 | — | — | — | — | — | `manual-check`；E3 | 未开始 |
 | I-05 | Vercel 项目与套餐 | Pro 项目已使用 Next.js 预设，生产分支为受保护的 `production`；人工联调使用 `manual-test`；并发和 CI 时限留待实测 | — | — | 项目（单项目） | — | 用户确认现有额度足够，不设置每月用量告警 | 已回读分支和项目设置，已有失败部署记录；D1 | 已验证 |
 | I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 未开始 |
-| I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 12.7） | 应用角色连接串仅 `manual-test` 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用 | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证 |
+| I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 12.7） | 应用角色池化连接串覆盖所有 Preview 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用 | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证 |
 | I-08 | Neon Auth 与第一个管理员（**本期先不做，F1 后台登录走 Mock**；**保留作测试与兜底登录**；管理员/师傅的主登录见 S-12） | 在 Neon 控制台启用 Neon Auth，创建合成测试用户；变量名以 Neon 官方文档为准（例如 `NEON_AUTH_BASE_URL`、`NEON_AUTH_COOKIE_SECRET`【待验证】）；E2 前用地基的一次性脚本把该用户绑定为 `profiles` 的管理员 | Auth 变量 | — | 仅 `manual-test` 分支 | — | 免费档含 6 万月活 | `login`；E2（`/debug` 管理员可用） | 未开始 |
 | I-10 | `db-admin` Environment | GitHub 里新建 Environment `db-admin`，**只允许 `main`**；放测试库**迁移角色**连接串 `TEST_MIGRATOR_DATABASE_URL`（direct 连接，模板工作流要求的名字）和**只读体检角色**连接串（名字由地基定，此处为示意）；**不配** `SUPABASE_*` | — | — | — | Environment `db-admin`（仅 `main`） | — | `api-auth`；D1 查限制；E2 验迁移和体检 | 未开始 |
-| I-18 | **GitHub Actions 变量（部署来源与迁移核对，模板工作流要求）** | 仓库设置里添加**变量**（不是密钥）：`TEST_VERCEL_DEPLOYMENT_ENV`、`TEST_VERCEL_PROJECT_ID`、`TEST_VERCEL_PROJECT_SLUG`、`TEST_VERCEL_PREVIEW_SUFFIX`、`TEST_VERCEL_ACTOR_ID`（首个预览部署出来后，从部署事件和 Vercel 项目设置取值）、`MAINTAINER_GITHUB_LOGIN`、`EXPECTED_DATABASE_HOST`、`REVIEWED_MIGRATION_SHA`（首次迁移前再填）。**缺任何一个，每个 PR 的 e2e 都会一直"暂未出结果"** | — | — | — | 仓库变量（非密钥） | — | `gh_api_read` 读变量名清单（不打印值）；D1 | 未开始 |
+| I-18 | **GitHub Actions 变量（部署来源与迁移核对，模板工作流要求）** | 仓库设置里添加**变量**（不是密钥）：`TEST_VERCEL_DEPLOYMENT_ENV`、`TEST_VERCEL_PROJECT_ID`、`TEST_VERCEL_PROJECT_SLUG`、`TEST_VERCEL_PREVIEW_SUFFIX`、`TEST_VERCEL_ACTOR_ID`（首个预览部署出来后，从部署事件和 Vercel 项目设置取值）、`MAINTAINER_GITHUB_LOGIN`、`EXPECTED_DATABASE_HOST`、`REVIEWED_MIGRATION_SHA`（首次迁移前再填）。**缺任何一个，每个 PR 的 e2e 都会一直"暂未出结果"** | — | — | — | 仓库变量（非密钥） | — | `gh_api_read` 读变量名清单（不打印值）；D1 | 项目标识、测试库主机和维护者账号已配置并回读。其余等待首个成功部署或迁移审核 |
 | I-11 | Vercel Blob 测试 store | 四个 store 均为私有，`samples-public` 经应用路由读取；**创建 store 时只勾选需要的环境**，否则存储令牌会被默认注入自动预览 | 四个独立测试令牌，名称见 JSON 清单 | Mock worker 不配置 | Development 用于本机；Preview 仅 `manual-test` 分支 | — | 用户确认现有额度足够，不设置每月用量告警 | CLI 上传并读回 8 MB 合成图，哈希一致；浏览器直传留 E3 | 已验证 |
 | I-12 | 云服务器（D1 范围） | A1 开机；检查管理用户与 `agent` 都能 ssh；服务器环境文件 `~/secrets/<项目名>.env.local` 权限 600 | — | `~/secrets/<项目名>.env.local` | — | — | 月租、续费、磁盘；清理已推送且结束的旧 worktree | `file-perm`、`login`；D1 | 未开始 |
 | I-13 | 机器账号（A1、D3 范围） | `main-lock` 生效后邀请机器账号，给 Write；经典令牌 `repo` 范围、**无 `workflow`**；服务器上以 `agent` 执行 `gh auth login --with-token` | — | 令牌（`agent` 身份配置） | — | — | — | `login`；A1 验登录，E3 验无绕过权 | 未开始 |
@@ -61,8 +61,7 @@
 
 | 编号 | 项目 | 你要做什么 | 本机 | 服务器 | Vercel | GitHub | 预算与告警 | 冒烟类型 / 在哪一步验 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
-| S-01 | **Stripe 沙箱**（支付） | 邮箱注册即可（**沙箱不需认证**）；取沙箱密钥；用 Stripe CLI `listen` 本地转发 Webhook；**固定回调地址**：`manual-test` 分支稳定预览域名 `[占位]` + `/api/webhooks/stripe`；每个回调端点有各自的签名 secret | `sk_test_…`、`whsec_…` | — | 仅 `manual-test` 分支 | — | 沙箱不产生真实费用；仍设调用配额 | `api-auth`（建一个测试 PaymentIntent）、`webhook-signature`（用测试事件打回调）；D1 配置、E3 最小真实链路 | 未开始 |
-| S-14 | **Stripe 稳定币支付可用性确认** | 在 Stripe Dashboard → 支付方式，查看"稳定币支付"对你的收款主体是否可开通（可开通 / 不可开通 / 私有预览需申请），把结果告诉主工作区；零成本，决定主网路径能否走 Stripe（见 `docs/crypto-mainnet-options.md`） | — | — | — | — | — | `manual-check`；D1 | 未开始 |
+| S-01 | **Stripe 沙箱**（支付） | 邮箱注册即可（**沙箱不需认证**）；取沙箱密钥；用 Stripe CLI `listen` 本地转发 Webhook；**固定回调地址**：`manual-test` 分支稳定预览域名 `[占位]` + `/api/webhooks/stripe`；每个回调端点有各自的签名 secret | `sk_test_…`、`whsec_…` | — | 仅 `manual-test` 分支 | — | 沙箱不产生真实费用；仍设调用配额 | `api-auth`（创建并过期一笔未付款的测试 Checkout Session）、`webhook-signature`（用测试事件打回调）；D1 验证沙箱 API，E3 验证最小真实链路 | 已配置（API 已验证，Webhook 待部署） |
 | S-02 | Telegram **测试** bot（应用异常提醒，与 I-16 分开） | 只发到已确认的私聊 | bot token、`chat_id` | — | 仅 `manual-test` 分支 | — | 限流远高于需求 | D1 一条 Bot API 测试消息，发送回执成功；应用实际扫描留 E3 | 已验证 |
 | S-03 | 生图 API（样图生成） | 在 W-11 选定一家后开账号（**暂定 OpenAI：一家同时覆盖文本和生图**，可再比较其他）；取 key；设月度上限 | key | — | 仅 `manual-test` 分支 | — | 月度调用/金额上限放 `settings`，默认值宽松；超额停止并通知 | `balance-or-quota`、`api-auth`；`content-library` 验收（人工窗口） | 未开始 |
 | S-04 | LLM（文案、翻译、回译，运行时） | 开一家账号（**暂定 OpenAI**；模型 ID 走配置，可换；**回译可选另一家模型以提高独立性**）；回译要和翻译分开调用 | key | — | 仅 `manual-test` 分支 | — | 同上 | `balance-or-quota`、`api-auth`；`content-library` | 未开始 |
@@ -71,7 +70,7 @@
 | S-07 | Resend（交易邮件，**买域名后**） | W-07 完成后注册、绑定域名、配 DNS；之前邮件走 Mock | key | — | 仅 `manual-test` 分支 | — | 免费档约每月 3000 封、每天 100 封【待核实】；超额是否停发待确认 | `dns-resolve`、`api-auth`；买域名后 | 未开始 |
 | S-08 | PayPal 沙箱（**可选，仅接口**） | 不要求；想验证时在开发者后台建沙箱买卖双方 | 沙箱 client id/secret | — | 仅 `manual-test` 分支 | — | — | `api-auth`；可选 | 未开始 |
 | S-09 | Instagram 官方接口（**首期不放令牌**） | 首期走草稿包；等 W-08 完成后再评估官方接口 | — | — | — | — | — | `login`；非本期 | 未开始 |
-| S-10 | 任务路由与样板签名密钥 | 自己生成随机值：`JOBS_SHARED_SECRET`（保护 `/api/jobs/run`）、样板 HMAC 密钥；`CRON_SECRET` 本期不配（无 Production 部署） | 有 | — | 仅 `manual-test` 分支 | — | — | `http-status`（无密钥返回 401）；E2 | 未开始 |
+| S-10 | 任务路由与样板签名密钥 | 自己生成随机值：`JOBS_SHARED_SECRET`（保护 `/api/jobs/run`）、样板 HMAC 密钥；`CRON_SECRET` 本期不配（无 Production 部署） | 有 | — | 所有 Preview 分支 | — | — | `http-status`（无密钥返回 401）；E2 | 已配置，等待应用路由验证 |
 | S-11 | **稻米支付应用（DEMO 资产，阶段 A）** | 等 W-03；在稻米开发者页面登记应用（名称、积分资产、HTTPS 返回地址 = `manual-test` 稳定预览域名 `[占位]` + `/rice/return`），取应用 ID、收款钱包、`RICE_PAYMENT_KEY`；**没有回调**，我们靠跳回查询加定时对账 | `RICE_API_BASE_URL`、`RICE_CHECKOUT_ORIGIN`、`RICE_POINT_ID`、`RICE_PAYMENT_KEY`、`RICE_RETURN_URL`、`RICE_ASSET_KIND=demo` | — | 仅 `manual-test` 分支 | — | DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效 | `api-auth`（建一个最小金额订单再查询）；`rice-points` 人工实测 | 未开始 |
 | S-12 | **Semi OAuth 应用（后台登录：管理员、师傅）** | 在 Semi 的应用注册页创建应用，填完整回调地址（`manual-test` 稳定预览域名 `[占位]` + `/auth/semi/callback`，注册、授权、换令牌三处必须完全一致）、scope（`openid profile`）；取 `client_id`、`client_secret`；把管理员和两位师傅的 `(issuer, sub)` 登记进后台名单 | `SEMI_FRONTEND_URL`、`SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI` | — | 仅 `manual-test` 分支 | — | — | `login`（管理员与一位师傅各登录一次）；`admin` 人工实测 | 未开始 |
 
@@ -88,7 +87,7 @@
 | M-05 | Vercel：导入仓库、放行密钥、`manual-test` 分支变量 | 用 `tools/vercel-env/sync.sh` 配分支变量；生产分支暂设 `production` | D1 / 地基交付后 |
 | M-06 | `db-admin` Environment | 限定只允许 `main` | D1 |
 | M-07 | `integration` 规则集 | E3 新建 | E3 |
-| M-08 | 复制阿拉伯语规则到 `docs/rtl/` | 复制 `arabic-rtl-skill` 的 `SKILL.md` 与 `references/web.md`、`copy.md`、`numbers-dates.md`（我先读过内容再让你放；第三方文字，非可执行代码） | 派单前 |
+| M-08 | 复制阿拉伯语规则到 `docs/rtl/` | 复制 `arabic-rtl-skill` 的 `SKILL.md` 与 `references/web.md`、`copy.md`、`numbers-dates.md`，保留 MIT 许可证和固定版本来源 | 派单前 |
 | M-09 | 地基首次建库 | 从 `main` 手动触发 `migrate.yml` 的 `bootstrap-test`，填审核过的提交号和 PR 编号；**之后各板块的迁移在合入 `integration` 后自动应用，不再有手动迁移步骤**（plan 15.2） | E2 |
 | M-10 | 首位管理员绑定 | 控制台创建合成测试用户；地基的一次性脚本写入 `profiles` | E2 前 |
 
