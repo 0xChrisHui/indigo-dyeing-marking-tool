@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
-import { matchesGlob } from "node:path";
 import { verifyModules } from "../../.ai/bin/batch-state.mjs";
 
 function git(...args) {
@@ -36,8 +35,25 @@ export function branchOwner(branch) {
 }
 
 const ordinary = (mode) => mode === "100644" || mode === "100755";
+// Only "*" (within a segment) and "**" (across segments) are wildcards. Brackets and
+// parentheses in route directories such as src/app/[region]/(legal) are literal text, which
+// node:path matchesGlob would instead read as a character class and a group.
+export function matchesPattern(path, pattern) {
+  let source = "";
+  for (let index = 0; index < pattern.length; index++) {
+    const char = pattern[index];
+    if (char === "*") {
+      if (pattern[index + 1] === "*") {
+        source += ".*";
+        index++;
+      } else source += "[^/]*";
+    } else source += char.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp("^" + source + "$").test(path);
+}
+
 const inScope = (path, paths) => paths.some((pattern) => path === pattern ||
-  (pattern.includes("*") && matchesGlob(path, pattern)));
+  (pattern.includes("*") && matchesPattern(path, pattern)));
 
 export function checkChanges({ changes, protectedPaths, baseBranch, headBranch, delivered, modules, baseFlags, headFlags, timestamps }) {
   const report = baseBranch === "integration" && /^report\/\d{4}-\d{2}-\d{2}$/.test(headBranch);
