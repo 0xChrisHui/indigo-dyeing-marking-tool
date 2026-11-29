@@ -1028,9 +1028,13 @@
         "expect": "手机收到测试消息"
       },
       "verify_step": "D3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "NOTIFY_BOT_TOKEN、NOTIFY_CHAT_ID 是逻辑名；md 写 A1 验证，主检查放 D3"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T02:19:37Z",
+        "summary": "运维 bot 鉴权与私聊读取均为 HTTP 200。已确认与应用测试 bot 分开。"
+      },
+      "notes": "NOTIFY_BOT_TOKEN、NOTIFY_CHAT_ID 是逻辑名。Cezar 进程已启用 CEZ_WORKFLOW_WEBHOOKS，实际凭据变量为 TELEGRAM_BOT_TOKEN 和 TELEGRAM_CHAT_ID，尚未设置工作流引用的 CEZ_ALERT_URL。D3 核对通知接线和手机送达。"
     },
     {
       "id": "i-17",
