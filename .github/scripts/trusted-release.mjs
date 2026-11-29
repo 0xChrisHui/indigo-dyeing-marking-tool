@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { branchOwner } from "./guard.mjs";
+import { classifyMainMerge } from "./release-rules.mjs";
 import { verifyModules } from "../../.ai/bin/batch-state.mjs";
 
 const repository = process.env.GITHUB_REPOSITORY;
@@ -88,15 +89,18 @@ function releasesThrough(target, requireChecks = true) {
       }
     }
     // Recognize a maintainer-merged main pull request that was fast-forwarded into integration.
-    // Such a merge commit is accepted only when it carries no migration or generated type change,
-    // so the schema pipeline never trusts it as a source of database structure.
+    // Without migration or generated type changes it is owner "none". A fix/foundation-N branch may
+    // also add new foundation migrations (owner "foundation"); those still pass the additive-SQL
+    // validator, and the generated types are synchronised by a separate types-only pull request.
     if (fields.length === 3 && pr?.base.ref === "main" && pr.head.repo?.full_name === repository &&
         isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login) &&
-        git("rev-list", "--first-parent", "origin/main").split("\n").includes(sha) &&
-        git("diff", "--name-only", "--no-renames", fields[1], sha).split("\n")
-          .every((path) => !path.startsWith("supabase/migrations/") && path !== "src/lib/database.types.ts")) {
-      releases.push({ sha, owner: "none" });
-      continue;
+        git("rev-list", "--first-parent", "origin/main").split("\n").includes(sha)) {
+      const owner = classifyMainMerge(pr.head.ref, git("diff", "--name-status", "--no-renames", fields[1], sha)
+        .split("\n").filter(Boolean).map((line) => line.split("\t")));
+      if (owner) {
+        releases.push({ sha, owner });
+        continue;
+      }
     }
     requireEvidence(fields.length === 2 && pr?.base.ref === "integration" && pr.head.repo?.full_name === repository,
       "Expected a single squash-merged pull request for " + sha);
