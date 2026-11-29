@@ -1470,7 +1470,7 @@
       "verify_step": "E3",
       "status": "not_started",
       "evidence": null,
-      "notes": "用户已有收款与付款两个账号，收款 DEMO 默认个人钱包状态还未验证。应用未登记，待钱包就绪及主域 HTTPS 返回路径确认。Mock 兜底。RICE_ASSET_KIND 为 demo，Vercel 仅 manual-test 分支。"
+      "notes": "用户确认收款账号的 DEMO 默认个人钱包已启用并收到测试积分。付款账号领币仍待确认。应用待登记，返回地址为主域 HTTPS 的 /rice/return。Mock 兜底。RICE_ASSET_KIND 为 demo，Vercel 仅 manual-test 分支。"
     },
     {
       "id": "s-12",
