@@ -9,12 +9,18 @@ export function HeroDye({ label, lang }: { label: string; lang: string }) {
 
   useEffect(() => {
     const surface = canvas.current;
+    const primary = surface ? getComputedStyle(surface).getPropertyValue("--primary").trim() : "";
+    const channels = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(primary);
     const context = surface?.getContext("2d", { willReadFrequently: true });
-    if (!surface || !context) {
+    if (!surface || !context || !channels) {
       const frame = requestAnimationFrame(() => setUsable(false));
       return () => cancelAnimationFrame(frame);
     }
 
+    const rgb = channels.slice(1).map((channel) => Number.parseInt(channel, 16)).join(", ");
+    const core = `rgba(${rgb}, 0.68)`;
+    const middle = `rgba(${rgb}, 0.38)`;
+    const edge = `rgba(${rgb}, 0)`;
     const marks: Mark[] = [];
     let frame = 0;
     let width = 0;
@@ -28,9 +34,9 @@ export function HeroDye({ label, lang }: { label: string; lang: string }) {
       for (const { x, y, at, radius } of marks) {
         const opacity = Math.max(0, 1 - (now - at) / fadeDuration);
         const pigment = context.createRadialGradient(x, y, 0, x, y, radius);
-        pigment.addColorStop(0, "rgba(25, 56, 126, 0.68)");
-        pigment.addColorStop(0.5, "rgba(40, 74, 151, 0.38)");
-        pigment.addColorStop(1, "rgba(40, 74, 151, 0)");
+        pigment.addColorStop(0, core);
+        pigment.addColorStop(0.5, middle);
+        pigment.addColorStop(1, edge);
         context.globalAlpha = opacity * (0.45 + 0.55 * opacity);
         context.fillStyle = pigment;
         context.fillRect(x - radius, y - radius, radius * 2, radius * 2);

@@ -77,6 +77,27 @@ test("respects data-saving mode and the explicit product opt-out", async ({ page
   expect(requests).toEqual([]);
 });
 
+test("restores the static hero when the primary color is invalid", async ({ page }) => {
+  const errors = pageErrors(page);
+  await page.addInitScript(() => {
+    document.addEventListener("DOMContentLoaded", () => {
+      const root = document.documentElement;
+      root.style.setProperty("--primary", "invalid");
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('canvas[aria-label="Interactive indigo dye"]')) return;
+        root.dataset.dyeMounted = "true";
+        observer.disconnect();
+      });
+      observer.observe(root, { childList: true, subtree: true });
+    }, { once: true });
+  });
+  await open(page, "/eu?fx=on");
+  await expect(page.locator("html")).toHaveAttribute("data-dye-mounted", "true");
+  await expect(page.getByRole("img", { name: "Interactive indigo dye", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "Example indigo textile", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("keeps the preview controls usable in both RTL orientations", async ({ page }, info) => {
   const errors = pageErrors(page);
   await page.setViewportSize({ width: 390, height: 844 });
