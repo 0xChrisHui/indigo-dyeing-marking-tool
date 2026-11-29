@@ -17,3 +17,12 @@ export function classifyMainMerge(headRef, changed) {
     migrations.every(([status, path]) => status === "A" && /^supabase\/migrations\/\d{14}_foundation_(?!schema\.sql$)[a-z0-9_]+\.sql$/.test(path));
   return foundationFix ? "foundation" : undefined;
 }
+
+// Locked data files a maintainer may correct on integration through a fix/foundation-N pull request, because module
+// branches cannot touch them and main/integration may already have diverged. The change must be exactly one
+// modification of exactly one listed file; the maintainer merge is checked by the caller.
+export const lockedDataFiles = ["e2e/support/labels.ts"];
+
+export function isLockedDataFix(headRef, nameStatus) {
+  return /^fix\/foundation-[1-9][0-9]*$/.test(headRef) && lockedDataFiles.some((file) => nameStatus === "M\t" + file);
+}

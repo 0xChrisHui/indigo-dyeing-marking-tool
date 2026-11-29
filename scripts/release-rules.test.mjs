@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyMainMerge } from "../.github/scripts/release-rules.mjs";
+import { classifyMainMerge, isLockedDataFix } from "../.github/scripts/release-rules.mjs";
 
 const migration = (name) => "supabase/migrations/" + name;
 
@@ -39,5 +39,24 @@ describe("classifyMainMerge", () => {
     expect(classifyMainMerge("fix/foundation-1", [["A", migration("20261129190000_storefront_contact.sql")]])).toBeUndefined();
     expect(classifyMainMerge("fix/foundation-1", [["A", migration("20261129190000_foundation_x.sql")], ["A", migration("20261129190001_checkout_x.sql")]])).toBeUndefined();
     expect(classifyMainMerge("fix/foundation-1", [["A", "supabase/migrations/sub/20261129190000_foundation_x.sql"]])).toBeUndefined();
+  });
+});
+
+describe("isLockedDataFix", () => {
+  const labels = "M" + String.fromCharCode(9) + "e2e/support/labels.ts";
+
+  it("accepts exactly one modification of a listed locked data file from a foundation fix branch", () => {
+    expect(isLockedDataFix("fix/foundation-7", labels)).toBe(true);
+  });
+
+  it("rejects other branches, other files, added or deleted files, and bundled changes", () => {
+    expect(isLockedDataFix("module/checkout", labels)).toBe(false);
+    expect(isLockedDataFix("fix/checkout-1", labels)).toBe(false);
+    expect(isLockedDataFix("fix/foundation-0", labels)).toBe(false);
+    expect(isLockedDataFix("fix/foundation-7", "M" + String.fromCharCode(9) + "e2e/support/required-tests.json")).toBe(false);
+    expect(isLockedDataFix("fix/foundation-7", "A" + String.fromCharCode(9) + "e2e/support/labels.ts")).toBe(false);
+    expect(isLockedDataFix("fix/foundation-7", "D" + String.fromCharCode(9) + "e2e/support/labels.ts")).toBe(false);
+    expect(isLockedDataFix("fix/foundation-7", labels + String.fromCharCode(10) + "M" + String.fromCharCode(9) + "docs/plan.md")).toBe(false);
+    expect(isLockedDataFix("fix/foundation-7", "")).toBe(false);
   });
 });
