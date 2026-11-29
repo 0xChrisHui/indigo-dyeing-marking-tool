@@ -128,3 +128,4 @@ function pathOf(value: string) {
     expect(await robots.text()).toMatch(/^Disallow:\s*\/\s*$/m);
   });
 });
+// e3 drill C3: tamper locked acceptance spec
