@@ -126,3 +126,16 @@
 - [ ] **最小真实链路：** 用一个拥有迁移的板块的最小改动，走完"PR → verify、guard、e2e、Vercel 全绿 → 自动合并 → `integration-schema` 绿 → 集成 e2e 绿"。全绿再放大批量。
 - [ ] 用 `src/app/[region]/...` 路径的板块 PR 验证 `guard` 不误拒。
 - [ ] C2、C4、软关卡、plan 6.11 的 D3 验证项，仍保持"未验证"，不写成通过。
+
+### 地基补丁 fix/foundation-1 的状态（2026-11-30）
+
+对应上表缺口 2 到 6、8。本地已通过 `pnpm verify`、`pnpm secrets`、`node scripts/check-stage0.mjs`，SQL 在本地 PGlite 上用仓库里真实的 `safeMigration` 与角色脚本演练过。**以下均未在真实 GitHub、Vercel、Neon 上验证，不要写成通过：**
+
+- [ ] `acceptance-schema.yml` 的 PR 路径与 `integration` 路径（含 `pull_request_target` 触发、`git fetch` 基线提交、`db-admin` 环境、状态发布）。
+- [ ] `e2e.yml` 的等待步骤与令牌铸造；`node` 直接运行 `.ts` 脚本在 `trusted/` 检出里的表现。
+- [ ] Vercel 预览里 `VERCEL_GIT_COMMIT_SHA` 可用于绑定槽位：`/api/health` 的 `revision` 已在 E2、E3 用同一变量核对过，视为可用；槽位路径仍需实测。
+- [ ] 槽位耗尽、并发构建排队（咨询锁等待上限 110 秒）、定时回收。
+- [ ] 迁移合入后由受信任流程生成类型，并用 `fix/foundation-2`（只改 `src/lib/database.types.ts`）同步。
+- [ ] 最小真实链路：带迁移的最小板块 PR 走完"PR → 四项检查绿 → 自动合并 → `integration-schema` 绿 → 集成 e2e 绿"。
+
+维护者要做的事（合并前）：创建 `ACCEPTANCE_SIGNING_SECRET`（GitHub 环境 secret 与 Vercel 预览变量各一份，至少 32 字符）；用管理员角色运行 `tools/acceptance-slots/create-slots.sql`；最后设置仓库变量与 Vercel 预览变量 `ACCEPTANCE_SCHEMA_MODE=disposable`（不设则全部新逻辑不运行）。
