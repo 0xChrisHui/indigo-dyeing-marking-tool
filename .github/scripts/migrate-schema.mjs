@@ -97,7 +97,7 @@ async function assertIsolation(client, scope, schema, migrator) {
     select rolname from pg_roles where rolname = any($1) and
       (rolsuper or rolcreatedb or rolcreaterole or rolbypassrls or rolreplication
       or has_database_privilege(rolname, current_database(), 'CREATE')
-      or has_schema_privilege(rolname, $2, 'USAGE, CREATE'))
+      or exists (select 1 from pg_namespace n where n.nspname = $2 and has_schema_privilege(rolname, n.oid, 'USAGE, CREATE')))
   `, [appRoles, forbiddenSchema]);
   if (restricted.rowCount) throw new Error("Revoke database and cross-schema privileges");
   const memberships = await client.query(`
@@ -144,15 +144,24 @@ function connect(target, scope) {
     if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) throw new Error("Local rehearsal requires a loopback database");
     return new Client({ connectionString: url.toString(), connectionTimeoutMillis: 5000 });
   }
-  const url = new URL(process.env.SCHEMA_DATABASE_URL ?? "");
-  const project = process.env.SUPABASE_PROJECT_REF;
+  let url;
+  try {
+    url = new URL(process.env.SCHEMA_DATABASE_URL ?? "");
+  } catch {
+    throw new Error("Configure the expected direct Neon database connection.");
+  }
   const host = process.env.EXPECTED_DATABASE_HOST;
-  if (!project || !/^[a-z0-9]+$/.test(project) || host !== url.hostname || !host.endsWith(".pooler.supabase.com") ||
-      url.username !== expected + "." + project || url.port !== "5432" || url.pathname !== "/postgres" ||
+  const database = process.env.EXPECTED_DATABASE_NAME;
+  if (target !== "test" || !host || host !== url.hostname || !/^[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/.test(host) ||
+      host.split(".")[0].endsWith("-pooler") || url.username !== expected ||
+      (url.port && url.port !== "5432") || !database || url.pathname !== "/" + database ||
       !["postgres:", "postgresql:"].includes(url.protocol) ||
-      [...url.searchParams.keys()].some((key) => key !== "sslmode")) throw new Error("Check the configured project, host, role and session pool");
+      !["require", "verify-full"].includes(url.searchParams.get("sslmode")) ||
+      [...url.searchParams.keys()].some((key) => !["sslmode", "channel_binding"].includes(key))) {
+    throw new Error("Check the expected direct Neon host, database, role and TLS options.");
+  }
   url.search = "";
-  return new Client({ connectionString: url.toString(), ssl: { rejectUnauthorized: true }, connectionTimeoutMillis: 5000 });
+  return new Client({ connectionString: url.toString(), ssl: { rejectUnauthorized: true }, enableChannelBinding: true, connectionTimeoutMillis: 5000 });
 }
 
 export async function migrate({ target, batches, expected, output, seed, expectedDir, snapshots }) {
