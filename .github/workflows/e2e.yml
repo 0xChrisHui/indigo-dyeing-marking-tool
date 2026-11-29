@@ -31,8 +31,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
+      - name: Reject a malformed acceptance schema mode
+        env:
+          MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
+        # GitHub compares strings without regard to case, the application does not: only the exact word is valid.
+        run: '[[ -z "$MODE" || "$MODE" == disposable ]]'
       - id: deploy
         env:
+          ACCEPTANCE_SCHEMA_MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
           GH_TOKEN: ${{ github.token }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           TEST_VERCEL_DEPLOYMENT_ENV: ${{ vars.TEST_VERCEL_DEPLOYMENT_ENV }}
@@ -59,6 +65,19 @@ jobs:
           done
           echo "::error::No successful integration-schema result on $DEPLOYMENT_SHA"
           exit 1
+      - name: Wait for the disposable acceptance schema of this revision
+        if: vars.ACCEPTANCE_SCHEMA_MODE == 'disposable' && steps.deploy.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT_SHA: ${{ steps.deploy.outputs.sha }}
+        run: |
+          for attempt in {1..90}; do
+            if node .github/scripts/preview-evidence.mjs acceptance-schema "$DEPLOYMENT_SHA"; then exit 0; else code=$?; fi
+            if [[ "$code" != 3 ]]; then exit "$code"; fi
+            sleep 20
+          done
+          echo "::error::No successful acceptance-schema result on $DEPLOYMENT_SHA"
+          exit 1
   browser:
     needs: deploy
     if: needs.deploy.outputs.sha != ''
@@ -74,6 +93,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
+      # The signing key goes only to this step, which runs the script from a trusted main checkout. Later steps,
+      # which run code from the pull request, receive the scoped token it exports and never the key.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - if: vars.ACCEPTANCE_SCHEMA_MODE == 'disposable'
+        env:
+          ACCEPTANCE_SCHEMA_MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
+          ACCEPTANCE_SIGNING_KEY: ${{ secrets.ACCEPTANCE_SIGNING_KEY }}
+          DEPLOYMENT_SHA: ${{ needs.deploy.outputs.sha }}
+        run: node trusted/.github/scripts/mint-acceptance-token.ts
       - uses: actions/cache@v4
         with:
           path: |

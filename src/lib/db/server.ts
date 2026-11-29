@@ -1,9 +1,14 @@
 import "server-only";
 import { Pool, type PoolClient } from "pg";
+import { usesDisposableSchema } from "../acceptance/mode";
 import { assertNeonTarget } from "../environment";
 
 type Actor = { kind: "system" | "admin" | "maker" | "guest"; id?: string };
 let pool: Pool | undefined;
+
+export const referenceSchema = "business_test";
+const slotPattern = /^pr_slot_[0-9]{2}$/;
+const revisionPattern = /^[a-f0-9]{40}$/;
 
 function applicationPool() {
   const url = assertNeonTarget(process.env);
@@ -18,17 +23,45 @@ function applicationPool() {
   return pool;
 }
 
+export { usesDisposableSchema };
+
+async function readySlot(client: PoolClient, revision: string): Promise<string | undefined> {
+  const { rows } = await client.query<{ schema_name: string }>(
+    "select schema_name from pr_schemas where sha = $1 and status = 'ready' and expires_at > now()", [revision]);
+  const slot = rows[0]?.schema_name;
+  return slot && slotPattern.test(slot) ? slot : undefined;
+}
+
+async function resolveSchema(client: PoolClient): Promise<string> {
+  if (!usesDisposableSchema()) return referenceSchema;
+  const revision = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
+  if (!revisionPattern.test(revision)) throw new Error("Expose the deployment revision to use a disposable test schema.");
+  const slot = await readySlot(client, revision);
+  if (!slot) throw new Error("No ready disposable test schema for this revision.");
+  // Hold the slot's shared lock until this transaction ends. The slot manager takes the exclusive form before it
+  // clears or rebuilds a slot, so it waits for requests in flight; then confirm the slot still belongs to us.
+  await client.query("select pg_advisory_xact_lock_shared(hashtextextended($1, 0))", ["acceptance-slot:" + slot]);
+  if ((await readySlot(client, revision)) !== slot) throw new Error("The disposable test schema changed; retry the request.");
+  return slot;
+}
+
 export async function withDatabase<T>(actor: Actor, operation: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await applicationPool().connect();
   try {
     await client.query("begin");
-    await client.query("set local search_path to business_test, pg_catalog");
+    await client.query("set local search_path to " + referenceSchema + ", pg_catalog");
+    // Set the budget first: waiting for a slot's lock behind a teardown counts against it, so a request fails fast
+    // with a timeout instead of holding one of the few pooled connections.
     await client.query("set local statement_timeout = '8s'");
+    // The slot registry is readable only by the system actor, so look it up as system and then act as the caller.
+    await client.query("select set_config('indigo.actor_kind', 'system', true), set_config('indigo.actor_id', '', true)");
+    const schema = await resolveSchema(client);
+    if (schema !== referenceSchema) await client.query("set local search_path to " + schema + ", pg_catalog");
+    await client.query("select set_config('indigo.actor_kind', $1, true), set_config('indigo.actor_id', $2, true)", [actor.kind, actor.id ?? ""]);
     const { rows } = await client.query<{ role: string; schema: string }>("select current_user as role, current_schema() as schema");
-    if (rows[0]?.role !== "test_web" || rows[0].schema !== "business_test") {
+    if (rows[0]?.role !== "test_web" || rows[0].schema !== schema) {
       throw new Error("Check the effective test application role and schema.");
     }
-    await client.query("select set_config('indigo.actor_kind', $1, true), set_config('indigo.actor_id', $2, true)", [actor.kind, actor.id ?? ""]);
     const result = await operation(client);
     await client.query("commit");
     return result;

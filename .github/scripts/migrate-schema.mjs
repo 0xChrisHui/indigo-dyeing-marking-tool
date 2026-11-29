@@ -7,6 +7,8 @@ import { migrationName, validTimestamp } from "./guard.mjs";
 import { schemaTypes } from "./schema-types.mjs";
 
 const foundation = /^\d{14}_foundation_schema\.sql$/;
+// Only the reviewed bootstrap file may use statements outside the additive allowlist.
+export const bootstrapMigration = "20261129000000_foundation_schema.sql";
 const shaPattern = /^[0-9a-f]{40}$/;
 const prefix = "supabase/migrations/";
 
@@ -14,16 +16,46 @@ function git(...args) {
   return execFileSync("git", args, { encoding: "utf8", maxBuffer: 8 * 1024 ** 2 });
 }
 
+// Reads the source left to right the way PostgreSQL does, so a quote inside a comment and a comment marker inside a
+// string cannot hide executable text from the checks below. Quoted literals become '' and line comments disappear.
+// Block comments, backslashes, dollar quoting and quoted identifiers are refused before this runs.
+export function stripSyntax(source, name = "the migration") {
+  let output = "";
+  let index = 0;
+  while (index < source.length) {
+    const char = source[index];
+    if (char === "'") {
+      index++;
+      for (;;) {
+        if (index >= source.length) throw new Error("Close every quoted literal in " + name);
+        if (source[index] === "'" && source[index + 1] === "'") index += 2;
+        else if (source[index] === "'") break;
+        else index++;
+      }
+      index++;
+      output += "''";
+    } else if (char === "-" && source[index + 1] === "-") {
+      while (index < source.length && source[index] !== "\n") index++;
+    } else {
+      output += char;
+      index++;
+    }
+  }
+  return output;
+}
+
 export function safeMigration(source, name, scope) {
   const roles = source.replaceAll(':"web_role"', scope + "_web").replaceAll(':"worker_role"', scope + "_worker");
-  // Strip standard literals and line comments before admitting additive statements.
+  // Strip standard literals and line comments before admitting additive statements. PostgreSQL also ends a line
+  // comment at a bare carriage return, which the stripping below does not model, so such characters are refused.
+  if (/[\r\0\v\f\u0085\u2028\u2029]/.test(roles)) throw new Error("Use plain LF line endings and no control characters in " + name);
   if (/\\|\/\*/.test(roles)) throw new Error("Use plain SQL with standard single-quoted literals in " + name);
-  const syntax = roles.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, "");
+  const syntax = stripSyntax(roles, name);
   if (/[\\$"]|\/\*|(?:[\w"]\s*\.\s*[\w"])/.test(syntax) ||
       /\b(?:role|schema|search_path|function|procedure|trigger|extension|program|security\s+definer|truncate|drop|commit|rollback|concurrently|do|copy|foreign\s+data|set_config|dblink|lo_import|lo_export|pg_read_file|pg_write_file)\b/i.test(syntax)) {
     throw new Error("Use schema-relative additive SQL in " + name);
   }
-  if (!foundation.test(name)) {
+  if (name !== bootstrapMigration) {
     for (const statement of syntax.split(";").map((part) => part.trim()).filter(Boolean)) {
       if (!/^(?:create\s+(?:table|(?:unique\s+)?index|policy)|alter\s+table\s+\w+\s+(?:add\s+(?:column|constraint)|enable\s+row\s+level\s+security)|grant\s+(?:select|insert|update|delete|references))\b/i.test(statement)) {
         throw new Error("Only additive DDL, RLS and grants are accepted in " + name);
@@ -116,7 +148,7 @@ async function assertIsolation(client, scope, schema, migrator) {
   if (publicGrants.rowCount) throw new Error("Revoke public or runtime CREATE schema privileges");
 }
 
-async function assertTables(client, schema, scope) {
+export async function assertTables(client, schema, scope) {
   const { rows } = await client.query(`
     select c.relname from pg_class c
     join pg_namespace n on n.oid=c.relnamespace
@@ -137,7 +169,7 @@ async function assertTables(client, schema, scope) {
   if (rows.length) throw new Error("Fix RLS, explicit policies and role grants on " + rows.map((row) => row.relname).join(", "));
 }
 
-function connect(target, scope) {
+export function connect(target, scope) {
   const expected = scope + "_migrator";
   if (target === "local") {
     const url = new URL(process.env.LOCAL_DATABASE_URL ?? "");

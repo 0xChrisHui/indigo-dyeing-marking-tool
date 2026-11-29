@@ -1,0 +1,185 @@
+name: acceptance schema
+# Fills a disposable pr_slot_NN schema for one test deployment, so a pull request's own migrations can be
+# acceptance-tested before they merge. Inactive until the repository variable ACCEPTANCE_SCHEMA_MODE is "disposable".
+# No job here executes code from a pull request: migration files are read as data and validated again by trusted code.
+on:
+  pull_request_target:
+    branches: [integration]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+  workflow_run:
+    workflows: [integration merged]
+    types: [completed]
+    branches: [integration]
+  schedule:
+    - cron: '17 */2 * * *'
+permissions: {}
+concurrency:
+  group: acceptance-schema-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || 'scheduled' }}
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: >-
+      vars.ACCEPTANCE_SCHEMA_MODE == 'disposable' && (
+        (github.event_name == 'pull_request_target' && github.event.action != 'closed' &&
+         github.event.pull_request.head.repo.full_name == github.repository) ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'integration'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+      statuses: read
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - name: Reject a malformed acceptance schema mode
+        env:
+          MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
+        run: '[[ "$MODE" == disposable ]]'
+      - id: revision
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          RUN_HEAD: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          sha="$PR_HEAD"
+          if [[ "$EVENT" == workflow_run ]]; then sha="$RUN_HEAD"; fi
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.revision.outputs.sha }}
+          path: subject
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - name: Integration revisions wait for the verified release chain
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.revision.outputs.sha }}
+        run: |
+          cd trusted
+          for attempt in {1..90}; do
+            if node .github/scripts/preview-evidence.mjs schema "$SHA"; then exit 0; else code=$?; fi
+            if [[ "$code" != 3 ]]; then exit "$code"; fi
+            sleep 20
+          done
+          echo "::error::No successful integration-schema result on $SHA"
+          exit 1
+      - name: Collect migration files as data
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ steps.revision.outputs.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          base=""
+          ref=integration
+          if [[ "$EVENT" == pull_request_target ]]; then
+            [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+            git -C subject fetch --no-tags origin "$BASE_SHA"
+            base="$BASE_SHA"
+            ref="$HEAD_REF"
+          fi
+          node trusted/.github/scripts/collect-migrations.mjs subject "$base" "$SHA" "$ref" migrations
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-migrations-${{ steps.revision.outputs.sha }}
+          path: migrations/
+          if-no-files-found: error
+  build:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: db-admin
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: acceptance-migrations-${{ needs.collect.outputs.sha }}
+          path: migrations
+      - id: build
+        env:
+          SCHEMA_DATABASE_URL: ${{ secrets.TEST_MIGRATOR_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
+          EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
+          SHA: ${{ needs.collect.outputs.sha }}
+        run: node .github/scripts/acceptance-slots.mjs build "$SHA" migrations
+      - if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.collect.outputs.sha }}
+          OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          state=failure
+          if [[ "$OUTCOME" == success ]]; then state=success; fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" -f context=acceptance-schema -f target_url="$url"
+  release:
+    if: >-
+      vars.ACCEPTANCE_SCHEMA_MODE == 'disposable' && github.event_name == 'pull_request_target' && github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: db-admin
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .github/scripts
+      - env:
+          SCHEMA_DATABASE_URL: ${{ secrets.TEST_MIGRATOR_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
+          EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/acceptance-slots.mjs release "$SHA"
+  reap:
+    if: vars.ACCEPTANCE_SCHEMA_MODE == 'disposable' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: db-admin
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .github/scripts
+      - env:
+          SCHEMA_DATABASE_URL: ${{ secrets.TEST_MIGRATOR_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
+          EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
+        run: node .github/scripts/acceptance-slots.mjs reap

@@ -83,6 +83,10 @@ try {
       process.exit(0);
     }
     assert(health.target === "test", "Only verified test previews can run browser acceptance.");
+    // CI and the preview must agree on the schema mode; otherwise tests would write to the shared schema while CI
+    // believes it built a disposable one.
+    assert((process.env.ACCEPTANCE_SCHEMA_MODE === "disposable") === (health.schemaMode === "disposable"),
+      "The preview's schema mode differs from the repository's ACCEPTANCE_SCHEMA_MODE.");
     let branch = evidence.ref?.replace(/^refs\/heads\//, "");
     if (branch === evidence.sha) {
       const integrationHead = execFileSync("git", ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/integration"],
@@ -126,19 +130,24 @@ try {
     }
     const state = run.conclusion === "success" ? "success" : "failure";
     appendFileSync(process.env.GITHUB_OUTPUT, "sha=" + evidence.sha + "\nstate=" + state + "\n");
-  } else if (mode === "schema") {
+  } else if (mode === "schema" || mode === "acceptance-schema") {
+    // schema: the trusted integration migration result. acceptance-schema: the disposable schema built for one revision.
+    const context = mode === "schema" ? "integration-schema" : "acceptance-schema";
+    const source = mode === "schema"
+      ? { path: ".github/workflows/migrate-integration.yml", events: ["workflow_run"] }
+      : { path: ".github/workflows/acceptance-schema.yml", events: ["pull_request_target", "workflow_run"] };
     const commit = process.argv[3];
     assert(sha.test(commit), "Require the full preview SHA.");
     const statuses = api("commits/" + commit + "/statuses?per_page=100");
-    const status = statuses.find((candidate) => candidate.context === "integration-schema" && candidate.creator?.login === "github-actions[bot]");
+    const status = statuses.find((candidate) => candidate.context === context && candidate.creator?.login === "github-actions[bot]");
     if (!status) process.exitCode = 3;
     else {
       const prefix = process.env.GITHUB_SERVER_URL + "/" + repo + "/actions/runs/";
       const runId = status.target_url?.startsWith(prefix) ? status.target_url.slice(prefix.length) : undefined;
       assert(numeric(runId), "Schema signal must point to the trusted workflow.");
       const run = api("actions/runs/" + runId);
-      assert(run.path?.split("@")[0] === ".github/workflows/migrate-integration.yml" &&
-        run.event === "workflow_run" && run.repository.full_name === repo, "Wrong schema status source.");
+      assert(run.path?.split("@")[0] === source.path &&
+        source.events.includes(run.event) && run.repository.full_name === repo, "Wrong schema status source.");
       if (status.state === "failure" || run.conclusion === "failure") process.exitCode = 2;
       else if (status.state !== "success" || run.conclusion !== "success") process.exitCode = 3;
     }

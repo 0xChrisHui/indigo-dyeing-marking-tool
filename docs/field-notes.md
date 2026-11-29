@@ -126,3 +126,22 @@
 - [ ] **最小真实链路：** 用一个拥有迁移的板块的最小改动，走完"PR → verify、guard、e2e、Vercel 全绿 → 自动合并 → `integration-schema` 绿 → 集成 e2e 绿"。全绿再放大批量。
 - [ ] 用 `src/app/[region]/...` 路径的板块 PR 验证 `guard` 不误拒。
 - [ ] C2、C4、软关卡、plan 6.11 的 D3 验证项，仍保持"未验证"，不写成通过。
+
+### 地基补丁 fix/foundation-1 的状态（2026-11-30）
+
+对应上表缺口 2 到 6、8。本地已通过 `pnpm verify`、`pnpm secrets`、`node scripts/check-stage0.mjs`，SQL 在本地 PGlite 上用仓库里真实的 `safeMigration` 与角色脚本演练过。**以下均未在真实 GitHub、Vercel、Neon 上验证，不要写成通过：**
+
+- [ ] `acceptance-schema.yml` 的 PR 路径与 `integration` 路径（含 `pull_request_target` 触发、`git fetch` 基线提交、`db-admin` 环境、状态发布）。
+- [ ] `e2e.yml` 的等待步骤与令牌铸造；`node` 直接运行 `.ts` 脚本在 `trusted/` 检出里的表现。
+- [ ] Vercel 预览里 `VERCEL_GIT_COMMIT_SHA` 可用于绑定槽位：`/api/health` 的 `revision` 已在 E2、E3 用同一变量核对过，视为可用；槽位路径仍需实测。
+- [ ] 槽位耗尽、并发构建排队（咨询锁等待上限 110 秒）、定时回收。
+- [ ] 迁移合入后由受信任流程生成类型，并用 `fix/foundation-2`（只改 `src/lib/database.types.ts`）同步。
+- [ ] 最小真实链路：带迁移的最小板块 PR 走完"PR → 四项检查绿 → 自动合并 → `integration-schema` 绿 → 集成 e2e 绿"。
+
+维护者要做的事（合并前）：在本机用 `node tools/acceptance-token/keygen.mjs local/acceptance-keys` 生成密钥对，把签名私钥放进 GitHub **仓库 secret** `ACCEPTANCE_SIGNING_KEY`（不是环境 secret），把验证公钥放进 Vercel 预览变量 `ACCEPTANCE_VERIFY_KEY`，然后删除这两个文件；用管理员角色运行 `tools/acceptance-slots/create-slots.sql`；最后设置仓库变量与 Vercel 预览变量 `ACCEPTANCE_SCHEMA_MODE=disposable`（不设则全部新逻辑不运行）。
+
+### Codex 独立审查（fix/foundation-1，2026-11-30）
+
+12 条发现，处理如下：已改 10 条（SQL 校验遇到单独回车符会与 PostgreSQL 对注释理解不一致，改为拒绝；引导迁移的豁免收窄为那一个文件；签名改为 Ed25519，预览里只放公钥；槽位按槽位加咨询锁；已就绪槽位不重建；槽位灌入种子数据；fork PR 关闭不再释放槽位；任务幂等键必须含运行 ID；授权与铸造只在 disposable 模式开启时生效；报告 PR 也能拿到槽位）。**未改、已记为已知限制 3 条：** ① `deployment_status` 工作流取自被部署提交（现有信任缺口）；② 槽位与参照 schema 由同一迁移角色拥有，PR 迁移靠追加式 SQL 校验约束而非角色收窄，后续可把槽位构建换成只拥有槽位的角色；③ 新运行器引用 `tasks.acceptance_run` 列，迁移晚于应用部署的窗口内任务接口会报错（迁移由集成流程紧随合入后应用）。
+
+**第二轮复审（同日）：** 7 条，已改 6 条：迁移校验器先剥字符串再剥注释，注释里的单个引号能吞掉后面真正会执行的 `drop`，这是**早已存在于生产迁移流水线里的缺陷**，已改成按 PostgreSQL 规则从左到右的词法器并用攻击样例做了回归；私钥改为仓库 secret 且缺失时失败；`ACCEPTANCE_SCHEMA_MODE` 必须恰好是 `disposable` 且 `/api/health` 的 `schemaMode` 与之一致；复用就绪槽位时续租；幂等键不得含其他运行 ID；应用在等待槽位锁之前就设置 8 秒超时。

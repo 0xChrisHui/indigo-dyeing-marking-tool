@@ -8,6 +8,7 @@ const evidence: Deployment | undefined = process.env.CI
   : undefined;
 const baseURL = assertTarget(process.env, evidence);
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+const carriesState = Boolean(bypass || process.env.ACCEPTANCE_TOKEN);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -19,8 +20,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }], ["json", { outputFile: "test-results/report.json" }]],
   use: {
     baseURL,
-    storageState: bypass ? bypassStatePath : undefined,
-    trace: bypass ? "off" : "retain-on-failure",
+    storageState: carriesState ? bypassStatePath : undefined,
+    trace: carriesState ? "off" : "retain-on-failure",
   },
   projects: [
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
