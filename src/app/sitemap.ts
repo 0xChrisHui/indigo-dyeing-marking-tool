@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { regionKey, type RegionKey } from "@/lib/contracts";
+import type { RegionKey } from "@/lib/contracts";
 import { indexedInfoRegions, regionalAlternates, siteOrigin } from "@/features/seo-geo/metadata";
 import { products } from "@/features/storefront/catalog";
 
@@ -14,9 +14,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }));
   }
 
+  // Spanish and Arabic regions serve English copy until their back translations are approved (plan 4.8), so none of
+  // their pages are listed, and no listed page names them as an alternate.
   return [
-    ...entries("", regionKey.options),
-    ...products.flatMap(({ slug }) => entries("/products/" + slug, regionKey.options)),
+    ...entries("", indexedInfoRegions),
+    ...products.flatMap(({ slug }) => entries("/products/" + slug, indexedInfoRegions)),
     ...entries("/about", indexedInfoRegions),
     ...entries("/how-it-works", indexedInfoRegions),
   ];

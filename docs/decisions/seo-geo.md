@@ -51,3 +51,7 @@
 - **卡点已解除。** 上文所述的区域首页 `hreflang` 与商品页 Product JSON-LD 缺口，已由 storefront 的修复分支补上（`fix/storefront-1`，PR #53，合入 `integration`）。两个页面仍归 storefront，本板块没有改动它们，符合计划 4.8。
 - 本分支同步了包含该修复的 `integration`，并开启 `e2e/acceptance/delivered/seo-geo.json`；锁定用例 `seo-geo:indexing`、`seo-geo:reciprocal-alternates`、`seo-geo:product-jsonld` 由 CI 在确切提交上实际运行。
 - 站点 sitemap 的区域备选由本板块自己生成，与 storefront 页面里的语言映射一致但各自维护；将来任一边改映射，需要同步另一边。
+- **独立审查（Codex，替代被跳过的 Cezar 审查）：** 发现 sitemap 把西语、阿语区域的首页和商品页也列了出来，而这些页面目前是英文（storefront 只有英文和中文文案），已修：sitemap 只列已确认的 eu、us、cn、global，并加回归测试。页面里的 `hreflang` 仍保持六区域互指（锁定用例要求）。
+- **后续事项（不阻塞本次交付，需维护者决定）：**
+  1. `/:region/how-it-works` 仍是地基占用的示例页（样图和商品查看器），"怎么定制"的说明内容尚未放进去。该入口同时被 content-library 使用，归属需要维护者定；锁定验收只要求页面能打开且有一级标题。
+  2. sitemap 和 robots 的主机地址在构建时确定：Vercel 上取部署地址，本地取构建时的端口；正式域名确定后应改为受信任的站点地址配置，并在测试里单独断言。
