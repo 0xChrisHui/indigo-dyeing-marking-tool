@@ -41,7 +41,8 @@
         "src/features/storefront/**",
         "supabase/migrations/*_storefront_*.sql",
         "e2e/features/storefront/**",
-        "docs/decisions/storefront.md"
+        "docs/decisions/storefront.md",
+        "e2e/acceptance/delivered/storefront.json"
       ],
       "owns": [
         "contact_messages"
@@ -60,7 +61,8 @@
         "supabase/migrations/*_customize_*.sql",
         "src/features/customize/jobs.ts",
         "e2e/features/customize/**",
-        "docs/decisions/customize.md"
+        "docs/decisions/customize.md",
+        "e2e/acceptance/delivered/customize.json"
       ],
       "owns": [
         "previews",
@@ -82,7 +84,8 @@
         "supabase/migrations/*_content-library_*.sql",
         "src/features/content-library/jobs.ts",
         "e2e/features/content-library/**",
-        "docs/decisions/content-library.md"
+        "docs/decisions/content-library.md",
+        "e2e/acceptance/delivered/content-library.json"
       ],
       "owns": [
         "copy_snippets",
@@ -105,7 +108,8 @@
         "supabase/migrations/*_checkout_*.sql",
         "src/features/checkout/jobs.ts",
         "e2e/features/checkout/**",
-        "docs/decisions/checkout.md"
+        "docs/decisions/checkout.md",
+        "e2e/acceptance/delivered/checkout.json"
       ],
       "owns": [
         "orders",
@@ -129,7 +133,8 @@
         "supabase/migrations/*_ig-drafts_*.sql",
         "src/features/ig-drafts/jobs.ts",
         "e2e/features/ig-drafts/**",
-        "docs/decisions/ig-drafts.md"
+        "docs/decisions/ig-drafts.md",
+        "e2e/acceptance/delivered/ig-drafts.json"
       ],
       "owns": [
         "ig_drafts",
@@ -151,7 +156,8 @@
         "supabase/migrations/*_payments_*.sql",
         "src/features/payments/jobs.ts",
         "e2e/features/payments/**",
-        "docs/decisions/payments.md"
+        "docs/decisions/payments.md",
+        "e2e/acceptance/delivered/payments.json"
       ],
       "owns": [
         "payments",
@@ -182,7 +188,8 @@
         "supabase/migrations/*_admin_*.sql",
         "src/features/admin/jobs.ts",
         "e2e/features/admin/**",
-        "docs/decisions/admin.md"
+        "docs/decisions/admin.md",
+        "e2e/acceptance/delivered/admin.json"
       ],
       "owns": [
         "leads",
@@ -205,7 +212,8 @@
         "src/app/[region]/(info)/**",
         "src/features/seo-geo/**",
         "e2e/features/seo-geo/**",
-        "docs/decisions/seo-geo.md"
+        "docs/decisions/seo-geo.md",
+        "e2e/acceptance/delivered/seo-geo.json"
       ],
       "owns": []
     },
@@ -219,7 +227,8 @@
         "src/features/visual-fx/**",
         "public/fx/**",
         "e2e/features/visual-fx/**",
-        "docs/decisions/visual-fx.md"
+        "docs/decisions/visual-fx.md",
+        "e2e/acceptance/delivered/visual-fx.json"
       ],
       "owns": []
     },
@@ -238,7 +247,8 @@
         "supabase/migrations/*_rice-points_*.sql",
         "src/features/rice-points/jobs.ts",
         "e2e/features/rice-points/**",
-        "docs/decisions/rice-points.md"
+        "docs/decisions/rice-points.md",
+        "e2e/acceptance/delivered/rice-points.json"
       ],
       "owns": [
         "rice_intents"
@@ -263,7 +273,8 @@
         "config/**",
         "docs/template-guide.md",
         "e2e/features/template-final/**",
-        "docs/decisions/template-final.md"
+        "docs/decisions/template-final.md",
+        "e2e/acceptance/delivered/template-final.json"
       ],
       "owns": []
     }
