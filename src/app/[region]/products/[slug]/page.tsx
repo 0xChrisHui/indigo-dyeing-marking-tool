@@ -7,14 +7,20 @@ import { ProductViewerSlot } from "@/features/foundation/slots";
 import { getProduct, productPrices } from "@/features/storefront/catalog";
 import { LegalLinks } from "@/features/storefront/links";
 import { storefrontRegion } from "@/features/storefront/presentation";
+import { jsonLdText, productJsonLd, regionAlternates } from "@/features/storefront/seo";
 
 type Props = { params: Promise<{ region: string; slug: string }> };
+
+// The bundled example stands in for the product picture until an approved library sample exists.
+const exampleImage = "/fixtures/content-library/rings-sample.jpg";
 
 export async function generateMetadata({ params }: Props) {
   const { region, slug } = await params;
   const { t } = await storefrontRegion(region);
   const product = getProduct(slug);
-  return product ? { title: t(product.name), description: t("description") } : {};
+  return product
+    ? { title: t(product.name), description: t("description"), alternates: regionAlternates(`/products/${product.slug}`) }
+    : {};
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -26,8 +32,10 @@ export default async function ProductPage({ params }: Props) {
     .find((design) => design.status === "approved" && design.regionKeys.includes(context.regionKey));
   const { currency, tiers } = productPrices(product, context);
   const format = new Intl.NumberFormat(language, { style: "currency", currency });
+  const structuredData = productJsonLd({ name: t(product.name), description: t("description"), image: sample?.imageRoute ?? exampleImage });
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(structuredData) }} />
       <article lang={language} className="grid items-start gap-8 md:grid-cols-2">
         <section className="grid gap-3">
           <Link className="w-fit underline" href={`/${region}/products`}>{t("collection")}</Link>
