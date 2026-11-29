@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { branchOwner } from "./guard.mjs";
 
 const repo = process.env.GITHUB_REPOSITORY;
@@ -92,10 +93,15 @@ try {
     if (integration) {
       execFileSync("git", ["merge-base", "--is-ancestor", evidence.sha, "origin/integration"], { timeout: 15000 });
     } else {
-      const prs = api("commits/" + evidence.sha + "/pulls?per_page=100").filter((pr) =>
+      const findPrs = () => api("commits/" + evidence.sha + "/pulls?per_page=100").filter((pr) =>
         pr.state === "open" && pr.head.sha === evidence.sha && pr.head.repo?.full_name === repo &&
         (pr.base.ref === "integration" || (pr.base.ref === "main" && pr.head.ref === "stage-0")) &&
         (branch === evidence.sha || pr.head.ref === branch));
+      let prs = findPrs();
+      for (let attempt = 0; prs.length === 0 && attempt < 12; attempt++) {
+        await delay(5000);
+        prs = findPrs();
+      }
       assert(prs.length === 1, "Require one current in-repository PR head or a verified integration deployment.");
       branch = prs[0].head.ref;
     }

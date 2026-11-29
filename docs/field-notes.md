@@ -77,3 +77,12 @@
 - 软关卡：全绿但审查拒绝的 integration PR，机器账号能否合并，**未测，实际行为未知**。因 `integration` 规则集审批数为 0，预期机器账号可以合并，只靠工作流不合并这一约定，需 F1 首批观察。
 - 最小真实链路：验签回调、重投去重、真实大小素材、`/debug` 按编号查原因、刷新后数据仍在。
 - plan 6.11 的 D3 验证项（Cezar 三个合规 PR：上游合并后全量 e2e 放行、SHA 绑定自动合并、同板块返修互斥、部署失败与状态漏发后续任务继续、重启后恢复）。改由 F1 的前 15 分钟与首批 PR 作为现场验证。
+
+### 补做项（2026-11-29，同日追加）
+
+| 项 | 做法 | 结果 |
+|---|---|---|
+| e2e 竞态对交付门的影响 | 只读审查 `wait-checks.sh`、`ci-red.sh`、`module-delivery.yaml`、`e2e.yml`、`e2e-status.yml`。 | **竞态会让 PR 空等 40 分钟再进入阻塞，不扣返修额度，也不会自动重跑。** 竞态发生时 `deploy` 在证据归档前失败，发布器两种 `e2e` 状态都不发；门禁只读 `e2e` check run，一直 pending 直到超时，然后 `log → alert → blocked`。进入 `blocked` 后同 SHA 重跑成功也不会把它拉回等待节点。修复：`preview-evidence.mjs` 在匹配 PR 为零时每 5 秒重查，最多 12 次，随本记录的 PR 提交（受保护路径，需维护者审查）。 |
+| 写入前拦截（本地合成输入，Node 24.14.0 离线） | 缺部署 URL、正式部署、`/api/health` 的 target 不是 test、空报告、缺单个视口（desktop 与 mobile 各一次）、只翻开关而用例跳过、改其他板块开关。 | 七类全部被拦（退出码 1，原因明确），有效对照退出 0。注意：d～f 的检查发生在浏览器测试之后，失败运行仍会发布 `failure` 状态并上传报告，这是预期行为。未在真实 CI 上重放。 |
+| manual-test 专属变量隔离 | `vercel env ls` 只看变量名与分支范围，未读取任何值。 | RICE、SEMI、STRIPE、EDGE_PROXY、各 BLOB 令牌、TELEGRAM 等均限定在 `manual-test` 分支，普通 Preview 读不到。全分支共享的 Preview 变量只有测试库、`TARGET_KIND`、`JOBS_SHARED_SECRET`、`SAMPLE_WEBHOOK_HMAC_SECRET` 及库的期望值。副作用：普通预览没有 Blob 令牌，上传类用例只能在 `manual-test` 或人工窗口验证。 |
+| noindex | 对 `integration` 预览做未带放行头的请求，只看响应头。 | Vercel 保护层返回 `X-Robots-Tag: noindex`；应用侧 `next.config.ts` 对所有路径设 `noindex, nofollow`。**注意：该规则不分环境，G2 上线前必须按环境去掉，否则正式站也不被收录。** |
