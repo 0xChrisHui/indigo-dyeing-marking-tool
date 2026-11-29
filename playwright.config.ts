@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
 import { assertTarget, type Deployment } from "./e2e/support/assert-target";
+import { bypassStatePath } from "./e2e/support/bypass-state";
 
 const evidence: Deployment | undefined = process.env.CI
   ? JSON.parse(readFileSync("deployment-evidence.json", "utf8"))
@@ -18,7 +19,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }], ["json", { outputFile: "test-results/report.json" }]],
   use: {
     baseURL,
-    extraHTTPHeaders: bypass ? { "x-vercel-protection-bypass": bypass } : undefined,
+    storageState: bypass ? bypassStatePath : undefined,
     trace: bypass ? "off" : "retain-on-failure",
   },
   projects: [
