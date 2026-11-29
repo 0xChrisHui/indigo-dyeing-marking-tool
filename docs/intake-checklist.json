@@ -919,13 +919,13 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:15:57Z",
-        "summary": "机器账号能登录，GitHub API 确认仓库权限为 Write。令牌含 repo 权限，未见 workflow 权限。服务器非交互式 HTTPS 新分支推送预演通过。"
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "机器账号为 Write，推送预演通过。令牌额外带 read:org，未满足仅 repo 的要求。"
       },
       "credential_scopes": [
         "repo"
       ],
-      "notes": "已核对服务器仓库使用 gh credential helper 和 noreply 提交邮箱。D3 验证任务推送。E3 验证规则集无绕过权限。"
+      "notes": "已核对服务器仓库使用 gh credential helper 和 noreply 提交邮箱。令牌未见 workflow 权限，有效期余量超过 36 小时。需收窄为仅 repo。D3 验证任务推送，E3 验证规则集。"
     },
     {
       "id": "i-14",
@@ -1031,10 +1031,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:19:37Z",
-        "summary": "运维 bot 鉴权与私聊读取均为 HTTP 200。已确认与应用测试 bot 分开。"
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "独立运维 bot 直接发送返回 HTTP 200，用户确认手机收到。"
       },
-      "notes": "NOTIFY_BOT_TOKEN、NOTIFY_CHAT_ID 是逻辑名。Cezar 进程已启用 CEZ_WORKFLOW_WEBHOOKS，实际凭据变量为 TELEGRAM_BOT_TOKEN 和 TELEGRAM_CHAT_ID，尚未设置工作流引用的 CEZ_ALERT_URL。D3 核对通知接线和手机送达。"
+      "notes": "NOTIFY_BOT_TOKEN、NOTIFY_CHAT_ID 是逻辑名。Cezar 进程已启用 CEZ_WORKFLOW_WEBHOOKS，实际凭据变量为 TELEGRAM_BOT_TOKEN 和 TELEGRAM_CHAT_ID，尚未设置工作流引用的 CEZ_ALERT_URL。D3 验证完整工作流送达。"
     },
     {
       "id": "i-17",
@@ -1101,8 +1101,8 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:22:10Z",
-        "summary": "沙箱 Checkout 读取、创建、过期成功。Webhook 创建、停用及清单回读均为 HTTP 200。"
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "测试 PaymentIntent 创建与取消均为 HTTP 200。已登记沙箱 Webhook，投递待验证。"
       },
       "notes": "Stripe 用于常规付款。固定端点已登记 checkout.session.completed，待应用路由就绪后启用。API 密钥及端点签名密钥在本机及 manual-test Preview，已回读 Vercel 范围。CLI 本地转发使用自己的签名密钥。E3 核对部署保护下 Stripe 能到达路由、完成测试投递并拒绝错误签名。自动预览使用 Mock。"
     },
@@ -1280,11 +1280,11 @@
       "status": "pending",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:42:00Z",
-        "summary": "Sepolia 链 ID 和区块高度查询成功。BTC Testnet3 REST 区块高度返回 HTTP 200。"
+        "checked_at": "2026-11-29T02:54:04Z",
+        "summary": "Sepolia 和 BTC Testnet3 均可查实际交易。一次性收款地址已生成，未收到测试币。"
       },
       "notes": "Sepolia JSON-RPC 为 ethereum-sepolia-rpc.publicnode.com。BTC 测试链查询使用 mempool.space 的 Testnet3 REST，不能直接填作 Bitcoin Core JSON-RPC。未验证限流。以地基 env.manifest.json 为准。",
-      "waiting_for": "BTC 适配器协议、一次性测试钱包及测试币"
+      "waiting_for": "BTC 适配器协议及测试币"
     },
     {
       "id": "s-07",
