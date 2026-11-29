@@ -94,8 +94,8 @@
       "verify_step": "E3",
       "status": "pending",
       "evidence": null,
-      "waiting_for": "主办方提供 DEMO 资产、测试收款应用与测试账号",
-      "notes": "2026-11-29 项目记录显示已向主办方发起。等待 DEMO 资产、测试收款应用、测试账号及余额补充说明。原始发起时间待补。未到前沿用 Mock。"
+      "waiting_for": "付款账号余额及主办方确认测试环境收款钱包字段",
+      "notes": "2026-11-29 项目记录显示已向主办方发起，原始发起时间待补。已收到 DEMO 资产，收款钱包已启用，测试应用已登记。自动预览使用 Mock。"
     },
     {
       "id": "w-04",
@@ -1468,9 +1468,13 @@
         "expect": "订单可创建、可查询，跳回后核对通过"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "用户确认收款账号的 DEMO 默认个人钱包已启用并收到测试积分。付款账号领币仍待确认。应用待登记，返回地址为主域 HTTPS 的 /rice/return。Mock 兜底。RICE_ASSET_KIND 为 demo，Vercel 仅 manual-test 分支。"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-29T03:09:56Z",
+        "summary": "DEMO 建单 201，查单 200，金额与资产相符。两次响应均缺收款钱包字段。"
+      },
+      "notes": "用户确认测试应用已登记。七项配置在本机及 manual-test Preview，应用密钥为敏感变量。返回地址为主域 HTTPS 的 /rice/return，公开探测返回 404。严格钱包核对、付款与回跳待验。自动预览使用 Mock。"
     },
     {
       "id": "s-12",

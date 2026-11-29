@@ -16,7 +16,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | W-01 | 收款主体与 Stripe 账号激活（**真实收款前才需要**） | 先选定收款主体（个人账户或公司账户），据第三方说法大陆主体可能不在 Stripe 支持地区【待核实】，到 Stripe 官方确认；沙箱不需要激活 | — | — | — | — | — | `manual-check`；真实收款前，不在本期 | 未开始 |
 | W-02 | 货代国际段单价表 | 向货代按目的地国家/区域询每 kg 价格与币种，填进配置（`shipping_rates`）；表里没有的国家本期不可结算 | — | — | — | — | — | `manual-check`；E2 前填入示例以外的真值（没填则全部标"示例"） | 未开始 |
-| W-03 | 稻米接口：DEMO 积分与测试账户（**阶段 A 联调前提**） | 接入文档已到（`xjdao2025/integration`）。你正在向主办方要：①DEMO 资产 ②测试收款应用（取 `RICE_PAYMENT_KEY` 等，真实值只放本机和 `manual-test`）③测试账号与余额补充办法 ④测试环境域名；并问清稻米金额的**整数单位和最小单位**是否另有缩放 | — | — | — | — | — | `manual-check`；`rice-points` 联调前 | 2026-11-29 记录显示已发起，原始日期待补。收款和付款账号均已有，用户确认收款账号的 DEMO 默认个人钱包已启用并收到测试积分 |
+| W-03 | 稻米接口：DEMO 积分与测试账户（**阶段 A 联调前提**） | 接入文档已到（`xjdao2025/integration`）。你正在向主办方要：①DEMO 资产 ②测试收款应用（取 `RICE_PAYMENT_KEY` 等，真实值只放本机和 `manual-test`）③测试账号与余额补充办法 ④测试环境域名；并问清稻米金额的**整数单位和最小单位**是否另有缩放 | — | — | — | — | — | `manual-check`；`rice-points` 联调前 | 2026-11-29 记录显示已发起，原始日期待补。收款和付款账号均已有，收款 DEMO 钱包已启用，测试应用已登记；待核对付款账号余额及测试环境钱包字段 |
 | W-04 | 商品价格档、尺寸、预估重量真值 | 在 `docs/config-values.md` 里改数字（现在是估算值） | — | — | — | — | — | `manual-check`；C3 后、E2 前 | 未开始 |
 | W-05 | 可用卖点清单 3～5 条 | 写进 `docs/` 指定文件（路径由 `content-library` 板块给出）；没写之前文案只出草稿并标"待补卖点" | — | — | — | — | — | `manual-check`；`content-library` 验收 | 未开始 |
 | W-06 | 合作方的面料成分与洗护信息 | 向合作方询问并提供（目标市场可能有标识要求） | — | — | — | — | — | `manual-check`；上线前 | 未开始 |
@@ -71,7 +71,7 @@
 | S-08 | PayPal 沙箱（**可选，仅接口**） | 不要求；想验证时在开发者后台建沙箱买卖双方 | 沙箱 client id/secret | — | 仅 `manual-test` 分支 | — | — | `api-auth`；可选 | 未开始 |
 | S-09 | Instagram 官方接口（**首期不放令牌**） | 首期走草稿包；等 W-08 完成后再评估官方接口 | — | — | — | — | — | `login`；非本期 | 未开始 |
 | S-10 | 任务路由与样板签名密钥 | 自己生成随机值：`JOBS_SHARED_SECRET`（保护 `/api/jobs/run`）、样板 HMAC 密钥；`CRON_SECRET` 本期不配（无 Production 部署） | 有 | — | 所有 Preview 分支 | — | — | `http-status`（无密钥返回 401）；E2 | 已配置，等待应用路由验证 |
-| S-11 | **稻米支付应用（DEMO 资产，阶段 A）** | 核对收款账号的 DEMO 默认个人钱包已启用，用收款账号登记应用，HTTPS 返回地址为主域下的 `/rice/return`；付款使用另一账号；**没有回调**，我们靠跳回查询加定时对账 | `RICE_API_BASE_URL`、`RICE_CHECKOUT_ORIGIN`、`RICE_POINT_ID`、`RICE_PAYMENT_KEY`、`RICE_PAYEE_ACCOUNT_ID`、`RICE_RETURN_URL`、`RICE_ASSET_KIND=demo` | — | 仅 `manual-test` 分支 | — | DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效 | `api-auth`（以固定 10 DEMO 创建订单并查询，两步都核对收款钱包）；`rice-points` 人工实测 | 用户确认收款 DEMO 钱包已启用，付款账号领币待核对，应用待登记 |
+| S-11 | **稻米支付应用（DEMO 资产，阶段 A）** | 核对收款账号的 DEMO 默认个人钱包已启用，用收款账号登记应用，HTTPS 返回地址为主域下的 `/rice/return`；付款使用另一账号；**没有回调**，我们靠跳回查询加定时对账 | `RICE_API_BASE_URL`、`RICE_CHECKOUT_ORIGIN`、`RICE_POINT_ID`、`RICE_PAYMENT_KEY`、`RICE_PAYEE_ACCOUNT_ID`、`RICE_RETURN_URL`、`RICE_ASSET_KIND=demo` | — | 仅 `manual-test` 分支 | — | DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效 | `api-auth`（以固定 10 DEMO 创建订单并查询，两步都核对收款钱包）；`rice-points` 人工实测 | 已登记并配置。10 DEMO 建单和查单成功，响应未返回 `payee_account_id`，付款与回跳待验 |
 | S-12 | **Semi OAuth 应用（后台登录：管理员、师傅）** | 在 Semi 的应用注册页创建应用，填完整回调地址（联调 HTTPS 主机名 + `/auth/semi/callback`，注册、授权、换令牌三处必须完全一致）、scope（`openid profile`）；取 `client_id`、`client_secret`；把管理员和两位师傅的 `(issuer, sub)` 登记进后台名单 | `SEMI_FRONTEND_URL`、`SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI` | — | 仅 `manual-test` 分支 | — | — | `login`（管理员与一位师傅各登录一次）；`admin` 人工实测 | 等待域名 HTTPS 联调条件和用户后台注册 |
 
 ---
