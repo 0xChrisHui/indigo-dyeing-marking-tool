@@ -5,6 +5,29 @@ export type Json = string | number | boolean | null | Json[] | { [key: string]: 
 export type Database = {
   business: {
     Tables: {
+      "acceptance_runs": {
+        Row: {
+          "created_at": string;
+          "expires_at": string;
+          "module": string;
+          "owner": string;
+          "run_id": string;
+        };
+        Insert: {
+          "created_at"?: string;
+          "expires_at": string;
+          "module": string;
+          "owner": string;
+          "run_id": string;
+        };
+        Update: {
+          "created_at"?: string;
+          "expires_at"?: string;
+          "module"?: string;
+          "owner"?: string;
+          "run_id"?: string;
+        };
+      };
       "audit_log": {
         Row: {
           "actor_id": string | null;
@@ -72,6 +95,29 @@ export type Database = {
           "severity"?: string;
           "summary"?: string;
           "task_id"?: string | null;
+        };
+      };
+      "pr_schemas": {
+        Row: {
+          "expires_at": string | null;
+          "schema_name": string;
+          "sha": string | null;
+          "status": string;
+          "updated_at": string;
+        };
+        Insert: {
+          "expires_at"?: string | null;
+          "schema_name": string;
+          "sha"?: string | null;
+          "status"?: string;
+          "updated_at"?: string;
+        };
+        Update: {
+          "expires_at"?: string | null;
+          "schema_name"?: string;
+          "sha"?: string | null;
+          "status"?: string;
+          "updated_at"?: string;
         };
       };
       "product_prices": {
@@ -212,29 +258,41 @@ export type Database = {
         Row: {
           "approved_at": string | null;
           "approved_by": string | null;
+          "created_at": string;
           "image_route": string;
+          "region_key": string;
           "sample_id": string;
           "source": string;
           "status": string;
           "title": string;
+          "topic": string;
+          "week_start": string;
         };
         Insert: {
           "approved_at"?: string | null;
           "approved_by"?: string | null;
+          "created_at"?: string;
           "image_route": string;
+          "region_key"?: string;
           "sample_id": string;
           "source": string;
           "status": string;
           "title": string;
+          "topic"?: string;
+          "week_start"?: string;
         };
         Update: {
           "approved_at"?: string | null;
           "approved_by"?: string | null;
+          "created_at"?: string;
           "image_route"?: string;
+          "region_key"?: string;
           "sample_id"?: string;
           "source"?: string;
           "status"?: string;
           "title"?: string;
+          "topic"?: string;
+          "week_start"?: string;
         };
       };
       "settings": {
@@ -276,6 +334,7 @@ export type Database = {
       };
       "tasks": {
         Row: {
+          "acceptance_run": string | null;
           "attempts": number;
           "created_at": string;
           "id": string;
@@ -288,6 +347,7 @@ export type Database = {
           "task_type": string;
         };
         Insert: {
+          "acceptance_run"?: string | null;
           "attempts"?: number;
           "created_at"?: string;
           "id"?: string;
@@ -300,6 +360,7 @@ export type Database = {
           "task_type": string;
         };
         Update: {
+          "acceptance_run"?: string | null;
           "attempts"?: number;
           "created_at"?: string;
           "id"?: string;
