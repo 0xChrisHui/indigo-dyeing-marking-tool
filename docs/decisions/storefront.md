@@ -22,13 +22,17 @@
 | 自动化价格样例放 `e2e/features/storefront/fixtures/contact-prices.sql`，标"示例"，不改 `supabase/seed.sql` | must-human 规定示例数据位置 | 改受保护的种子文件；禁止 | 删除该夹具文件 |
 | 留言迁移只追加 `contact_messages`，仅授 Web 角色插入，行级策略限定服务端系统身份 | must-human 数据库条款：本板块自有表的追加迁移属正常工作 | 复用他板块表；禁止 | 迁移为追加式；回退需维护者另写迁移 |
 
-以下两项不属于可由本板块决定的测试性选择，没有自行变通。
-
 ## 必须维护者（must_human）
 
-1. **范围守卫（规则 ⑥）。** 已复现：`path.matchesGlob("src/app/[region]/contact/page.tsx", "src/app/[region]/contact/**")` 返回 `false`，`products/**` 同理，原因是 `[region]` 被当作字符类。请问：是否批准修改 `.github/scripts/guard.mjs`，让动态路由目录按字面量匹配（如先转义 `[`、`]`），并保持原有路径范围？在此之前本板块对这几处路径的 PR 会被守卫拒绝。
-2. **锁定验收 `storefront:cn-contact` 的授权接线（规则 ⑤⑥）。** 它需要管理员会话入口。请问：是否批准测试专用、绑定到合成运行的诊断授权方案（保留现有管理员限制，不开放可签发整站管理员会话的公开路由）？授权接口确定后才能接通初始化、清理和同运行快照。
-3. **板块预览的迁移来源。** 请问：预览环境如何取得经审查的 `20261129160000_storefront_contact.sql`，还是按现有流程在合入 `integration` 后再启用该锁定验收？
+本轮 Cezar 事件日志中，`decide` 记录了三项维护者决策（事件 947），`prepare_human` 将交付模式设为 `needs-human`（事件 958–960）。示例价格、联系方式占位和人工待验项已按计划第 9 节处理。本板块自有的 `contact_messages` 追加迁移已在分支上。
+
+| 需要维护者决定 | 建议 | 不批准时的批次处理 |
+| --- | --- | --- |
+| 是否安排专门审查并修复范围守卫（规则 ⑥）。在 Node 24.22.3 上，实际的 `contact/page.tsx`、`products/page.tsx` 和 `(legal)/[document]/page.tsx` 与各自的 `/**` 授权模式匹配均返回 `false`。守卫将 `[region]` 解释为字符类，精确列出的首页路径走字面量匹配。 | 由维护者通过受保护的变更流程修复动态路由目录匹配。验证授权路径通过、相邻未授权路径仍被拒绝，再使用更新后的目标分支守卫复验板块。 | 搁置 storefront，保留当前实现。守卫修复及范围复验通过后恢复。 |
+| 是否批准并提供 `storefront:cn-contact` 的测试专用授权契约（规则 ⑤⑥）。锁定用例先调用 `/cn/contact/acceptance` 初始化，再通过其 `/session` 请求游客和管理员身份。现有工作树只有联系页和留言路由。共享助手传入自生成的运行标识、所有者标识和角色，地基的会话入口另有服务端授权要求。 | 由地基为受信任的测试执行器提供短时、按合成运行绑定的诊断授权。保留 `/debug` 的管理员限制，并验证授权只允许读取同一次运行的脱敏记录。契约就绪后接通初始化、价格与限额覆盖、同运行快照及清理，再跑原锁定用例。 | 保留本地合成复验成果，暂停该锁定用例的交付，等待满足同一验收要求的授权契约。 |
+| 是否批准为板块 PR 的自动验收预览提供测试 schema。留言用例依赖 `20261129160000_storefront_contact.sql`，而现有工作流仅对 `integration` 部署等待对应提交的 `integration-schema`。计划 0.4 和附录 B.5 同时要求板块 PR 运行锁定验收。 | 优先由维护者通过受保护流程，为 PR 的验收预览提供隔离的合成测试 schema，并核验其已应用该提交对应的经审查迁移。若要把该验收移到合入后，需由维护者单独审查并批准验收时点变更。 | 保留迁移及本地 PostgreSQL 复验证据，暂停 storefront 交付，等预览 schema 路径获批后恢复。 |
+
+任一前置决定不获批准时，storefront 保持搁置，交付开关保持 `false`。按 `docs/modules.json`，批次可继续 `customize`、`content-library`，以及满足其自身依赖后可运行的 `ig-drafts`。由批次按计划第 1 节跳过依赖 storefront 的 `checkout`、`seo-geo`、`visual-fx`、`payments`、`admin`、`rice-points` 和 `template-final`。获批后按现有流程复验守卫、运行锁定验收，通过后再启用 storefront 交付开关。
 
 ## 数据验证映射
 
@@ -46,10 +50,11 @@
 
 ## 卡点
 
-动态路由路径守卫待维护者修复，`storefront:cn-contact` 的锁定夹具尚待接线。交付开关保持关闭。
+动态路由路径守卫待维护者修复。`storefront:cn-contact` 等待测试授权契约及板块预览的测试 schema。交付开关保持关闭。
 
 ## 本地复验
 
+- 本步用计划提交和实现提交 `2adaad1` 运行 `.github/scripts/guard.mjs`，退出码为 1，首个被拒绝的路径是计划授权的 `src/app/[region]/(legal)/[document]/page.tsx`。单独调用 `path.matchesGlob` 也复现了商品和联系页的误判。
 - Node 24.22.3、Corepack pnpm 10.28.2 下通过 `timeout 40m corepack pnpm verify`（26 项）、`corepack pnpm secrets`、消息一致性检查和构建。
 - 临时 PostgreSQL 应用了地基与板块迁移。合成价格按档出人民币 ¥268 和 ¥299。浏览器提交成功，同 IP 三次提交返回 201、201、429，数据库留有两条留言及对应审计。现有受控地基会话可查看脱敏编号，匿名请求返回 404，诊断正文排除了邮箱和留言。
 - `e2e/features/storefront` 桌面与手机共 6 项通过。阿语商品详情覆盖手机横屏，页面错误、横向溢出和 axe 严重项均为零。
