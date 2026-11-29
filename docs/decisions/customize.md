@@ -1,12 +1,14 @@
 # Customize 交付记录
 
+## 人工决策状态
+
+F1 的 `customize` 已搁置（`needs-human`）。本次运行（`3c9d9f6c…`）的 Cezar 事件 391 记录 `decide` 判定为 `must_human`，事件 394 记录 `prepare_human` 成功输出 `needs-human`。
+
 ## 需要地基变更
 
-当前工作树以计划基线 `49baca7ed97ea4f7cb12bf3c02c340950bfaa9ef` 为起点。唯一的地基迁移和 `src/lib/database.types.ts` 都没有 `previews` 或 `moderation_reviews`。计划 4.2 与 6.2 将两张表交给 customize，且要求持久化预览快照和审核结果。`.ai/prompts/must-human.md` 将本项目的数据库结构变更列为暂停项。请维护者确认是否批准两张表的 schema 相对追加迁移，并明确受保护类型的同步路径。
+工作树以计划基线 `49baca7ed97ea4f7cb12bf3c02c340950bfaa9ef` 为起点。`supabase/migrations/20261129000000_foundation_schema.sql` 和 `src/lib/database.types.ts` 均缺少 `previews` 与 `moderation_reviews`。计划 4.2、6.2 和 `docs/modules.json` 将两张表交给 customize，用于持久化预览快照与审核结果。当前工作树的锁定验收覆盖刷新后读取预览、上传幂等、重试、日限次、审核和私有媒体访问。交付开关仍为 `false`。
 
-`.github/workflows/e2e.yml` 仅在 integration 部署上等待 `integration-schema`，板块 PR 预览也会运行启用的锁定验收。请一并确认板块 PR 预览在验收前获得已批准结构的隔离测试库路径。验收继续使用合成数据和 Mock 服务。
-
-若暂缓批准，保留 customize 的交付开关为 `false`，依赖它的 checkout 按计划等待。
+现行 `.github/workflows/e2e.yml` 仅对 `integration` 部署等待 `integration-schema`，板块 PR 预览也会运行启用的锁定验收。本次只核对了工作流和仓库内的 schema，板块 PR 预览能否在验收前获得两张表仍待确认。
 
 ## 已完成
 
@@ -25,12 +27,13 @@
 - **替代：** 等数据库决定后再做原型，或用真实上传图验证。前者会白白阻塞可独立验证的部分；后者涉及真实用户数据和 Blob 沙箱，超出本次范围。
 - **撤销：** 删除 `src/features/customize/render-preview.ts` 和 `render-preview.test.ts`，此前没有其他文件依赖它们；种子和输入尺寸只是测试参数，改动测试即可替换。
 
-### 必须你（must_human）
+### 待维护者决定
 
-- **事项：** 为 `previews` 与 `moderation_reviews` 追加 customize 迁移，并同步受保护的 `src/lib/database.types.ts`。
-- **原因：** `.ai/prompts/must-human.md` 把改数据库结构（首个项目含新增字段）列为"做不了"，需搁置。已核对：地基迁移 `20261129000000_foundation_schema.sql` 与类型文件均没有这两张表；计划 4.2、6.2 要求预览快照与审核结果持久化，所以锁定验收 2、3、4、5、7 不能在没有它们时通过。
-- **请向维护者确认：**
-  1. 是否批准 `supabase/migrations/*_customize_*.sql` 追加这两张表（行级权限、显式策略、最小授权），以及受保护类型文件的同步方式。
-  2. 板块 PR 预览运行锁定验收前，是否提供已批准结构的隔离测试库（见上文关于 `integration-schema` 的说明）。
-  3. 十张样图对照图集的效果目检结果。
-- **暂缓时的状态：** customize 交付开关保持 `false`，依赖它的 checkout 按计划等待。
+1. **批准数据库变更及类型同步。** `.ai/prompts/must-human.md` 要求本项目遇到数据库结构变更时搁置。建议批准由维护者负责或委托专门的地基轮，按 customize 的表归属追加 schema 相对迁移，启用 RLS、定义显式策略和最小授权，并同步受保护的 `src/lib/database.types.ts`。先用本地 PostgreSQL 和合成数据复验，再由维护者按附录 B.5 核对确切提交并在测试库应用已审查的迁移。
+2. **确认板块 PR 预览的测试库路径。** 建议由维护者确认被测预览在运行锁定验收前能使用已应用该迁移的隔离测试库，继续使用 Mock 服务和合成数据。若需要改共享工作流，由维护者安排专项审查。地基处理完成后，重新提交 customize，待锁定验收实际通过再开启交付开关。待其合入且对应 `integration` 全量 E2E 通过后，再提交被跳过的下游。
+
+图集目检和真实 Blob 大图上传属于人工窗口的待验项。图集目检可独立进行，计划 4.2 允许夜间运行继续。
+
+### 若暂缓或拒绝
+
+保留当前原型、工作树和 `delivered: false`。本批将 `customize` 记为 `needs-human`，并按依赖图跳过 `checkout`、`payments`、`admin`、`rice-points` 与 `template-final`。无关板块继续按自身依赖推进，批次汇总记录搁置和跳过原因。日后完成地基变更并通过验收后，再按依赖顺序恢复。
