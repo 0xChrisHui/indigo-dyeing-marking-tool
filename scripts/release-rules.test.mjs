@@ -9,9 +9,20 @@ describe("classifyMainMerge", () => {
     expect(classifyMainMerge("e3/c2-record", [])).toBe("none");
   });
 
-  it("rejects generated type changes on any branch", () => {
-    expect(classifyMainMerge("fix/foundation-2", [["M", "src/lib/database.types.ts"]])).toBeUndefined();
-    expect(classifyMainMerge("docs/x", [["M", "src/lib/database.types.ts"]])).toBeUndefined();
+  it("accepts a types-only change from a foundation fix branch or from integration, and nothing else", () => {
+    const types = [["M", "src/lib/database.types.ts"]];
+    expect(classifyMainMerge("fix/foundation-2", types)).toBe("types");
+    expect(classifyMainMerge("integration", types)).toBe("types");
+    expect(classifyMainMerge("docs/x", types)).toBeUndefined();
+    expect(classifyMainMerge("module/storefront", types)).toBeUndefined();
+    expect(classifyMainMerge("fix/foundation-0", types)).toBeUndefined();
+  });
+
+  it("rejects generated types bundled with other changes, and added or deleted type files", () => {
+    expect(classifyMainMerge("fix/foundation-2", [["M", "src/lib/database.types.ts"], ["M", "docs/plan.md"]])).toBeUndefined();
+    expect(classifyMainMerge("integration", [["M", "src/lib/database.types.ts"], ["A", "supabase/migrations/20261201000000_foundation_x.sql"]])).toBeUndefined();
+    expect(classifyMainMerge("integration", [["A", "src/lib/database.types.ts"]])).toBeUndefined();
+    expect(classifyMainMerge("integration", [["D", "src/lib/database.types.ts"]])).toBeUndefined();
   });
 
   it("accepts new foundation migrations only from a fix/foundation-N branch", () => {
