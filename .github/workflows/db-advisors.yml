@@ -25,6 +25,6 @@ jobs:
           EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
           EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
           EXPECTED_NEON_POOLED_HOST: ${{ vars.EXPECTED_NEON_POOLED_HOST }}
-          TEST_ADVISOR_DATABASE_URL: ${{ secrets.TEST_ADVISOR_DATABASE_URL }}
+          TEST_ADVISOR_DATABASE_URL: ${{ secrets.TEST_ADVISOR_DATABASE_URL || secrets.NEON_ADVISOR_DATABASE_URL }}
           TEST_WEB_DATABASE_URL: ${{ secrets.TEST_WEB_DATABASE_URL }}
         run: node .github/scripts/neon-advisors.mjs
