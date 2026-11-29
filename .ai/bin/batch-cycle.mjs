@@ -7,9 +7,17 @@ const active = new Set(['queued', 'running', 'waiting']);
 const integrationWaitMs = 60 * 60 * 1000;
 const maxActive = 3;
 
-function markForReconciliation(entry, reason) {
-  entry.status = 'reconcile';
+function markForReconciliation(entry, reason, run) {
+  entry.status = active.has(run?.status) ? 'running' : 'reconcile';
   entry.reconcileReason = reason;
+}
+
+function matchesRequest(run, entry) {
+  return run.workflow === workflow && typeof run.task === 'string' && run.task.split('\n', 1)[0] === entry.key;
+}
+
+function repairModule(branch) {
+  return /^fix\/([a-z][a-z0-9-]*)-[0-9]+$/.exec(branch ?? '')?.[1];
 }
 
 function taskFor(entry, planSha) {
@@ -30,28 +38,37 @@ function taskFor(entry, planSha) {
 }
 
 function recoverEntry(entry, runs, forge) {
-  if (!entry.submittedAt || !reconcile(entry, runs, workflow)) return;
+  if (!entry.submittedAt) return;
+  if (!reconcile(entry, runs, workflow)) {
+    const observed = runs.find(run => active.has(run.status) && (run.id === entry.runId || matchesRequest(run, entry)));
+    if (observed) entry.status = 'running';
+    return;
+  }
   const run = runs.find(candidate => candidate.id === entry.runId);
   try {
     const number = runPrNumber(run);
     if (!number && forge.listOpenPrs(entry.expectedBranch).length > 0) {
-      markForReconciliation(entry, 'The branch has a PR that Cezar has not recorded');
+      markForReconciliation(entry, 'The branch has a PR that Cezar has not recorded', run);
       return;
     }
     const pr = number ? forge.readPr(number) : null;
-    Object.assign(entry, classifyRunPr(entry, run, pr));
-    if (pr && entry.status !== 'reconcile') {
+    const state = classifyRunPr(entry, run, pr);
+    if (state.status === 'reconcile') {
+      markForReconciliation(entry, state.reconcileReason, run);
+      return;
+    }
+    Object.assign(entry, state);
+    if (pr) {
       entry.prUrl = pr.url;
       entry.headSha = pr.headRefOid;
     }
   } catch {
-    markForReconciliation(entry, 'GitHub could not verify the run PR');
+    markForReconciliation(entry, 'GitHub could not verify the run PR', run);
   }
 }
 
 async function submitEntry(entry, runs, ledger, { cezar, forge, save, now }) {
-  const sameRequest = runs.some(run => run.workflow === workflow &&
-    typeof run.task === 'string' && run.task.split('\n', 1)[0] === entry.key);
+  const sameRequest = runs.some(run => matchesRequest(run, entry));
   if (sameRequest || forge.listOpenPrs(entry.expectedBranch).length > 0) {
     markForReconciliation(entry, 'A run or PR exists before this batch recorded an attempt');
     save(ledger);
@@ -141,6 +158,7 @@ export async function deliverModules(ledger, services) {
 
   for (const [sha, workflowRun] of integrationRed) recordRepair(ledger, sha, workflowRun);
   if (integrationRed.size > 0) save(ledger);
+  let openRepairBranches;
   for (const repair of ledger.repairs) {
     if (repair.status !== 'pending' || !proof) continue;
     if (proof.tip !== repair.failedSha || proof.fullE2e?.outcome === 'green') {
@@ -148,6 +166,28 @@ export async function deliverModules(ledger, services) {
       repair.reason = 'The failed integration revision is no longer current or its rerun passed';
       save(ledger);
     } else if (available > 0 && beforeDeadline && proof.fullE2e?.outcome === 'red') {
+      try {
+        openRepairBranches ??= forge.listOpenRepairBranches();
+      } catch {
+        openRepairBranches = false;
+      }
+      if (openRepairBranches === false) {
+        repair.reason = 'GitHub could not confirm which repair PRs are open';
+        save(ledger);
+        continue;
+      }
+      const alreadyReserved = ledger.repairs.some(entry => entry !== repair && entry.id === repair.id && handled.has(entry.status));
+      const alreadyRunning = runs.some(run => {
+        if (!active.has(run.status)) return false;
+        const requested = /^Task branch: (fix\/\S+)\s*$/m.exec(run.task ?? '')?.[1];
+        return repairModule(run.branch) === repair.id || repairModule(requested) === repair.id;
+      });
+      if (alreadyReserved || alreadyRunning || openRepairBranches.some(branch => repairModule(branch) === repair.id)) {
+        repair.reason = 'The same module has an active repair or an open repair PR';
+        save(ledger);
+        continue;
+      }
+      delete repair.reason;
       if (await submitEntry(repair, runs, ledger, services)) available--;
     }
   }

@@ -1,6 +1,6 @@
 const shaPattern = /^[a-f0-9]{40}$/;
 const waitingStates = new Set(['queued', 'running', 'waiting']);
-const blockedStates = new Set(['blocked', 'needs-human', 'skipped']);
+const blockedStates = new Set(['blocked', 'needs-human', 'skipped', 'reconcile']);
 
 export function runPrNumber(run) {
   const number = run.prRef?.number;
