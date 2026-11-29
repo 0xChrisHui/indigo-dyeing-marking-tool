@@ -45,3 +45,9 @@
 
 - **批准接线。** 由相应入口的维护者完成并将变更合入 `integration`。SEO/GEO 基于更新后的 `integration` 继续，使用 Mock 重跑本板块用例，并在隔离的本地验证副本启用本板块开关以运行锁定验收。核对六区说明、首页 `hreflang`、商品 JSON-LD 及测试站 `noindex`。锁定行为通过后再提交 `delivered: true`。
 - **拒绝或本批暂缓。** 保留现有分支及 `delivered: false`，将 SEO/GEO 记为待维护者处理。批次按依赖图继续放行无关板块，`template-final` 随未交付依赖跳过。维护者可在 F2 安排接线，待 SEO/GEO 通过验收并合入后，再手动提交 `module/template-final`。
+
+## 后续处理（维护者接手）
+
+- **卡点已解除。** 上文所述的区域首页 `hreflang` 与商品页 Product JSON-LD 缺口，已由 storefront 的修复分支补上（`fix/storefront-1`，PR #53，合入 `integration`）。两个页面仍归 storefront，本板块没有改动它们，符合计划 4.8。
+- 本分支同步了包含该修复的 `integration`，并开启 `e2e/acceptance/delivered/seo-geo.json`；锁定用例 `seo-geo:indexing`、`seo-geo:reciprocal-alternates`、`seo-geo:product-jsonld` 由 CI 在确切提交上实际运行。
+- 站点 sitemap 的区域备选由本板块自己生成，与 storefront 页面里的语言映射一致但各自维护；将来任一边改映射，需要同步另一边。
