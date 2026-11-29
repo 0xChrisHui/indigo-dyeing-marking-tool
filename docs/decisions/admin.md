@@ -2,7 +2,7 @@
 
 ## 完成内容
 
-按计划第 0.3、0.6、4.7、6.8、6.9、9 和 12.5 节核对 admin 交付范围、锁定验收和现有接线。当前步骤记录共享契约缺口，交付开关为 `false`。
+以计划提交 `13f98ef` 为基线，核对第 0.3、0.6、4.7、6.8、6.9、9 和 12.5 节、锁定验收及工作树现有接线。前序提交 `110bfde` 只包含本决策文件。admin 交付开关为 `false`。
 
 ## 决策
 
@@ -15,22 +15,25 @@
 | --- | --- | --- | --- |
 | 货代块显示「待配置」，价格、重量、运费使用标「示例」的夹具 | 计划第 9 节已给出降级做法，`must-human.md` 要求照做不搁置 | 等待维护者提供真实货代与运费 | 把夹具替换为真实配置，去掉「示例」标记，无需改代码结构 |
 | 自动验收使用假 Semi，Telegram 写 outbox | 计划已确定，保持零外呼 | 真实 Semi 与 Telegram 实发 | 人工窗口接入真实密钥后切换适配器，夹具仍可保留 |
-| 不在板块内自建会话、角色读取或跨板块登记绕行 | 这些落在受保护文件或其他板块名下，`must-human.md` 规定缺共享契约即搁置 | 在 admin 内复制鉴权或放宽行级权限（会放宽数据可见范围，须维护者决定） | 无代码改动，无需回退；契约就绪后直接复跑锁定用例 |
+| 由共享入口的所有者补齐契约，admin 等待接线 | 入口涉及受保护文件或其他板块；`must-human.md` 将缺共享契约列为搁置条件 | 由维护者暂缓该板块，批次继续处理已满足依赖的板块 | 契约合入后重提 admin 返修并复跑锁定用例 |
 
 ## 需要地基变更
 
-1. **接入可撤销的后台会话。** 锁定用例 `admin:semi-session-rotation` 要求轮换 `indigo_session`、拒绝旧会话并允许新会话读取订单。受保护的 `src/lib/access.ts` 只向解析器选定的适配器传入 `indigo_fixture_session`。`TARGET_KIND=test` 固定选择 Mock，Mock 只验证角色、过期时间和签名，不查询板块拥有的 `sessions`。请维护者批准并明确地基如何让假 Semi 签发的本地会话进入同一个后台鉴权入口，并在轮换后撤销旧会话。自动环境继续保持零外呼。
-2. **提供师傅使用的最小订单读取契约。** checkout 迁移的 `checkout_orders_read` 只允许 system、admin 和订单所属访客读取，`order_items` 继承订单访问范围，`order_events` 也没有师傅读取策略。现有 `orderForPayment()` 是买家与支付使用的入口。请维护者与 checkout 确认后台专用的受限读取入口，按角色投影制作、日志及媒体引用字段，并在适用状态才返回收货信息。计划 4.7 将角色及行级权限规则列在本板块禁区。
-3. **明确跨板块合成运行的接线。** 锁定的 `admin:permissions-*` 和 `admin:withdraw-media` 在 admin 夹具登录后直接请求 checkout 和 customize 的买家路由。两个消费者的会话读取器分别用 `requireRun("checkout", …)` 和 `requireRun("customize", …)` 校验自己的登记，地基的 `registerRun()` 把每个运行 ID 绑定到一个板块。请明确由各消费者提供各自登记和会话的受控接线，或者由地基提供显式的跨板块验收授权。继续保留原归属校验及验收授权。
-4. **确定脱敏的「已付未确认」信号。** 计划 4.6 由 payments 主动查询支付渠道，4.7 由 admin 在超过 30 分钟后提醒，且 2.8 和第 3 节未规定这两个入口之间的信号。目前仅有 checkout 的 `paid_at`，由订单转成 `paid` 时写入，用它无法区分待付款与渠道已付但本地未确认。请维护者确定共享输入，只包含订单编号、异常类型和用于计算 30 分钟的时间。admin 继续只读订单，不读支付明细表。
+1. **地基与 admin 的会话契约。** 锁定用例 `admin:semi-session-rotation` 要求轮换 `indigo_session`、拒绝旧会话并允许新会话读取订单。受保护的 `src/lib/access.ts` 只向解析器选定的适配器传入 `indigo_fixture_session`。`TARGET_KIND=test` 固定选择 Mock，Mock 验证角色、过期时间和签名，板块拥有的 `sessions` 未接入该入口。建议由地基接通统一后台鉴权，让假 Semi 签发的本地会话可查验、可撤销，测试保持零外呼。
+2. **checkout 的师傅订单读取契约。** `checkout_orders_read` 只允许 system、admin 和订单所属访客读取，`order_items` 继承订单访问范围，`order_events` 缺师傅读取策略。现有 `orderForPayment()` 服务于买家与支付。建议由 checkout 提供按角色限制字段的后台只读入口。师傅可读取制作、日志及媒体引用，收货信息只在计划 4.7、6.8 允许的状态返回，支付明细从师傅视图排除。订单状态变更继续走 `transitionOrder()`。
+3. **跨板块合成运行接线。** `admin:permissions-*` 和 `admin:withdraw-media` 从 admin 合成夹具直接请求 checkout 和 customize 的买家路由。两者的会话读取器各自用 `requireRun()` 校验所属板块，地基 `registerRun()` 将每个运行 ID 绑定到一个板块。建议确认由 checkout 和 customize 提供各自登记与会话的受控接线，沿用现有归属校验。若需要单一运行 ID，则请地基定义显式、仅限合成验收的跨板块授权。
+4. **「已付未确认」的脱敏信号。** 计划 4.6 由 payments 主动查询支付渠道，4.7 由 admin 在超过 30 分钟后提醒。`docs/wiring.md` 定义了异常夹具，但计划 2.8 和第 3 节缺少业务信号的接线。checkout 的 `paid_at` 在订单转为 `paid` 时写入，无法区分待付款与渠道已付但本地未确认。建议由 payments 与 checkout 提供可从订单只读入口取得的脱敏信号，仅含订单编号、异常类型及 30 分钟计时起点。admin 不需要支付明细表权限。
 
 ## 卡点
 
 **状态** `needs-human`
 
-请维护者确认上述共享契约由地基和相应板块补齐。建议先接通会话和角色读取，再联通跨板块夹具与异常信号。契约就绪后复跑原锁定用例和板块回归，完成桌面及移动端验证再开启 admin 交付开关。若暂缓，按 `docs/modules.json` 继续处理依赖已满足的板块，汇总时保留 admin 卡点。
+- **判定依据。** 本次运行的 Cezar 事件 408 记录四项共享契约缺口，事件 417 记录前序判定 `must_human`，事件 420 确认进入 `needs-human`。计划第 9 节已有示例数据、假 Semi 和 outbox 降级。共享契约缺口适用第 0.3、0.6 节及 `.ai/prompts/must-human.md` 的搁置规则。
+- **请维护者决定是否批准上述契约及对应责任板块。** 建议先由地基与 admin 对齐会话、由 checkout 提供限字段读取，再由各夹具所有者接通跨板块验收，并由 payments 与 checkout 对齐脱敏异常信号。涉及共享鉴权、角色权限或验收接线的调整走维护者审查。
+- **批准后的恢复条件。** 待相关变更合入 `integration`，在 Mock 环境以桌面和手机复跑原锁定验收及 admin 回归。验证角色可见范围、旧会话撤销、撤回后媒体拒绝访问及 30 分钟提醒去重。通过后由 admin 返修任务开启交付开关。
+- **拒绝或暂缓后的批次处理。** 保留现有分支与 `false` 交付状态，在批次汇总记录卡点。按 `docs/modules.json` 继续依赖已满足的板块。payments 只依赖 checkout，rice-points 在 payments 满足放行条件后可继续。依赖 admin 的 `template-final` 跳过，待维护者在 F2 解决卡点后按计划重提。
 
 ## 自动验证
 
-- Node 24.22.3、Corepack pnpm 10.28.2。`timeout 40m corepack pnpm verify` 通过，22 个测试文件共 129 项通过。`corepack pnpm secrets` 通过。
-- Playwright 首次等待本地开发服务超时。改为显式绑定本地地址并等待健康端点后，测试启动成功，健康检查确认所有适配器均为 Mock、真实外呼数为 0。访客拒绝用例在桌面和移动端均由现有交付开关跳过，未取得 admin 验收通过证据。
+- 前序使用 Node 24.22.3、Corepack pnpm 10.28.2。`timeout 40m corepack pnpm verify` 通过，22 个测试文件共 129 项通过（事件 337）。`corepack pnpm secrets` 通过。
+- Playwright 首次等待本地开发服务超时（事件 262）。改为显式绑定本地地址并等待健康端点后，测试启动成功，健康检查确认适配器均为 Mock、真实外呼数为 0（事件 278）。锁定的 `admin:guest-denied` 在桌面和手机均因交付开关关闭而跳过（事件 355），admin 锁定验收仍待执行。
