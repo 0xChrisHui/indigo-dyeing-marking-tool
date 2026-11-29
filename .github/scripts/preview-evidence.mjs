@@ -135,7 +135,7 @@ try {
     const context = mode === "schema" ? "integration-schema" : "acceptance-schema";
     const source = mode === "schema"
       ? { path: ".github/workflows/migrate-integration.yml", events: ["workflow_run"] }
-      : { path: ".github/workflows/acceptance-schema.yml", events: ["pull_request_target", "workflow_run"] };
+      : { path: ".github/workflows/acceptance-schema.yml", events: ["workflow_run"] };
     const commit = process.argv[3];
     assert(sha.test(commit), "Require the full preview SHA.");
     const statuses = api("commits/" + commit + "/statuses?per_page=100");

@@ -1,0 +1,66 @@
+name: acceptance collect
+# Step one of two. Holds no secrets and never runs pull request code: it reads the pull request's migration files as
+# data and leaves them, with a small request file, for the trusted "acceptance schema" workflow, which runs on main
+# and is the only place that may use the database credentials (the db-admin environment allows only main).
+# Inactive until the repository variable ACCEPTANCE_SCHEMA_MODE is "disposable".
+on:
+  pull_request_target:
+    branches: [integration]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+permissions: {}
+concurrency:
+  group: acceptance-collect-${{ github.event.pull_request.head.sha }}
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: vars.ACCEPTANCE_SCHEMA_MODE == 'disposable' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Reject a malformed acceptance schema mode
+        env:
+          MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
+        run: '[[ "$MODE" == disposable ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - name: Describe the request
+        env:
+          ACTION: ${{ github.event.action }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ && "$PR" =~ ^[1-9][0-9]*$ ]]
+          kind=build
+          if [[ "$ACTION" == closed ]]; then kind=release; fi
+          mkdir request
+          printf '{"kind":"%s","sha":"%s","pr":%s}\n' "$kind" "$SHA" "$PR" > request/meta.json
+      - if: github.event.action != 'closed'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: subject
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Collect migration files as data
+        if: github.event.action != 'closed'
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git -C subject fetch --no-tags origin "$BASE_SHA"
+          node trusted/.github/scripts/collect-migrations.mjs subject "$BASE_SHA" "$SHA" "$HEAD_REF" request/migrations
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-request
+          path: request/
+          if-no-files-found: error
