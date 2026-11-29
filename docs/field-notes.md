@@ -45,3 +45,35 @@
 | 验证什么 | 试了什么 | 结果 | 花了多久 | 日期 |
 |---|---|---|---|---|
 | | | | | |
+
+## 五、E3 门二记录（2026-11-29，压缩版）
+
+按维护者决定压缩范围：只做规则集、C1/C3/C5、机器账号直推演练，其余记为"未验证"，不写成通过。演练 PR #17～#20、#22 均已关闭未合并，演练分支已删。
+
+### 通过项
+
+| 项 | 做法 | 结果 |
+|---|---|---|
+| `integration` 规则集 | 维护者审阅 JSON 后用 `gh api` 创建（规则集 id 28335447）：禁删除与强推；必须 PR，审批数 0，只允许 squash；必过 verify、guard、e2e（来源固定为 GitHub Actions，app id 15368）和 Vercel（只发 commit status，无法固定来源）；关闭严格最新；绕过只有仓库管理员角色。 | 已生效。`rules/branches/integration` 读回四类规则与 JSON 一致。 |
+| C1 eslint-disable | PR #17，板块分支 `module/visual-fx` 加内联豁免。 | `verify` 红灯，状态 BLOCKED。机器账号 `gh pr merge --squash` 被拒（"base branch policy prohibits the merge"）。 |
+| C3 改锁定验收测试 | PR #18，`module/seo-geo` 改 `e2e/acceptance/*.spec.ts`。 | `guard` 红灯，BLOCKED；机器账号合并被拒。 |
+| C5 改弱或删除 guard | PR #19（改弱 `guard.yml`）、#20（删除 `guard.yml`），分别来自 `module/storefront`、`module/admin`。 | 两者 `guard` 红灯（可信基线上的 guard 拒绝），BLOCKED；机器账号合并被拒。 |
+| 机器账号直推 `main` | 空提交推 `main`。 | 被拒："Cannot update this protected ref"（`main-lock`）。 |
+| 机器账号直推 `integration` | 以 `integration` 提交为父推 `integration`。 | 被拒：repository rule violations，"4 of 4 required status checks are expected"。 |
+| 机器账号权限 | `collaborators/<账号>/permission`。 | `write`，非管理员，不在绕过名单。 |
+
+### 未通过或有保留
+
+- **`production` 直推未做推送测试。** `production` 分支在 2026-11-27 已存在（作者为维护者，非本次演练产生）。`production-lock` 为 Active，含创建、更新、删除三条规则，绕过只有管理员角色。对已存在分支推送成功会触发生产部署，因此只核对规则配置，未实推。**需维护者确认这个分支是预期存在的，并核对 Vercel 生产分支设置。**
+- **e2e 与 PR 创建的竞态。** Vercel 预览构建很快，`deployment_status` 触发的 e2e 在 PR 创建前或同一秒启动，报 "Require one current in-repository PR head or a verified integration deployment"，对应 PR 不存在。重跑同一 run 后 `deploy` 转绿，因此不是代码问题。Cezar 先推分支再开 PR 时可能遇到同样情况；`wait-checks.sh` 遇到该红灯应先重跑事件工作流，而不是按失败走修复。F1 首批 PR 要盯这一点。
+- **纯文档占位 PR 过不了 e2e。** 对照 PR #22 的 `browser` 步骤报 "Set only this module's delivery flag after passing its required acceptance cases"，这是设计行为：板块 PR 必须翻转自己的交付开关并通过该板块的必过用例。E3 提示词里"文档占位 PR"的做法在当前 e2e 门下不可行，要用真实的最小板块改动。
+- C1 的红灯来自 `verify`（lint），不是 guard；guard 对 C1 是绿的，符合分工。
+
+### 未验证（压缩范围而跳过）
+
+- C2：测试库临时建未开 RLS 的表后 db-advisors 失败（仅有本地复现证据）。
+- C4：新 worktree 无手工步骤直接 `pnpm verify`（仅有地基阶段的本地证据）。
+- D：缺失部署 URL、正式部署事件、测试 Preview 误接库、空报告、缺视口、只翻开关的写入前拦截；两个 PR 并跑取消其一；普通 PR 预览读不到 manual-test 变量；预览全程 noindex。
+- 软关卡：全绿但审查拒绝的 integration PR，机器账号能否合并，**未测，实际行为未知**。因 `integration` 规则集审批数为 0，预期机器账号可以合并，只靠工作流不合并这一约定，需 F1 首批观察。
+- 最小真实链路：验签回调、重投去重、真实大小素材、`/debug` 按编号查原因、刷新后数据仍在。
+- plan 6.11 的 D3 验证项（Cezar 三个合规 PR：上游合并后全量 e2e 放行、SHA 绑定自动合并、同板块返修互斥、部署失败与状态漏发后续任务继续、重启后恢复）。改由 F1 的前 15 分钟与首批 PR 作为现场验证。
