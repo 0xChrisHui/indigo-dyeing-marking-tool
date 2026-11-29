@@ -1,8 +1,9 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 
-// Short-lived, scoped credential for the acceptance fixture endpoints. The trusted deploy job mints it
-// from ACCEPTANCE_SIGNING_SECRET; the application only verifies it. The signing secret itself never
-// reaches the browser job, so test code from a pull request cannot mint tokens for other modules.
+// Short-lived, scoped credential for the acceptance fixture endpoints, signed with Ed25519. The trusted CI step
+// holds the private key (ACCEPTANCE_SIGNING_KEY, a GitHub secret only); the application holds just the public
+// key (ACCEPTANCE_VERIFY_KEY), so code running in a preview can verify tokens but can never mint one.
+// Keys are base64 of the DER encoding (PKCS#8 for the private key, SPKI for the public key).
 // This file must stay free of framework imports: the minting script runs it directly under Node.
 export const acceptanceCookie = "acceptance_token";
 export const maxTokenSeconds = 45 * 60;
@@ -16,23 +17,8 @@ export type AcceptanceClaims = Readonly<{
 
 const moduleId = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const sha = /^[a-f0-9]{40}$/;
-const domain = "indigo-acceptance.v1.";
+const domain = "indigo-acceptance.v2.";
 const clockSkewSeconds = 60;
-
-function sign(secret: string, body: string) {
-  return createHmac("sha256", secret).update(domain + body).digest();
-}
-
-function usableSecret(secret: string | undefined): secret is string {
-  return typeof secret === "string" && secret.length >= 32;
-}
-
-export function mintToken(secret: string | undefined, claims: AcceptanceClaims): string {
-  if (!usableSecret(secret)) throw new Error("Provide an acceptance signing secret of at least 32 characters.");
-  if (!validClaims(claims, claims.iat)) throw new Error("Mint only well-formed claims within the token lifetime.");
-  const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
-  return "v1." + body + "." + sign(secret, body).toString("base64url");
-}
 
 function validClaims(value: unknown, nowSeconds: number): value is AcceptanceClaims {
   if (typeof value !== "object" || value === null) return false;
@@ -47,18 +33,25 @@ function validClaims(value: unknown, nowSeconds: number): value is AcceptanceCla
     (claims.exp as number) > (claims.iat as number) && (claims.iat as number) <= nowSeconds + clockSkewSeconds;
 }
 
-export function verifyToken(secret: string | undefined, token: string | undefined, nowMs = Date.now()): AcceptanceClaims | undefined {
-  if (!usableSecret(secret) || !token) return undefined;
+export function mintToken(privateKey: string | undefined, claims: AcceptanceClaims): string {
+  if (!privateKey) throw new Error("Provide the acceptance signing key.");
+  if (!validClaims(claims, claims.iat)) throw new Error("Mint only well-formed claims within the token lifetime.");
+  const key = createPrivateKey({ key: Buffer.from(privateKey, "base64"), format: "der", type: "pkcs8" });
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("Use an Ed25519 signing key.");
+  const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return "v2." + body + "." + sign(null, Buffer.from(domain + body), key).toString("base64url");
+}
+
+export function verifyToken(publicKey: string | undefined, token: string | undefined, nowMs = Date.now()): AcceptanceClaims | undefined {
+  if (!publicKey || !token) return undefined;
   const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== "v1" || !parts[1] || !parts[2]) return undefined;
-  const expected = sign(secret, parts[1]);
-  const actual = Buffer.from(parts[2], "base64url");
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return undefined;
-  let claims: unknown;
+  if (parts.length !== 3 || parts[0] !== "v2" || !parts[1] || !parts[2]) return undefined;
   try {
-    claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    const key = createPublicKey({ key: Buffer.from(publicKey, "base64"), format: "der", type: "spki" });
+    if (key.asymmetricKeyType !== "ed25519" || !verify(null, Buffer.from(domain + parts[1]), key, Buffer.from(parts[2], "base64url"))) return undefined;
+    const claims: unknown = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    return validClaims(claims, Math.floor(nowMs / 1000)) ? claims : undefined;
   } catch {
     return undefined;
   }
-  return validClaims(claims, Math.floor(nowMs / 1000)) ? claims : undefined;
 }

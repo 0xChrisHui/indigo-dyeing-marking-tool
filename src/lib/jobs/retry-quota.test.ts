@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { externalFetch } from "../adapters/resolver";
-import { runJobs } from "./runner";
+import { enqueueJob, runJobs } from "./runner";
 import type { JobHandler } from "./types";
 
 vi.mock("server-only", () => ({}));
@@ -149,4 +149,15 @@ it("leaves tasks queued for an acceptance run alone when no run is given", async
     expect(call?.[0]).toMatch(/\$3::text is null and acceptance_run is null/);
     expect(call?.[1]?.slice(0, 3)).toEqual([start, null, null]);
   }
+});
+
+it("tags a job with its acceptance run and requires the run id in the idempotency key", async () => {
+  await expect(enqueueJob("fixture.job", "plain-key", start, { acceptanceRun: "e2e-run-a" })).rejects.toThrow(/run id/);
+  expect(query).not.toHaveBeenCalled();
+  query.mockResolvedValueOnce(noRows).mockResolvedValueOnce({ rowCount: 1, rows: [{ id: "task-1" }] });
+  await expect(enqueueJob("fixture.job", "key-e2e-run-a", start, { acceptanceRun: "e2e-run-a" })).resolves.toBe("task-1");
+  expect(query.mock.calls[0]?.[1]).toEqual(["fixture.job", "key-e2e-run-a", start, "e2e-run-a"]);
+  query.mockResolvedValueOnce(noRows).mockResolvedValueOnce({ rowCount: 1, rows: [{ id: "task-2" }] });
+  await enqueueJob("fixture.job", "any-key", start);
+  expect(query.mock.calls[2]?.[1]).toEqual(["fixture.job", "any-key", start, null]);
 });

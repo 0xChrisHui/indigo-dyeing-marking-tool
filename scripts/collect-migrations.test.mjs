@@ -23,6 +23,12 @@ describe("checkAdditions", () => {
     expect(() => checkAdditions([["A", "src/20261201120000_storefront_x.sql"]], "module/storefront")).toThrow();
   });
 
+  it("serves a report branch only when it changes no migration", () => {
+    expect(() => checkAdditions([], "report/2026-11-29")).not.toThrow();
+    expect(() => checkAdditions([add("20261201120000_storefront_x.sql")], "report/2026-11-29")).toThrow();
+    expect(() => checkAdditions([], "report/yesterday")).toThrow();
+  });
+
   it("only serves module branches", () => {
     expect(() => checkAdditions([], "stage-0")).toThrow();
     expect(() => checkAdditions([], "fix/foundation-1")).toThrow();

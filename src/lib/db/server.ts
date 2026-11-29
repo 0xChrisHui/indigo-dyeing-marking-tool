@@ -28,14 +28,23 @@ export function usesDisposableSchema(env: Readonly<Record<string, string | undef
   return env.ACCEPTANCE_SCHEMA_MODE === "disposable" && env.TARGET_KIND === "test" && env.VERCEL_ENV === "preview";
 }
 
+async function readySlot(client: PoolClient, revision: string): Promise<string | undefined> {
+  const { rows } = await client.query<{ schema_name: string }>(
+    "select schema_name from pr_schemas where sha = $1 and status = 'ready' and expires_at > now()", [revision]);
+  const slot = rows[0]?.schema_name;
+  return slot && slotPattern.test(slot) ? slot : undefined;
+}
+
 async function resolveSchema(client: PoolClient): Promise<string> {
   if (!usesDisposableSchema()) return referenceSchema;
   const revision = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
   if (!revisionPattern.test(revision)) throw new Error("Expose the deployment revision to use a disposable test schema.");
-  const { rows } = await client.query<{ schema_name: string }>(
-    "select schema_name from pr_schemas where sha = $1 and status = 'ready' and expires_at > now()", [revision]);
-  const slot = rows[0]?.schema_name;
-  if (!slot || !slotPattern.test(slot)) throw new Error("No ready disposable test schema for this revision.");
+  const slot = await readySlot(client, revision);
+  if (!slot) throw new Error("No ready disposable test schema for this revision.");
+  // Hold the slot's shared lock until this transaction ends. The slot manager takes the exclusive form before it
+  // clears or rebuilds a slot, so it waits for requests in flight; then confirm the slot still belongs to us.
+  await client.query("select pg_advisory_xact_lock_shared(hashtextextended($1, 0))", ["acceptance-slot:" + slot]);
+  if ((await readySlot(client, revision)) !== slot) throw new Error("The disposable test schema changed; retry the request.");
   return slot;
 }
 

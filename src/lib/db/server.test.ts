@@ -16,6 +16,7 @@ const slot = "pr_slot_07";
 function database(registry: unknown[] = [], identity: { role: string; schema: string } = { role: "test_web", schema: "business_test" }) {
   query.mockImplementation(async (statement) => {
     if (statement.startsWith("select schema_name from pr_schemas")) return { rows: registry };
+    if (statement.startsWith("select pg_advisory_xact_lock_shared")) return { rows: [] };
     if (statement.startsWith("select current_user")) return { rows: [identity] };
     return { rows: [] };
   });
@@ -53,12 +54,32 @@ describe("withDatabase schema selection", () => {
     await withDatabase({ kind: "maker", id: "maker-a" }, async () => "done");
     const lookup = query.mock.calls.find(([statement]) => statement.startsWith("select schema_name from pr_schemas"));
     expect(lookup?.[1]).toEqual([revision]);
+    // The slot is locked in shared mode, then looked up again, before the search path is switched.
+    const lockAt = statements().findIndex((statement) => statement.startsWith("select pg_advisory_xact_lock_shared"));
+    const lookups = statements().flatMap((statement, index) => statement.startsWith("select schema_name from pr_schemas") ? [index] : []);
+    expect(query.mock.calls[lockAt]?.[1]).toEqual(["acceptance-slot:" + slot]);
+    expect(lookups).toHaveLength(2);
+    expect(lookups[0]).toBeLessThan(lockAt);
+    expect(lookups[1]).toBeGreaterThan(lockAt);
+    expect(statements().indexOf("set local search_path to " + slot + ", pg_catalog")).toBeGreaterThan(lookups[1] ?? 0);
     const order = statements();
     expect(order.indexOf("set local search_path to " + slot + ", pg_catalog")).toBeGreaterThan(order.indexOf(lookup?.[0] ?? ""));
     // The lookup runs as system; the caller's identity is applied afterwards.
     const actors = query.mock.calls.filter(([statement]) => statement.includes("set_config('indigo.actor_kind'"));
     expect(actors[0]?.[0]).toContain("'system'");
     expect(actors[1]?.[1]).toEqual(["maker", "maker-a"]);
+  });
+
+  it("refuses to run when the slot was reassigned while waiting for its lock", async () => {
+    vi.stubEnv("ACCEPTANCE_SCHEMA_MODE", "disposable");
+    let lookups = 0;
+    query.mockImplementation(async (statement) => {
+      if (statement.startsWith("select schema_name from pr_schemas")) return { rows: lookups++ === 0 ? [{ schema_name: slot }] : [] };
+      return { rows: [] };
+    });
+    const { withDatabase } = await import("./server");
+    await expect(withDatabase({ kind: "guest" }, async () => "done")).rejects.toThrow(/changed; retry/);
+    expect(statements()).toContain("rollback");
   });
 
   it("fails closed when no ready slot exists for the revision", async () => {

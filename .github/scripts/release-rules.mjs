@@ -6,6 +6,6 @@ export function classifyMainMerge(headRef, changed) {
   if (changed.some(([, path]) => path === "src/lib/database.types.ts")) return undefined;
   if (migrations.length === 0) return "none";
   const foundationFix = /^fix\/foundation-[1-9][0-9]*$/.test(headRef) &&
-    migrations.every(([status, path]) => status === "A" && /^supabase\/migrations\/\d{14}_foundation_[a-z0-9_]+\.sql$/.test(path));
+    migrations.every(([status, path]) => status === "A" && /^supabase\/migrations\/\d{14}_foundation_(?!schema\.sql$)[a-z0-9_]+\.sql$/.test(path));
   return foundationFix ? "foundation" : undefined;
 }

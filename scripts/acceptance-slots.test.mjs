@@ -44,15 +44,24 @@ describe("claim", () => {
       [/where sha = \$1/, () => []],
       [/status = 'free'/, () => [{ schema_name: "pr_slot_03" }]],
     ]);
-    await expect(claim(client, sha("a"), now)).resolves.toBe("pr_slot_03");
+    await expect(claim(client, sha("a"), now)).resolves.toEqual({ slot: "pr_slot_03", reuse: false });
+    expect(client.calls.some(([text, params]) => /pg_advisory_xact_lock/.test(text) && params[0] === "acceptance-slot:pr_slot_03")).toBe(true);
     const update = client.calls.find(([text]) => /set status = 'building'/.test(text));
     expect(update?.[1]).toEqual(["pr_slot_03", sha("a"), new Date("2026-01-05T06:00:00Z"), now]);
   });
 
-  it("reuses the slot already assigned to the same revision", async () => {
-    const client = fakeClient([[/where sha = \$1/, () => [{ schema_name: "pr_slot_09" }]]]);
-    await expect(claim(client, sha("b"), now)).resolves.toBe("pr_slot_09");
-    expect(client.calls.some(([text]) => /status = 'free'/.test(text))).toBe(false);
+  it("leaves a slot that is already ready for the same revision untouched", async () => {
+    const client = fakeClient([[/where sha = \$1/, () => [{ schema_name: "pr_slot_09", status: "ready", expires_at: new Date("2026-01-05T03:00:00Z") }]]]);
+    await expect(claim(client, sha("b"), now)).resolves.toEqual({ slot: "pr_slot_09", reuse: true });
+    expect(client.calls.some(([text]) => /drop table|set status = 'building'/.test(text))).toBe(false);
+  });
+
+  it("rebuilds the same slot when the earlier build never finished or has expired", async () => {
+    for (const row of [{ status: "building", expires_at: new Date("2026-01-05T03:00:00Z") }, { status: "ready", expires_at: new Date("2026-01-04T00:00:00Z") }]) {
+      const client = fakeClient([[/where sha = \$1/, () => [{ schema_name: "pr_slot_09", ...row }]]]);
+      await expect(claim(client, sha("b"), now)).resolves.toEqual({ slot: "pr_slot_09", reuse: false });
+      expect(client.calls.some(([text]) => /set status = 'building'/.test(text))).toBe(true);
+    }
   });
 
   it("fails clearly when no slot is free and rejects a malformed revision", async () => {

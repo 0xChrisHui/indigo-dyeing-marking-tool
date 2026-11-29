@@ -133,7 +133,9 @@ jobs:
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" -f context=acceptance-schema -f target_url="$url"
   release:
-    if: vars.ACCEPTANCE_SCHEMA_MODE == 'disposable' && github.event_name == 'pull_request_target' && github.event.action == 'closed'
+    if: >-
+      vars.ACCEPTANCE_SCHEMA_MODE == 'disposable' && github.event_name == 'pull_request_target' && github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: db-admin

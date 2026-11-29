@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { migrationName, validTimestamp } from "./guard.mjs";
-import { assertTables, connect, safeMigration } from "./migrate-schema.mjs";
+import { assertTables, checkSeed, connect, safeMigration } from "./migrate-schema.mjs";
 
 // Disposable acceptance schemas. The maintainer pre-creates empty schemas pr_slot_01 .. pr_slot_20 owned by the
 // migration role (that role has no database-level CREATE, so it cannot make new schemas). The trusted workflow
@@ -13,6 +13,12 @@ export const slotHours = 6;
 const roles = ["test_web", "test_worker"];
 
 const quote = (name) => '"' + name.replaceAll('"', '""') + '"';
+
+// The application takes the shared form of this lock for every request inside a slot, so clearing or rebuilding a
+// slot waits for requests in flight and a request can never run against a slot that was reassigned under it.
+export async function lockSlot(client, slot) {
+  await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["acceptance-slot:" + slot]);
+}
 
 function requireSlot(slot) {
   if (!slotPattern.test(slot)) throw new Error("Use a pr_slot_NN schema name.");
@@ -46,26 +52,32 @@ export async function clearSlot(client, slot) {
 export async function reap(client, now) {
   const { rows } = await client.query("select schema_name from pr_schemas where status <> 'free' and expires_at <= $1", [now]);
   for (const { schema_name: slot } of rows) {
+    await lockSlot(client, slot);
     await clearSlot(client, slot);
     await client.query("update pr_schemas set status = 'free', sha = null, expires_at = null, updated_at = $2 where schema_name = $1", [slot, now]);
   }
   return rows.length;
 }
 
-// One slot per revision. Running again for the same revision rebuilds the same slot.
+// One slot per revision. A slot that is already ready for the same revision is reused untouched, so running the
+// workflow again never wipes fixtures that tests are using; only an unfinished build is redone.
 export async function claim(client, sha, now, hours = slotHours) {
   if (!shaPattern.test(sha)) throw new Error("Use a full 40-character revision.");
   const expires = new Date(now.getTime() + hours * 3_600_000);
-  const existing = await client.query("select schema_name from pr_schemas where sha = $1", [sha]);
+  const existing = await client.query("select schema_name, status, expires_at from pr_schemas where sha = $1", [sha]);
   let slot = existing.rows[0]?.schema_name;
   if (!slot) {
     const free = await client.query("select schema_name from pr_schemas where status = 'free' order by schema_name limit 1 for update");
     slot = free.rows[0]?.schema_name;
   }
   if (!slot) throw new Error("No free acceptance schema slot; wait for one to expire or release one.");
-  await clearSlot(client, requireSlot(slot));
+  requireSlot(slot);
+  await lockSlot(client, slot);
+  const current = existing.rows[0];
+  if (current?.status === "ready" && new Date(current.expires_at).getTime() > now.getTime()) return { slot, reuse: true };
+  await clearSlot(client, slot);
   await client.query("update pr_schemas set status = 'building', sha = $2, expires_at = $3, updated_at = $4 where schema_name = $1", [slot, sha, expires, now]);
-  return slot;
+  return { slot, reuse: false };
 }
 
 // Purge rights exist only inside a slot: DELETE plus a policy limited to the system actor, on every table.
@@ -80,7 +92,7 @@ async function grantPurge(client, slot) {
   }
 }
 
-export async function build(client, { slot, sha, files, now }) {
+export async function build(client, { slot, sha, files, now, seed }) {
   requireSlot(slot);
   validateMigrations(files);
   await client.query("set local search_path to " + slot + ", pg_catalog");
@@ -91,6 +103,9 @@ export async function build(client, { slot, sha, files, now }) {
       throw new Error("Slot migration failed: " + name + " SQLSTATE " + (error.code ?? "validation"));
     }
   }
+  // Reference data (regions, rates, sample rows) that fixtures refer to. The seed comes from the trusted checkout and
+  // must pass the same literal-only check the integration migrator applies.
+  if (seed && checkSeed(seed)) await client.query(seed);
   await grantPurge(client, slot);
   await assertTables(client, slot, "test");
   await client.query("set local search_path to business_test, pg_catalog");
@@ -101,13 +116,14 @@ export async function release(client, sha) {
   if (!shaPattern.test(sha)) throw new Error("Use a full 40-character revision.");
   const { rows } = await client.query("select schema_name from pr_schemas where sha = $1", [sha]);
   for (const { schema_name: slot } of rows) {
+    await lockSlot(client, slot);
     await clearSlot(client, slot);
     await client.query("update pr_schemas set status = 'free', sha = null, expires_at = null, updated_at = now() where schema_name = $1", [slot]);
   }
   return rows.length;
 }
 
-export async function run(client, command, { sha, files, now }, { local = false } = {}) {
+export async function run(client, command, { sha, files, now, seed }, { local = false } = {}) {
   await client.query("begin");
   try {
     await client.query("set local lock_timeout = '110s'");
@@ -121,9 +137,9 @@ export async function run(client, command, { sha, files, now }, { local = false 
     let result;
     if (command === "build") {
       await reap(client, now);
-      const slot = await claim(client, sha, now);
-      await build(client, { slot, sha, files, now });
-      result = slot;
+      const claimed = await claim(client, sha, now);
+      if (!claimed.reuse) await build(client, { slot: claimed.slot, sha, files, now, seed });
+      result = claimed.slot;
     } else if (command === "release") result = await release(client, sha);
     else if (command === "reap") result = await reap(client, now);
     else throw new Error("Choose build, release or reap.");
@@ -146,7 +162,8 @@ if (process.argv[2] && process.argv[1] && import.meta.url === pathToFileURL(proc
     const client = connect(process.env.ACCEPTANCE_TARGET === "local" ? "local" : "test", "test");
     await client.connect();
     try {
-      const result = await run(client, command, { sha, files: command === "build" ? readFiles(directory) : [], now: new Date() },
+      const seed = command === "build" ? readFileSync("supabase/seed.sql", "utf8") : undefined;
+      const result = await run(client, command, { sha, files: command === "build" ? readFiles(directory) : [], now: new Date(), seed },
         { local: process.env.ACCEPTANCE_TARGET === "local" });
       console.log(command === "build" ? "ready " + result : command + " " + result);
     } finally {

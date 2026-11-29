@@ -10,6 +10,11 @@ const shaPattern = /^[a-f0-9]{40}$/;
 
 // A module pull request may only add migration files named for its own module.
 export function checkAdditions(changes, headBranch) {
+  // A run report changes only docs/run-report.md. Its preview still needs a slot, but it may add no migration.
+  if (/^report\/\d{4}-\d{2}-\d{2}$/.test(headBranch)) {
+    if (changes.length) throw new Error("A report branch may not change migrations.");
+    return;
+  }
   const owner = branchOwner(headBranch);
   if (!owner || owner === "foundation") throw new Error("Build acceptance schemas only for module branches.");
   for (const [status, path] of changes) {

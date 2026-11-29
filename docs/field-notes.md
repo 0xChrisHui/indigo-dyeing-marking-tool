@@ -138,4 +138,8 @@
 - [ ] 迁移合入后由受信任流程生成类型，并用 `fix/foundation-2`（只改 `src/lib/database.types.ts`）同步。
 - [ ] 最小真实链路：带迁移的最小板块 PR 走完"PR → 四项检查绿 → 自动合并 → `integration-schema` 绿 → 集成 e2e 绿"。
 
-维护者要做的事（合并前）：创建 `ACCEPTANCE_SIGNING_SECRET`（GitHub 环境 secret 与 Vercel 预览变量各一份，至少 32 字符）；用管理员角色运行 `tools/acceptance-slots/create-slots.sql`；最后设置仓库变量与 Vercel 预览变量 `ACCEPTANCE_SCHEMA_MODE=disposable`（不设则全部新逻辑不运行）。
+维护者要做的事（合并前）：在本机用 `node tools/acceptance-token/keygen.mjs local/acceptance-keys` 生成密钥对，把签名私钥放进 GitHub 环境 secret `ACCEPTANCE_SIGNING_KEY`，把验证公钥放进 Vercel 预览变量 `ACCEPTANCE_VERIFY_KEY`，然后删除这两个文件；用管理员角色运行 `tools/acceptance-slots/create-slots.sql`；最后设置仓库变量与 Vercel 预览变量 `ACCEPTANCE_SCHEMA_MODE=disposable`（不设则全部新逻辑不运行）。
+
+### Codex 独立审查（fix/foundation-1，2026-11-30）
+
+12 条发现，处理如下：已改 10 条（SQL 校验遇到单独回车符会与 PostgreSQL 对注释理解不一致，改为拒绝；引导迁移的豁免收窄为那一个文件；签名改为 Ed25519，预览里只放公钥；槽位按槽位加咨询锁；已就绪槽位不重建；槽位灌入种子数据；fork PR 关闭不再释放槽位；任务幂等键必须含运行 ID；授权与铸造只在 disposable 模式开启时生效；报告 PR 也能拿到槽位）。**未改、已记为已知限制 3 条：** ① `deployment_status` 工作流取自被部署提交（现有信任缺口）；② 槽位与参照 schema 由同一迁移角色拥有，PR 迁移靠追加式 SQL 校验约束而非角色收窄，后续可把槽位构建换成只拥有槽位的角色；③ 新运行器引用 `tasks.acceptance_run` 列，迁移晚于应用部署的窗口内任务接口会报错（迁移由集成流程紧随合入后应用）。
