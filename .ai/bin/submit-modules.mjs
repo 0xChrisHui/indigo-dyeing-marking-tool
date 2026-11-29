@@ -82,7 +82,7 @@ async function runBatch() {
       for (const entry of [...ledger.modules, ...(ledger.repairs ?? [])]) {
         if (entry.failedSha) notifyOnce(ledger, 'e2e-' + entry.failedSha, 'blocked',
           entry.id + ' 集成 e2e 未通过，见批次 ' + batch + ' 台账。', services);
-        if (entry.status === 'reconcile') notifyOnce(ledger, 'reconcile-' + entry.key, 'blocked',
+        if (entry.reconcileReason) notifyOnce(ledger, 'reconcile-' + entry.key, 'blocked',
           entry.id + ' 的运行与 PR 需要对账，见批次 ' + batch + ' 台账。', services);
       }
     }

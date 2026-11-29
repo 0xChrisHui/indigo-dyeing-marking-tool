@@ -142,6 +142,13 @@ export function openForge(repo, invoke = (file, args) => {
       if (!branchPattern.test(branch)) throw new Error('Invalid task branch');
       return gh('pr', 'list', '--head', branch, '--state', 'open', '--limit', '2', '--json', prFields);
     },
+    listOpenRepairBranches() {
+      return gh('api', slug + '/pulls?state=open&base=integration&per_page=100', '--paginate', '--slurp')
+        .flat()
+        .filter(pr => pr.head?.repo?.full_name && pr.head.repo.full_name === pr.base?.repo?.full_name)
+        .map(pr => pr.head.ref)
+        .filter(branch => typeof branch === 'string' && branch.startsWith('fix/'));
+    },
     readDecisionRecord(sha, id) {
       if (!shaPattern.test(sha) || !/^[a-z][a-z0-9-]*$/.test(id)) throw new Error('Invalid decision scope');
       try {

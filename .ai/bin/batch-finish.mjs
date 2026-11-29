@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { reconcile, reserve, writeBatchFile } from './batch-state.mjs';
 import { runPrNumber } from './batch-evidence.mjs';
 
-const done = new Set(['merged', 'blocked', 'needs-human', 'skipped']);
+const done = new Set(['merged', 'blocked', 'needs-human', 'skipped', 'reconcile']);
 const active = new Set(['queued', 'running', 'waiting']);
 const reportPreflightReason = 'The report branch or task already exists';
 
