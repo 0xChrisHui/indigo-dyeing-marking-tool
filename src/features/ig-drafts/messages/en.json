@@ -1,1 +1,23 @@
-{}
+{
+  "generate": "Generate this week's drafts",
+  "approve": "Approve",
+  "download": "Download draft pack",
+  "register": "Register as published",
+  "draft": "Draft",
+  "review": "Review",
+  "sampleImage": "Approved sample design",
+  "empty": "No drafts yet.",
+  "queued": "Weekly draft generation requested.",
+  "exported": "Draft pack downloaded.",
+  "alreadyRegistered": "This draft is already registered.",
+  "dailyLimit": "One draft can be registered per UTC day.",
+  "contentUnavailable": "An approved image and caption are required.",
+  "requestFailed": "The draft request could not be completed.",
+  "status": {
+    "pending": "Pending review",
+    "approved": "Approved",
+    "exported": "Exported",
+    "published": "Registered as published",
+    "failed": "Failed"
+  }
+}
