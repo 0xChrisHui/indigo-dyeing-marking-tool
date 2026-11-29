@@ -6,7 +6,7 @@ import { identityFromHeaders, parseIdentity, purgeRun, registerRun, requireRun, 
 import { withDatabase } from "@/lib/db/server";
 import { available } from "./session";
 import { findUpload, fixtureConfig, previewRoute, system, uploadRoute } from "./store";
-import { sampleImage } from "./samples";
+import { readBundledSample } from "./samples";
 import { acceptChunk, completeIntent, registerIntent } from "./uploads";
 
 const moduleId = "customize";
@@ -48,8 +48,7 @@ export async function seedRun(identity: RunIdentity, data: z.infer<typeof seedIn
   `, [identity.owner, identity.runId, JSON.stringify(config)]));
   const ids: Record<string, string> = {};
   if (data.input.previewSource === "upload") {
-    const bytes = await sampleImage("eu", "fixture-rings");
-    if (!bytes) throw new Error("Synthetic upload source is missing.");
+    const bytes = await readBundledSample();
     const intent = await registerIntent({ run: identity, owner: identity.owner }, {
       region: "eu", digest: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length, contentType: "image/jpeg",
     }, false);
