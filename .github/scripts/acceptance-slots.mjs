@@ -74,7 +74,11 @@ export async function claim(client, sha, now, hours = slotHours) {
   requireSlot(slot);
   await lockSlot(client, slot);
   const current = existing.rows[0];
-  if (current?.status === "ready" && new Date(current.expires_at).getTime() > now.getTime()) return { slot, reuse: true };
+  if (current?.status === "ready" && new Date(current.expires_at).getTime() > now.getTime()) {
+    // Renew the lease so a rerun close to the deadline cannot publish success for a slot about to expire.
+    await client.query("update pr_schemas set expires_at = $2, updated_at = $3 where schema_name = $1", [slot, expires, now]);
+    return { slot, reuse: true };
+  }
   await clearSlot(client, slot);
   await client.query("update pr_schemas set status = 'building', sha = $2, expires_at = $3, updated_at = $4 where schema_name = $1", [slot, sha, expires, now]);
   return { slot, reuse: false };

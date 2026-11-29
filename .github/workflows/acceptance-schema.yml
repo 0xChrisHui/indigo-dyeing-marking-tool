@@ -38,6 +38,10 @@ jobs:
           ref: main
           path: trusted
           persist-credentials: false
+      - name: Reject a malformed acceptance schema mode
+        env:
+          MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
+        run: '[[ "$MODE" == disposable ]]'
       - id: revision
         env:
           EVENT: ${{ github.event_name }}

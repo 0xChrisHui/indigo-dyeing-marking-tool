@@ -31,8 +31,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.3
+      - name: Reject a malformed acceptance schema mode
+        env:
+          MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
+        # GitHub compares strings without regard to case, the application does not: only the exact word is valid.
+        run: '[[ -z "$MODE" || "$MODE" == disposable ]]'
       - id: deploy
         env:
+          ACCEPTANCE_SCHEMA_MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
           GH_TOKEN: ${{ github.token }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           TEST_VERCEL_DEPLOYMENT_ENV: ${{ vars.TEST_VERCEL_DEPLOYMENT_ENV }}
@@ -96,6 +102,7 @@ jobs:
           persist-credentials: false
       - if: vars.ACCEPTANCE_SCHEMA_MODE == 'disposable'
         env:
+          ACCEPTANCE_SCHEMA_MODE: ${{ vars.ACCEPTANCE_SCHEMA_MODE }}
           ACCEPTANCE_SIGNING_KEY: ${{ secrets.ACCEPTANCE_SIGNING_KEY }}
           DEPLOYMENT_SHA: ${{ needs.deploy.outputs.sha }}
         run: node trusted/.github/scripts/mint-acceptance-token.ts

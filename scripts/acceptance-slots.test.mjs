@@ -51,9 +51,16 @@ describe("claim", () => {
   });
 
   it("leaves a slot that is already ready for the same revision untouched", async () => {
-    const client = fakeClient([[/where sha = \$1/, () => [{ schema_name: "pr_slot_09", status: "ready", expires_at: new Date("2026-01-05T03:00:00Z") }]]]);
+    const client = fakeClient([
+      [/where sha = \$1/, () => [{ schema_name: "pr_slot_09", status: "ready", expires_at: new Date("2026-01-05T03:00:00Z") }]],
+      // A populated slot: if the reuse path ever cleared it, drop statements would show up below.
+      [/from pg_class/, () => [{ relname: "tasks" }, { relname: "uploads" }]],
+    ]);
     await expect(claim(client, sha("b"), now)).resolves.toEqual({ slot: "pr_slot_09", reuse: true });
-    expect(client.calls.some(([text]) => /drop table|set status = 'building'/.test(text))).toBe(false);
+    expect(client.calls.some(([text]) => /drop table|from pg_class|set status = 'building'/.test(text))).toBe(false);
+    // The lease is renewed to cover the run that follows.
+    const renewal = client.calls.find(([text]) => /set expires_at = \$2/.test(text));
+    expect(renewal?.[1]).toEqual(["pr_slot_09", new Date("2026-01-05T06:00:00Z"), now]);
   });
 
   it("rebuilds the same slot when the earlier build never finished or has expired", async () => {

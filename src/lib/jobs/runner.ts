@@ -9,8 +9,11 @@ type Claimed = Job & { leaseToken: string };
 export function enqueueJob(type: string, key: string, runAfter: Date, options: { acceptanceRun?: string } = {}) {
   // Idempotency keys are unique across all tasks, so a key reused by a second acceptance run would hand back the
   // first run's task, which the second run's scoped worker cannot claim. Require the run id inside the key.
-  if (options.acceptanceRun && !key.includes(options.acceptanceRun)) {
-    return Promise.reject(new Error("Include the acceptance run id in the idempotency key of its jobs."));
+  if (options.acceptanceRun) {
+    const others = (key.match(/e2e-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/g) ?? []).filter((id) => id !== options.acceptanceRun);
+    if (!key.includes(options.acceptanceRun) || others.length > 0) {
+      return Promise.reject(new Error("Include only this acceptance run's id in the idempotency key of its jobs."));
+    }
   }
   return withDatabase(system, async (db) => {
     await db.query(

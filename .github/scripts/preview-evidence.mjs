@@ -83,6 +83,10 @@ try {
       process.exit(0);
     }
     assert(health.target === "test", "Only verified test previews can run browser acceptance.");
+    // CI and the preview must agree on the schema mode; otherwise tests would write to the shared schema while CI
+    // believes it built a disposable one.
+    assert((process.env.ACCEPTANCE_SCHEMA_MODE === "disposable") === (health.schemaMode === "disposable"),
+      "The preview's schema mode differs from the repository's ACCEPTANCE_SCHEMA_MODE.");
     let branch = evidence.ref?.replace(/^refs\/heads\//, "");
     if (branch === evidence.sha) {
       const integrationHead = execFileSync("git", ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/integration"],

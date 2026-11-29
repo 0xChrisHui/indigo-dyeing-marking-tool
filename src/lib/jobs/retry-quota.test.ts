@@ -152,7 +152,11 @@ it("leaves tasks queued for an acceptance run alone when no run is given", async
 });
 
 it("tags a job with its acceptance run and requires the run id in the idempotency key", async () => {
-  await expect(enqueueJob("fixture.job", "plain-key", start, { acceptanceRun: "e2e-run-a" })).rejects.toThrow(/run id/);
+  await expect(enqueueJob("fixture.job", "plain-key", start, { acceptanceRun: "e2e-run-a" })).rejects.toThrow(/run's id/);
+  const first = "e2e-11111111-1111-1111-1111-111111111111";
+  const second = "e2e-22222222-2222-2222-2222-222222222222";
+  // A key that names two runs could collide with the other run's task, so it is refused too.
+  await expect(enqueueJob("fixture.job", first + ":" + second, start, { acceptanceRun: first })).rejects.toThrow(/run's id/);
   expect(query).not.toHaveBeenCalled();
   query.mockResolvedValueOnce(noRows).mockResolvedValueOnce({ rowCount: 1, rows: [{ id: "task-1" }] });
   await expect(enqueueJob("fixture.job", "key-e2e-run-a", start, { acceptanceRun: "e2e-run-a" })).resolves.toBe("task-1");

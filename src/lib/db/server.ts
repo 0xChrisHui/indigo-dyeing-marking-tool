@@ -1,5 +1,6 @@
 import "server-only";
 import { Pool, type PoolClient } from "pg";
+import { usesDisposableSchema } from "../acceptance/mode";
 import { assertNeonTarget } from "../environment";
 
 type Actor = { kind: "system" | "admin" | "maker" | "guest"; id?: string };
@@ -22,11 +23,7 @@ function applicationPool() {
   return pool;
 }
 
-// An automatic test preview may run in a disposable per-revision schema (a "slot") that the trusted workflow filled
-// for exactly this revision. The mode is opt-in, never applies to production or manual-test, and never falls back.
-export function usesDisposableSchema(env: Readonly<Record<string, string | undefined>> = process.env) {
-  return env.ACCEPTANCE_SCHEMA_MODE === "disposable" && env.TARGET_KIND === "test" && env.VERCEL_ENV === "preview";
-}
+export { usesDisposableSchema };
 
 async function readySlot(client: PoolClient, revision: string): Promise<string | undefined> {
   const { rows } = await client.query<{ schema_name: string }>(
@@ -53,12 +50,14 @@ export async function withDatabase<T>(actor: Actor, operation: (client: PoolClie
   try {
     await client.query("begin");
     await client.query("set local search_path to " + referenceSchema + ", pg_catalog");
+    // Set the budget first: waiting for a slot's lock behind a teardown counts against it, so a request fails fast
+    // with a timeout instead of holding one of the few pooled connections.
+    await client.query("set local statement_timeout = '8s'");
     // The slot registry is readable only by the system actor, so look it up as system and then act as the caller.
     await client.query("select set_config('indigo.actor_kind', 'system', true), set_config('indigo.actor_id', '', true)");
     const schema = await resolveSchema(client);
     if (schema !== referenceSchema) await client.query("set local search_path to " + schema + ", pg_catalog");
     await client.query("select set_config('indigo.actor_kind', $1, true), set_config('indigo.actor_id', $2, true)", [actor.kind, actor.id ?? ""]);
-    await client.query("set local statement_timeout = '8s'");
     const { rows } = await client.query<{ role: string; schema: string }>("select current_user as role, current_schema() as schema");
     if (rows[0]?.role !== "test_web" || rows[0].schema !== schema) {
       throw new Error("Check the effective test application role and schema.");

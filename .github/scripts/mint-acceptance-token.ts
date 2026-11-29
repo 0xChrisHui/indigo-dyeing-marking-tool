@@ -9,6 +9,9 @@ const revision = process.env.DEPLOYMENT_SHA ?? "";
 const target = process.env.GITHUB_ENV;
 
 if (!privateKey) {
+  // With the disposable mode on, fixture routes need a token, so a missing key must fail the run instead of letting
+  // a suite that skips its fixture tests go green. (It must be a repository secret: this job has no environment.)
+  if (process.env.ACCEPTANCE_SCHEMA_MODE === "disposable") throw new Error("Configure the repository secret ACCEPTANCE_SIGNING_KEY.");
   console.log("::notice::ACCEPTANCE_SIGNING_KEY is not configured; fixture endpoints will stay closed.");
 } else {
   if (!target) throw new Error("Run this step inside a workflow.");
