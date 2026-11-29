@@ -8,9 +8,26 @@ const scalar = new Map([
   ["json", "Json"], ["jsonb", "Json"], ["bytea", "string"],
 ]);
 
+// information_schema reports every array column as data_type "ARRAY"; udt_name names the element type with a
+// leading underscore (text[] is "_text"). Only element types that map to a scalar above are accepted.
+const arrayElement = new Map([
+  ["_uuid", "string"], ["_text", "string"], ["_varchar", "string"],
+  ["_timestamptz", "string"], ["_timestamp", "string"], ["_date", "string"], ["_bool", "boolean"],
+  ["_int2", "number"], ["_int4", "number"], ["_int8", "number"], ["_numeric", "number"],
+  ["_float4", "number"], ["_float8", "number"], ["_json", "Json"], ["_jsonb", "Json"], ["_bytea", "string"],
+]);
+
+export function columnType(column) {
+  if (column.data_type === "ARRAY") {
+    const element = arrayElement.get(column.udt_name);
+    return element === undefined ? undefined : element + "[]";
+  }
+  return scalar.get(column.data_type);
+}
+
 export async function schemaTypes(client, schema) {
   const { rows } = await client.query(`
-    select c.table_name, c.column_name, c.data_type, c.is_nullable, c.column_default, c.is_identity
+    select c.table_name, c.column_name, c.data_type, c.udt_name, c.is_nullable, c.column_default, c.is_identity
     from information_schema.columns c
     join information_schema.tables t using (table_schema, table_name)
     where c.table_schema=$1 and t.table_type='BASE TABLE'
@@ -28,7 +45,7 @@ export async function schemaTypes(client, schema) {
     for (const shape of ["Row", "Insert", "Update"]) {
       lines.push(`        ${shape}: {`);
       for (const column of columns) {
-        const type = scalar.get(column.data_type);
+        const type = columnType(column);
         if (!type) throw new Error("Add the column type to the trusted type generator");
         const nullable = column.is_nullable === "YES";
         const optional = shape === "Update" ||
