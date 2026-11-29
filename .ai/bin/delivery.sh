@@ -41,7 +41,14 @@ case "$phase" in
     ;;
   *) fail 'Unknown delivery phase.' ;;
 esac
-[[ ${CEZ_BASE:-} == "$base" || ${CEZ_BASE:-} == "origin/$base" ]] || fail 'Unexpected delivery base.'
+# An in-place foundation run (no worktree, explicit stage-0 branch) records its base as the
+# commit it started from, not as a branch name. Accept that commit only if it is on origin/main.
+base_ok() {
+  [[ ${CEZ_BASE:-} == "$base" || ${CEZ_BASE:-} == "origin/$base" ]] && return 0
+  [[ "$phase" == foundation && ${CEZ_BASE:-} =~ ^[0-9a-f]{40}$ ]] &&
+    git merge-base --is-ancestor "$CEZ_BASE" "refs/remotes/origin/$base" 2>/dev/null
+}
+base_ok || fail 'Unexpected delivery base.'
 
 mode_file=$(git rev-parse --git-path cezar-delivery-mode)
 mode() {
