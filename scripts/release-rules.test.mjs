@@ -49,6 +49,14 @@ describe("isLockedDataFix", () => {
     expect(isLockedDataFix("fix/foundation-7", labels)).toBe(true);
   });
 
+  it("also accepts the crypto addresses file, and still only one file at a time", () => {
+    const addresses = "M" + String.fromCharCode(9) + "src/lib/crypto/addresses.ts";
+    expect(isLockedDataFix("fix/foundation-9", addresses)).toBe(true);
+    expect(isLockedDataFix("module/payments", addresses)).toBe(false);
+    expect(isLockedDataFix("fix/foundation-9", addresses + String.fromCharCode(10) + "M" + String.fromCharCode(9) + "e2e/support/labels.ts")).toBe(false);
+    expect(isLockedDataFix("fix/foundation-9", "M" + String.fromCharCode(9) + "src/lib/crypto/other.ts")).toBe(false);
+  });
+
   it("rejects other branches, other files, added or deleted files, and bundled changes", () => {
     expect(isLockedDataFix("module/checkout", labels)).toBe(false);
     expect(isLockedDataFix("fix/checkout-1", labels)).toBe(false);

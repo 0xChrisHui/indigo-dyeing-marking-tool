@@ -21,7 +21,9 @@ export function classifyMainMerge(headRef, changed) {
 // Locked data files a maintainer may correct on integration through a fix/foundation-N pull request, because module
 // branches cannot touch them and main/integration may already have diverged. The change must be exactly one
 // modification of exactly one listed file; the maintainer merge is checked by the caller.
-export const lockedDataFiles = ["e2e/support/labels.ts"];
+// src/lib/crypto/addresses.ts holds the testnet asset whitelist and receiving addresses; plan 13.1 requires every
+// change to it to be a maintainer-approved pull request, and a module branch cannot touch src/lib.
+export const lockedDataFiles = ["e2e/support/labels.ts", "src/lib/crypto/addresses.ts"];
 
 export function isLockedDataFix(headRef, nameStatus) {
   return /^fix\/foundation-[1-9][0-9]*$/.test(headRef) && lockedDataFiles.some((file) => nameStatus === "M\t" + file);
