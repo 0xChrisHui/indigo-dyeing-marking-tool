@@ -766,10 +766,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-28T12:39:10Z",
-        "summary": "迁移角色和只读体检角色已验证, 凭据和测试项目标识只在 db-admin, E2 工作流待验"
+        "checked_at": "2026-11-29T02:33:53Z",
+        "summary": "迁移与体检角色已验证。GitHub 回读仅允许 main。仓库级及 Vercel 未见同名密钥。"
       },
-      "notes": "md 写 D1 查限制；E2 验迁移和体检"
+      "notes": "GitHub 环境启用自定义分支策略，唯一允许项为 main 分支。E2 验证实际迁移和体检工作流。"
     },
     {
       "id": "i-18",
@@ -1699,8 +1699,8 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T12:16:39Z",
-        "summary": "GitHub db-admin 仅允许 main 分支"
+        "checked_at": "2026-11-29T02:33:53Z",
+        "summary": "GitHub API 确认 db-admin 只有 main 分支一条允许策略。"
       },
       "notes": "md 的验证步骤：D1"
     },
