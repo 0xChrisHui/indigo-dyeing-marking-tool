@@ -133,7 +133,9 @@ case "$action" in
   notify)
     value=$(mode "${3:-}") || exit 1
     if [[ "$value" == handoff ]]; then value=needs-human; fi
-    exec bash "$HOME/cezar-bin/notify.sh" "$item" "$value"
+    if ! bash "$HOME/cezar-bin/notify.sh" "$item" "$value"; then
+      printf '%s\n' 'Notification could not be confirmed. Delivery status was retained.' >&2
+    fi
     ;;
   *) fail 'Unknown delivery operation.' ;;
 esac

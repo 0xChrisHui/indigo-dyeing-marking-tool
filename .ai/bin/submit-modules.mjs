@@ -64,6 +64,9 @@ async function runBatch() {
   await cezar.verifyWorkflows();
 
   const services = { cezar, forge, save, notify, summaryPath, now: new Date().toISOString() };
+  if (!ledger.closedAt && !ledger.modules.some(entry => entry.submittedAt)) {
+    notifyOnce(ledger, 'start', 'start', '批次 ' + batch + ' 开始。', services);
+  }
   const invocation = process.env.INVOCATION_ID;
   if (existed && /^[a-f0-9]{32}$/.test(invocation ?? '')) {
     notifyOnce(ledger, 'restart-' + invocation, 'restart', '批次 ' + batch + ' 已从台账恢复。', services);

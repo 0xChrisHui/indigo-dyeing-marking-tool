@@ -148,6 +148,7 @@ async function advanceReport(ledger, { cezar, forge, save, now, summaryPath }) {
     }
   }
   report.status = 'failed';
+  report.reason = 'Cezar did not confirm a report draft';
   return true;
 }
 
@@ -170,6 +171,10 @@ export async function finishBatch(ledger, services) {
   notifyOnce(ledger, 'complete', 'complete', notice, services);
 
   if (!timedOut && !await advanceReport(ledger, services)) return false;
+  if (ledger.report?.status === 'failed') {
+    notifyOnce(ledger, 'report-failed', 'blocked',
+      '批次 ' + ledger.batch + ' 的总报告未交付，详细摘要已保存在服务器。', services);
+  }
   ledger.completedAt = now;
   save(ledger);
   return true;

@@ -2,7 +2,7 @@
 # Usage: wait-checks.sh <pull-request> <minutes>. Zero minutes checks once.
 # Exit 0: the four named checks passed on the current, published commit.
 # Exit 1: a check failed, timed out, or could not be verified. ci-red.sh
-# distinguishes an actual failure from an unavailable or incomplete result.
+# distinguishes a content failure or conflict from an unavailable result.
 set -euo pipefail
 
 pr=${1:-}
@@ -28,14 +28,15 @@ sha=$(git rev-parse HEAD)
 [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || finish query-error 'Could not determine the submitted commit.'
 deadline=$((SECONDS + 60 * 10#$minutes))
 
-pr_head() {
+pr_snapshot() {
   local data
-  data=$(timeout 20s gh pr view "$pr" --json headRefOid,baseRefName,headRefName,state,isCrossRepository,isDraft 2>/dev/null) ||
+  data=$(timeout 20s gh pr view "$pr" --json headRefOid,baseRefName,headRefName,state,isCrossRepository,isDraft,mergeable 2>/dev/null) ||
     return 1
   jq -er --arg branch "$CEZ_BRANCH" '
     select(.baseRefName=="integration" and .headRefName==$branch and
-      .state=="OPEN" and .isCrossRepository==false and .isDraft==true)
-    | .headRefOid | select(test("^[0-9a-f]{40}$"))' <<< "$data"
+      .state=="OPEN" and .isCrossRepository==false and .isDraft==true and
+      (.headRefOid|test("^[0-9a-f]{40}$")) and (.mergeable|IN("MERGEABLE","CONFLICTING","UNKNOWN")))
+    | [.headRefOid,.mergeable] | @tsv' <<< "$data"
 }
 
 check_state() {
@@ -57,30 +58,58 @@ check_state() {
         elif $item.conclusion=="success" then "green"
         elif $item.conclusion=="failure" or $item.conclusion=="timed_out" or
              $item.conclusion=="startup_failure" or $item.conclusion=="action_required" then "red"
-        else "pending" end)) +
-      [(if $vercel.state=="success" then "green"
-        elif $vercel.state=="failure" or $vercel.state=="error" then "red"
-        else "pending" end)]
-    | if any(.[]; .=="red") then "red"
-      elif all(.[]; .=="green") then "green"
+        else "pending" end)) as $content
+    | if any($content[]; .=="red") then "red"
+      elif $vercel.state=="failure" or $vercel.state=="error" then "deploy-error"
+      elif all($content[]; .=="green") and $vercel.state=="success" then "green"
       else "pending" end'
 }
 
+observe_checks() {
+  local snapshot observed mergeable state
+  snapshot=$(pr_snapshot) || return 1
+  IFS=$'\t' read -r observed mergeable <<< "$snapshot"
+  if [[ "$observed" != "$sha" ]]; then printf 'pending\n'; return 0; fi
+  if [[ "$mergeable" == CONFLICTING ]]; then
+    state=conflict
+  else
+    state=$(check_state) || return 1
+  fi
+  if [[ "$state" != pending ]]; then
+    snapshot=$(pr_snapshot) || return 1
+    IFS=$'\t' read -r observed mergeable <<< "$snapshot"
+    [[ "$observed" == "$sha" && "$(git rev-parse HEAD)" == "$sha" ]] || return 1
+    if [[ "$mergeable" == CONFLICTING ]]; then
+      state=conflict
+    elif [[ "$state" == conflict ]]; then
+      state=pending
+    fi
+  fi
+  printf '%s\n' "$state"
+}
+
+query_errors=0
 while true; do
   [[ "$(git rev-parse HEAD)" == "$sha" ]] || finish query-error 'The local commit changed while waiting for CI.'
-  observed=$(pr_head) || finish query-error 'Could not verify the open integration draft.'
-  if [[ "$observed" == "$sha" ]]; then
-    state=$(check_state) || finish query-error 'Could not retrieve the named CI results.'
-    if [[ "$state" != pending ]]; then
-      confirmed=$(pr_head) || finish query-error 'Could not recheck the pull request head.'
-      [[ "$confirmed" == "$sha" && "$(git rev-parse HEAD)" == "$sha" ]] ||
-        finish query-error 'The pull request commit changed during the CI check.'
-      [[ "$state" != red ]] || finish red 'A required check failed on the current commit.'
-      [[ "$state" == green ]] || finish query-error 'Unexpected CI result.'
-      printf '%s\n' "$sha" > "$head_file"
-      printf 'green %s\n' "$pr" > "$result_file"
-      printf '%s\n' "$sha"
-      exit 0
+  if state=$(observe_checks); then
+    query_errors=0
+    case "$state" in
+      conflict) finish conflict 'The current pull request conflicts with integration.' ;;
+      red) finish red 'A required content check failed on the current commit.' ;;
+      deploy-error) finish deploy-error 'The preview deployment failed on the current commit.' ;;
+      green)
+        printf '%s\n' "$sha" > "$head_file"
+        printf 'green %s\n' "$pr" > "$result_file"
+        printf '%s\n' "$sha"
+        exit 0
+        ;;
+      pending) ;;
+      *) finish query-error 'Unexpected CI result.' ;;
+    esac
+  else
+    (( query_errors += 1 ))
+    if (( query_errors >= 3 || SECONDS >= deadline )); then
+      finish query-error 'Could not verify the open draft and named CI results.'
     fi
   fi
   remaining=$((deadline - SECONDS))
