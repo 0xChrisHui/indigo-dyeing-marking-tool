@@ -7,8 +7,12 @@ import type { Order } from "@/lib/contracts";
 import { missing, privateJson } from "@/features/customize/http";
 import { normalizeAddress, validAddress } from "./address";
 import { placeholderAddress, readTransfer, rpcConfigured, type Transfer } from "./adapters/chain";
+import { refreshStaleStripe } from "./card";
 import { attemptRow, chains, orderPrice, paymentMethod, presentQuote, quoteRow, uuid, type QuoteRow } from "./model";
-import { fixture, lockOrder, minute, settle, system, withDatabase } from "./store";
+import { freezeMockTransfers } from "./mock-transfers";
+import { quoteAmounts, rateMicros } from "./quote-rate";
+import { archiveExpiredStripe, expiredStripe, fixture, lockOrder, minute, settle, system, withDatabase } from "./store";
+import { matchesQuotedTransfer } from "./transfer-match";
 
 export const quoteInput = z.object({
   orderId: uuid, chain: z.string().max(64), asset: z.string().max(16), method: paymentMethod,
@@ -41,31 +45,35 @@ export async function createQuote(order: Order, input: z.infer<typeof quoteInput
   if (process.env.TARGET_KIND !== "test" && (mode !== "sandbox" || !rpcConfigured(chain) || placeholderAddress(chain))) {
     return problem("payment_unavailable", 503);
   }
+  await refreshStaleStripe(order.orderId);
 
   return withDatabase(system, async (db) => {
     const row = await lockOrder(db, order.orderId);
     if (row?.status !== "pending_payment") return problem("order_not_payable", 409);
-    if ((await db.query("select 1 from payments where order_id = $1", [order.orderId])).rowCount) return problem("payment_already_started", 409);
+    if ((await db.query("select 1 from payments where order_id = $1 and not (method = 'stripe' and status = 'expired')",
+      [order.orderId])).rowCount) return problem("payment_already_started", 409);
     const config = await fixture(db, row.acceptance_run);
     if (placeholderAddress(chain) && !config) return problem("payment_unavailable", 503);
     const now = config ? new Date(config.clock) : new Date();
     const previous = await db.query("select * from crypto_quotes where order_id = $1 and expires_at >= $2 limit 1", [row.id, now]);
     if (previous.rows[0]) {
       const existing = quoteRow.parse(previous.rows[0]);
-      return existing.chain === chain && existing.refund_address === refund && existing.refund_method === input.method
-        ? privateJson(presentQuote(existing, now), 201) : problem("quote_already_active", 409);
+      if (existing.chain !== chain || existing.refund_address !== refund || existing.refund_method !== input.method) {
+        return problem("quote_already_active", 409);
+      }
+      if (config && row.acceptance_run) await freezeMockTransfers(db, row.acceptance_run, existing);
+      return privateJson(presentQuote(existing, now), 201);
     }
     const { asset, address } = testAssets[chain];
     const units = asset === "USDC" ? 1_000_000n : 100_000_000n;
     // BTC is quoted only with a configured test rate or an explicitly synthetic reference rate.
     const btcRate = !config && asset === "BTC" ?
       await db.query("select value from settings where setting_key = 'crypto_btc_usd_cents'") : null;
-    const centsPerCoin = asset === "USDC" ? Math.round((config?.usdcUsdRate ?? 1) * 100) :
-      config ? 10_000_000 : z.int().positive().safeParse(btcRate?.rows[0]?.value).data;
-    if (!centsPerCoin || order.totals.baseUSD <= 0) return problem("payment_unavailable", 503);
-    const cents = BigInt(centsPerCoin);
-    const base = (BigInt(order.totals.baseUSD) * units + cents - 1n) / cents;
-    const maxTail = 50n * units / cents;
+    const btcCents = config ? 10_000_000 : z.int().positive().safeParse(btcRate?.rows[0]?.value).data;
+    const micros = asset === "USDC" ? BigInt(config?.usdcUsdRateMicros ?? rateMicros(config?.usdcUsdRate ?? 1)) :
+      BigInt(btcCents ?? 0) * 10_000n;
+    if (!micros || order.totals.baseUSD <= 0) return problem("payment_unavailable", 503);
+    const { base, maxTail } = quoteAmounts(order.totals.baseUSD, units, micros);
     if (!maxTail) return problem("payment_unavailable", 503);
     await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["payments:quote:" + chain]);
     const used = await db.query<{ tail: string }>(`
@@ -89,7 +97,9 @@ export async function createQuote(order: Order, input: z.infer<typeof quoteInput
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *
     `, [row.id, chain, asset, address, refund, input.method, (base + tail).toString(), tail.toString(),
       now, expires, new Date(expires.getTime() + 7 * 24 * 60 * minute)]);
-    return privateJson(presentQuote(quoteRow.parse(result.rows[0]), now), 201);
+    const quote = quoteRow.parse(result.rows[0]);
+    if (config && row.acceptance_run) await freezeMockTransfers(db, row.acceptance_run, quote);
+    return privateJson(presentQuote(quote, now), 201);
   });
 }
 
@@ -120,22 +130,14 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
     validFrom: quote.valid_from.getTime(), expiresAt: quote.expires_at.getTime(), amountAtomic: amount, confirmations: spec.confirmations,
   };
   let transfer: Transfer | null;
-  const sample = config && Object.hasOwn(config.txs, hash) ? config.txs[hash] : undefined;
-  if (sample) {
-    const sender = "0x" + "1".padStart(40, "0");
-    transfer = { ...threshold, sender,
-      chain: sample === "wrong-chain" ? "bitcoin-testnet3" : quote.chain,
-      asset: sample === "wrong-asset" ? "BTC" : quote.asset,
-      contract: sample === "wrong-contract" ? sender : spec.contract,
-      address: sample === "wrong-recipient" ? sender : quote.receiving_address,
-      confirmations: sample === "low-confirmations" ? 0 : spec.confirmations,
-      blockTime: sample === "late" ? threshold.expiresAt + minute : threshold.validFrom,
-      amountAtomic: amount + (sample === "short" ? -1n : sample === "excess" ? 1n : 0n),
-    };
+  const mock = config?.transfers?.[hash];
+  if (config) {
+    if (!mock || (mock.quoteId && mock.quoteId !== quote.id)) return problem("unsupported_transaction");
+    transfer = { ...mock, amountAtomic: BigInt(mock.amountAtomic) };
   } else {
     const { mode } = await resolveAdapter("chain-verifier");
     try {
-      transfer = mode === "sandbox" && !config ? await readTransfer(quote.chain, hash, quote.receiving_address) : null;
+      transfer = mode === "sandbox" ? await readTransfer(quote.chain, hash, quote.receiving_address) : null;
     } catch {
       return problem("chain_unavailable", 503);
     }
@@ -154,13 +156,23 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
     if (!row) return missing();
     const otherQuote = await db.query(`
       select 1 from crypto_quotes q join orders o on o.id = q.order_id
-      where q.order_id <> $1 and q.chain = $2 and q.receiving_address = $3 and q.amount_atomic = $4
+      where q.id <> $1 and q.chain = $2 and q.receiving_address = $3 and q.amount_atomic = $4
         and $5 between q.valid_from and q.expires_at and o.acceptance_run is not distinct from $6 limit 1
-    `, [row.id, quote.chain, quote.receiving_address, transfer.amountAtomic.toString(), new Date(transfer.blockTime), row.acceptance_run]);
-    if (otherQuote.rowCount) return problem("unsupported_transaction");
+    `, [quote.id, quote.chain, quote.receiving_address, transfer.amountAtomic.toString(), new Date(transfer.blockTime), row.acceptance_run]);
     const prior = await db.query("select * from payments where order_id = $1", [row.id]);
     const attempt = prior.rows[0] ? attemptRow.parse(prior.rows[0]) : null;
-    const outcome = code ?? (row.status !== "pending_payment" || attempt ? "payment_requires_review" : null);
+    const outcome = code ?? (row.status !== "pending_payment" || (attempt && !expiredStripe(attempt)) ? "payment_requires_review" : null);
+    const matched = !otherQuote.rowCount && matchesQuotedTransfer(threshold, transfer);
+    // A public hash and invoice amount can match a quote without verifying who made the transfer.
+    // Real exceptions therefore cannot authorize a refund to an address chosen on that quote.
+    if (!mock?.quoteId && (!matched || outcome)) {
+      await db.query(`
+        insert into crypto_unmatched_transfers (chain, asset, tx_hash, amount_atomic, mined_at, received_at, acceptance_run)
+        values ($1,$2,$3,$4,$5,$6,$7) on conflict (chain, tx_hash) do nothing
+      `, [quote.chain, quote.asset, hash, transfer.amountAtomic.toString(), new Date(transfer.blockTime), now, row.acceptance_run]);
+      return problem(otherQuote.rowCount ? "unsupported_transaction" : "payment_requires_review");
+    }
+    if (otherQuote.rowCount) return problem("unsupported_transaction");
     const submission = await db.query(`
       insert into crypto_submissions (tx_hash, quote_id, order_id, code)
       values ($1,$2,$3,$4) on conflict (tx_hash) do nothing
@@ -177,9 +189,14 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
     }
 
     const price = orderPrice(order);
+    if (attempt) await archiveExpiredStripe(db, attempt, now);
     const inserted = await db.query(`
       insert into payments (order_id, method, provider_id, amount, currency, status, created_at)
-      values ($1,'crypto',$2,$3,$4,'pending',$5) returning *
+      values ($1,'crypto',$2,$3,$4,'pending',$5)
+      on conflict (order_id) do update set method = excluded.method, amount = excluded.amount, currency = excluded.currency,
+        status = excluded.status, created_at = excluded.created_at, reservation_id = excluded.reservation_id,
+        provider_id = excluded.provider_id, stripe_idempotency_key = null, checkout_url = null, exception_code = null
+      returning *
     `, [row.id, hash, price.amount, price.currency, now]);
     await db.query(`
       insert into payment_events (order_id, acceptance_run, provider_event_id, kind, received_at)

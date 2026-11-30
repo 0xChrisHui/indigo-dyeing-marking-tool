@@ -11,7 +11,10 @@ export const attemptRow = z.object({
   checkout_url: z.string().nullable(), amount: z.int().positive(), currency,
   status: z.enum(["creating", "pending", "expired", "succeeded", "needs_review"]),
   exception_code: z.string().nullable(), created_at: z.date(),
+  stripe_idempotency_key: z.string().nullable().optional(),
+  paid_unconfirmed_since: z.date().nullable().optional(),
 });
+export type AttemptRow = z.infer<typeof attemptRow>;
 export const quoteRow = z.object({
   id: uuid, order_id: uuid, chain: chains, asset: z.enum(["USDC", "BTC"]),
   receiving_address: z.string(), refund_address: z.string().nullable(), refund_method: paymentMethod,
