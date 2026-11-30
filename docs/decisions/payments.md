@@ -53,3 +53,9 @@
 - **证据。** 本次 Cezar 事件日志的第 948 条（2026-11-30 00:28 UTC）记录板块补充用例在桌面和手机均通过。第 954 条记录锁定用例在两种视口均因 Playwright 严格定位失败，浏览器测试合计 44 通过、2 失败。全页定位同时匹配支付错误提示与 `next-route-announcer`，提交接口已返回预期的 `422 unsupported_transaction`。第 1077 条记录工作流已进入 `needs-human` 模式。
 - **建议批准。** 由维护者安排专门审查，在受保护的 `e2e/acceptance/payments.spec.ts:323` 将定位改为 `page.locator("main").getByRole("alert")`。保留原有的文案匹配、HTTP 状态、错误码、订单状态及退款断言。修正进入 `integration` 后，按 F2 串行提交支付返修，在桌面和手机以 Mock 重跑支付锁定验收与板块用例。锁定验收实际通过后才翻交付开关，按依赖规则等待对应集成提交的全量 e2e 通过。
 - **若拒绝或暂缓。** 保留支付分支和补充用例，将 `payments` 记为搁置并维持交付开关为 `false`。按计划第 1 节与手册 3.5.3，让依赖已满足的无关板块继续，批次将 `rice-points` 和 `template-final` 标为因上游搁置而跳过，并在批次摘要记录原因。后续按 F2 处理支付，满足上游合入和全量集成验收条件后再安排跳过的板块。`template-final` 在所有依赖就绪后由维护者手动重新提交。
+
+## 后续处理（维护者接手）
+
+- **卡点已解除。** 锁定用例 `payments:crypto-non-whitelisted` 的定位器（`e2e/acceptance/payments.spec.ts:323`）被收窄到支付页的 `main`，由维护者批准并合入 `integration`（PR #69、#70）；告警角色、文案匹配、422 状态、错误码、订单状态和退款断言均未改变。收款地址仍是占位值（PR #61），F2 人工窗口前须由维护者换成可控的测试网地址。
+- 本分支同步了包含该修正的 `integration`，并开启 `e2e/acceptance/delivered/payments.json`；全部锁定用例由 CI 在确切提交上桌面和手机各实际运行。
+- "已付未确认"信号：`payments` 查到渠道已付而本地未确认时应调用 checkout 的 `recordOrderSignal`（PR #65），本分支尚未接这条，`admin` 的提醒夹具自己构造该信号，不依赖它；留给后续补接。
