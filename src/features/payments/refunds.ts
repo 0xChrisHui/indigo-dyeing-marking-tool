@@ -13,7 +13,7 @@ import { fixture, system, withDatabase } from "./store";
 
 export async function paymentsAdmin() {
   const identity = await adminIdentity();
-  if (identity?.role !== "admin") return null;
+  if (identity?.role !== "admin" && identity?.role !== "maker") return null;
   const run = await adminFixture();
   // On an automatic test target every admin is scoped to one registered, token-authorised run; a fixture admin whose run
   // cookie is missing or expired must not fall through to the unscoped ledger. Only manual-test (and regular sessions
