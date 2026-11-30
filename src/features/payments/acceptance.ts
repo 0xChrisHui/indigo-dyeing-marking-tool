@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { available, fixtureActors, grantOrderAccess } from "@/features/checkout/session";
+import { listOrderSignals, transitionOrder } from "@/features/checkout";
 import { fixturePreview, insertOrder } from "@/features/checkout/orders";
 import { signPayload, verifyPayload } from "@/features/checkout/signing";
 import { cookieOptions } from "@/features/customize/session";
@@ -29,6 +30,7 @@ export const controlInput = z.strictObject({ clock: z.iso.datetime().optional(),
   fault: z.discriminatedUnion("adapter", [
     z.object({ adapter: z.literal("stripe"), mode: z.enum(["paid-without-webhook", "unreachable", "expired"]) }),
     z.object({ adapter: z.literal("payment-transaction"), mode: z.literal("abort-once-before-commit") }),
+    z.object({ adapter: z.literal("competing-payment"), mode: z.literal("confirmed") }),
   ]).optional() });
 const fixtureCookie = "indigo_payments_run";
 
@@ -113,10 +115,20 @@ export async function controls(run: RunIdentity, input: z.infer<typeof controlIn
     await db.query("update payment_events set fixture = $2 where provider_event_id = $1", ["fixture:" + run.runId, next]);
     return new Date(next.clock);
   });
+  if (now && input.fault?.adapter === "competing-payment") {
+    const { rows: [order] } = await withDatabase(system, (db) => db.query<{ id: string; base_usd_cents: number }>(`
+      select id, base_usd_cents from orders where acceptance_run = $1 and owner_key = $2 order by created_at limit 1
+    `, [run.runId, run.owner]));
+    if (!order || !(await transitionOrder({ payment: {
+      orderId: order.id, method: "paypal", currency: "USD", amount: order.base_usd_cents,
+      providerEventId: "fixture-payment:" + order.id, signatureVerified: true, receivedAt: now.toISOString(),
+    } })).ok) throw new Error("Could not seed the competing payment.");
+  }
   if (now && input.runJobs) await runJobs(now, { types: [reconcileType], acceptanceRun: run.runId });
 }
 
 export async function state(run: RunIdentity) {
+  const paymentSignals = await listOrderSignals("paid_unconfirmed");
   return withDatabase(system, async (db) => {
     const orders = await db.query<{ id: string }>(`
       select id, status as state, version, is_test as "isTest" from orders where acceptance_run = $1 and owner_key = $2 order by created_at
@@ -151,8 +163,19 @@ export async function state(run: RunIdentity) {
       join crypto_quotes q on q.id = s.quote_id where q.order_id = any($1::uuid[])
     `, [claimed]);
     const unmatched = await db.query("select tx_hash as hash from crypto_unmatched_transfers where acceptance_run = $1", [run.runId]);
-    return Object.fromEntries(Object.entries({ orders, payments, archived, events, audits, outbox, orderEvents, exceptions, quotes, submissions, refunds, unmatched })
-      .map(([key, result]) => [key, result.rows]));
+    const stripeRefundReviews = await db.query(`
+      select provider_id as "attemptId", exception_code as code from payments
+      where order_id = any($1::uuid[]) and method = 'stripe' and exception_code = 'stripe_manual_refund_required'
+      union all
+      select provider_id as "attemptId", exception_code as code from stripe_attempt_history
+      where order_id = any($1::uuid[]) and exception_code = 'stripe_manual_refund_required'
+    `, [claimed]);
+    const signals = paymentSignals.filter((signal) => claimed.includes(signal.orderId));
+    return {
+      ...Object.fromEntries(Object.entries({ orders, payments, archived, events, audits, outbox, orderEvents, exceptions, quotes,
+        submissions, refunds, unmatched, stripeRefundReviews }).map(([key, result]) => [key, result.rows])),
+      signals,
+    };
   });
 }
 

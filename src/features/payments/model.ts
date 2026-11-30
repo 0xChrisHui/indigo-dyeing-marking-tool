@@ -12,6 +12,7 @@ export const attemptRow = z.object({
   status: z.enum(["creating", "pending", "expired", "succeeded", "needs_review"]),
   exception_code: z.string().nullable(), created_at: z.date(),
   stripe_idempotency_key: z.string().nullable().optional(),
+  paid_unconfirmed_since: z.date().nullable().optional(),
 });
 export type AttemptRow = z.infer<typeof attemptRow>;
 export const quoteRow = z.object({

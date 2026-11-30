@@ -7,6 +7,7 @@ import type { Order } from "@/lib/contracts";
 import { missing, privateJson } from "@/features/customize/http";
 import { normalizeAddress, validAddress } from "./address";
 import { placeholderAddress, readTransfer, rpcConfigured, type Transfer } from "./adapters/chain";
+import { refreshStaleStripe } from "./card";
 import { attemptRow, chains, orderPrice, paymentMethod, presentQuote, quoteRow, uuid, type QuoteRow } from "./model";
 import { freezeMockTransfers } from "./mock-transfers";
 import { quoteAmounts, rateMicros } from "./quote-rate";
@@ -44,6 +45,7 @@ export async function createQuote(order: Order, input: z.infer<typeof quoteInput
   if (process.env.TARGET_KIND !== "test" && (mode !== "sandbox" || !rpcConfigured(chain) || placeholderAddress(chain))) {
     return problem("payment_unavailable", 503);
   }
+  await refreshStaleStripe(order.orderId);
 
   return withDatabase(system, async (db) => {
     const row = await lockOrder(db, order.orderId);

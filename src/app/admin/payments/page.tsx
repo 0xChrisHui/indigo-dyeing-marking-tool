@@ -21,7 +21,10 @@ export default async function AdminPayments() {
           <p>{item.method === "stripe" ? "Stripe" : copy.crypto} · <bdi>
             {new Intl.NumberFormat("en", { style: "currency", currency: item.currency }).format(item.amount / 100)}
           </bdi> · {item.status}</p>
-          {item.exception_code && <p>{item.exception_code}</p>}
+          {item.exception_code === "stripe_manual_refund_required" ? <>
+            <p>Manual Stripe refund required</p>
+            <p><bdi className="break-all">{item.provider_id}</bdi></p>
+          </> : item.exception_code && <p>{item.exception_code}</p>}
         </li>)}
       </ul>}
     </section>

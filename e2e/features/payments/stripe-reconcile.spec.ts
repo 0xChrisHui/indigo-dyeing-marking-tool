@@ -10,7 +10,7 @@ for (const firstCheck of ["pending", "unreachable"] as const) {
     await json(await page.request.post("/api/payments/stripe/intents", { data: { orderId: fixture.id("order") } }), 201);
     if (firstCheck === "unreachable") await fixture.control({ fault: { adapter: "stripe", mode: "unreachable" } });
     await fixture.control({ clock: later(30), runJobs: "payments.reconcile" });
-    expect(await fixture.state()).toMatchObject({ orders: [{ state: "pending_payment" }] });
+    expect(await fixture.state()).toMatchObject({ orders: [{ state: "pending_payment" }], signals: [] });
     await fixture.control({ clock: later(60), runJobs: "payments.reconcile", fault: { adapter: "stripe", mode: "paid-without-webhook" } });
     expect(await fixture.state()).toMatchObject({
       orders: [{ state: "paid", version: 2 }], payments: [{ status: "succeeded" }], exceptions: [],

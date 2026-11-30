@@ -13,7 +13,7 @@ export { system, withDatabase };
 export const minute = 60_000;
 export const moduleId = "payments";
 export const orderRecord = z.object({
-  id: uuid, status: orderStatus, acceptance_run: z.string().nullable(), owner_key: z.string(),
+  id: uuid, status: orderStatus, acceptance_run: z.string().nullable(), owner_key: z.string(), paid_at: z.date().nullable(),
 });
 export type OrderRecord = z.infer<typeof orderRecord>;
 
@@ -23,7 +23,7 @@ export async function buyerOrder(value: unknown, request?: Request) {
 }
 
 export async function lockOrder(db: PoolClient, id: string) {
-  const { rows } = await db.query("select id, status, acceptance_run, owner_key from orders where id = $1 for update", [id]);
+  const { rows } = await db.query("select id, status, acceptance_run, owner_key, paid_at from orders where id = $1 for update", [id]);
   return rows[0] ? orderRecord.parse(rows[0]) : null;
 }
 

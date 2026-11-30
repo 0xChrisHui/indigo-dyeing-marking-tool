@@ -10,7 +10,12 @@ for (const next of ["card", "crypto"] as const) {
     await fixture.signIn(page.request, "buyer-a");
     const card = () => page.request.post("/api/payments/stripe/intents", { data: { orderId } });
     const first = await json<{ attemptId: string }>(await card(), 201);
-    await fixture.control({ clock: later(30), runJobs: "payments.reconcile", fault: { adapter: "stripe", mode: "expired" } });
+    if (next === "card") {
+      await fixture.control({ clock: later(30), runJobs: "payments.reconcile", fault: { adapter: "stripe", mode: "expired" } });
+    } else {
+      // No expiry event or successful scheduled lookup was delivered.
+      await fixture.control({ clock: later(1500), fault: { adapter: "stripe", mode: "expired" } });
+    }
     if (next === "card") {
       const second = await json<{ attemptId: string }>(await card(), 201);
       expect(second.attemptId).not.toBe(first.attemptId);

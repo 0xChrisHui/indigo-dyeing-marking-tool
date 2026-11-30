@@ -43,7 +43,7 @@ export function adminLedger(admin: Admin) {
       from stripe_attempt_history p join orders o on o.id = p.order_id where o.acceptance_run is not distinct from $1
       order by created_at desc limit 100
     `, [admin.run]);
-    const ledgerPayment = attemptRow.omit({ checkout_url: true, stripe_idempotency_key: true });
+    const ledgerPayment = attemptRow.omit({ checkout_url: true, stripe_idempotency_key: true, paid_unconfirmed_since: true });
     const refunds = await db.query(refundQuery + " order by q.valid_from desc limit 100", [admin.run]);
     const unmatched = await db.query(`
       select u.id, u.chain, u.asset, u.tx_hash, u.amount_atomic, u.mined_at
