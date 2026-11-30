@@ -9,7 +9,8 @@ import type { Job } from "@/lib/jobs/types";
 import { listApprovedCopy } from "@/features/content-library/copy";
 import { weekStart } from "@/features/content-library/model";
 import { approvedSamples } from "@/features/content-library/samples";
-import { fixtureCaption, fixtureSampleId, generationFault, generationType } from "./model";
+import { instagramMock } from "./adapters/mock";
+import { fixtureCaption, fixtureSampleId, generationType } from "./model";
 import { lockRun, scopeClock, system, type DraftScope } from "./scope";
 
 const tags = "#IndigoDyeing #TextileArt";
@@ -71,20 +72,14 @@ async function activeAttempt(db: PoolClient, job: Job, runId: string | undefined
 export async function generateDrafts(job: Job) {
   const [, scope, week] = jobKey.parse(job.idempotencyKey.split(":"));
   const runId = scope === namespace ? undefined : scope;
-  const active = await withDatabase(system, async (db) => {
-    if (!await activeAttempt(db, job, runId)) return false;
-    if (runId) {
-      const fault = await db.query("select 1 from audit_log where event_kind = $1 and subject_id = $2", [generationFault, runId]);
-      if (fault.rowCount) throw new Error("Synthetic Instagram generation failure.");
-    }
-    return true;
-  });
+  const active = await withDatabase(system, (db) => activeAttempt(db, job, runId));
   if (!active) return;
 
   const adapter = await resolveAdapter("instagram");
   if (adapter.mode !== "mock") throw new Error("Draft generation requires the mock Instagram adapter.");
+  const mock = instagramMock(adapter.implementation, runId);
   const drafts = await sources(runId);
-  for (const { sampleId } of drafts) await adapter.implementation.createDraft(sampleId);
+  for (const { sampleId } of drafts) await mock.createDraft(sampleId);
 
   await withDatabase(system, async (db) => {
     if (!await activeAttempt(db, job, runId)) return;
