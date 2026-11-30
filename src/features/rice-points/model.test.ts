@@ -20,6 +20,14 @@ describe("Rice provider records", () => {
     expect(matchesIntent({ ...record, payee_account_id: undefined }, { ...expected, payee_id: null })).toBe(true);
   });
 
+  it("accepts a sandbox record that omits the payee but still rejects a different one", () => {
+    const sandbox = { ...expected, mode: "sandbox" as const };
+    expect(matchesIntent({ ...record, payee_account_id: undefined }, sandbox)).toBe(true);
+    expect(matchesIntent({ ...record, payee_account_id: null }, sandbox)).toBe(true);
+    expect(matchesIntent({ ...record, payee_account_id: "other" }, sandbox)).toBe(false);
+    expect(matchesIntent({ ...record, payee_account_id: undefined }, { ...expected, mode: "mock" as const })).toBe(false);
+  });
+
   it("accepts a checkout URL only at the configured origin and checkout path", () => {
     const origin = "https://cashier.example.invalid";
     const path = "/point-checkout/";
