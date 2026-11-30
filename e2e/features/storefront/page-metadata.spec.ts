@@ -52,6 +52,9 @@ test("keeps English fallback copy left to right on Arabic pages", async ({ page 
     await expect(page.getByText("Explore made-to-order pieces", { exact: false }).locator("xpath=..")).toHaveAttribute("dir", "ltr");
     await open(page, "/me/products/sample-scarf");
     await expect(page.getByRole("article")).toHaveAttribute("dir", "ltr");
+    const price = page.getByRole("table", { name: "Price tiers" }).getByRole("cell", { name: /40\.00\s+US\$/ });
+    await expect(price).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await open(page, "/me/contact");
     await expect(page.getByRole("heading", { name: "Contact", level: 1 }).locator("xpath=..")).toHaveAttribute("dir", "ltr");
     await open(page, "/me/terms");
