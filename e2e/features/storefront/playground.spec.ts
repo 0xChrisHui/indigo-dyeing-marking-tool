@@ -85,7 +85,11 @@ async function mockApi(page: Page, script: Script) {
 }
 
 async function pick(page: Page, name = "design.png", mimeType = "image/png", buffer: Buffer = pixel) {
-  await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
+  const input = page.locator('input[type="file"]');
+  // page.goto resolves on load, before React has hydrated. A change event fired before the handler is attached is
+  // lost, so wait until React has put its props on the input.
+  await expect.poll(() => input.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps$")))).toBe(true);
+  await input.setInputFiles({ name, mimeType, buffer });
 }
 
 for (const { region, locale, currency, amount, upload } of regions) {
