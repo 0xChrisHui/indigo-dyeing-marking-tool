@@ -96,12 +96,15 @@
 
 下单事务继续写入一条脱敏的确认记录和查单令牌哈希。普通游客首次成功下单后，`manual-test` 的邮件沙箱可在响应完成后通过共享外呼入口尝试投递。订单确认与一次性查单链接共用 `order_confirmation` 模板。链接使用下单时已有的 24 小时有效期和显式兑换流程，绝对地址取自沙箱配置。重复提交、验收夹具和其他订单状态通知继续使用原有流程。
 
-缺少有效配置、模板待批准或收件人未登记时走 Mock。允许名单按逗号分隔，逐个与下单邮箱精确匹配。投递使用 8 秒超时和订单级幂等键，拒绝重定向。失败时应用仅记录固定警告，买家仍可从订单页取得一次性链接。本轮只尝试投递一次。若超时或回执异常，维护者先在供应商侧核对该次投递。供应商的幂等去重窗口为 24 小时。
+缺少有效配置、模板待批准、收件人未登记或配额已满时走 Mock。允许名单按逗号分隔，逐个与下单邮箱精确匹配。投递仅允许官方 API origin，8 秒超时，拒绝重定向，并使用订单级幂等键。
+
+发送前在订单事件表原子登记尝试并占用 UTC 当日配额。收到合法投递回执后记录受理事件。两种事件只记录订单编号、事件类型和时间。只有尝试而无受理记录时，投递结果待对账。失败时应用仅记录固定警告，买家仍可从订单页取得一次性链接。每单只尝试一次，超时或回执异常由维护者先在供应商侧核对。
 
 ### 维护者配置
 
-- 请在 `env.manifest.json` 登记 `RESEND_FROM_EMAIL`、`RESEND_ALLOWED_RECIPIENTS`、`RESEND_API_ORIGIN`、`CHECKOUT_EMAIL_ORIGIN`、`CHECKOUT_EMAIL_TEMPLATE_APPROVAL`。
-- 仅在 `manual-test` 配置 `RESEND_API_KEY`、`ADAPTER_EMAIL`、`RESEND_FROM_EMAIL`、`RESEND_ALLOWED_RECIPIENTS`、`RESEND_API_ORIGIN`、`CHECKOUT_EMAIL_ORIGIN`、`CHECKOUT_EMAIL_TEMPLATE_APPROVAL`。`ADAPTER_EMAIL` 选择沙箱模式，模板批准变量指向本节批准的版本。发件选用已验证子域的邮箱，收件名单仅填维护者登记的测试邮箱。两个 origin 分别使用供应商官方 API 和人工测试站的 HTTPS 源地址。
+- 请在 `env.manifest.json` 登记 `RESEND_FROM_EMAIL`、`RESEND_ALLOWED_RECIPIENTS`、`RESEND_API_ORIGIN`、`CHECKOUT_EMAIL_ORIGIN`、`CHECKOUT_EMAIL_TEMPLATE_APPROVAL`、`CHECKOUT_EMAIL_DAILY_LIMIT`。
+- 仅在 `manual-test` 配置 `RESEND_API_KEY`、`ADAPTER_EMAIL` 以及上面新增的变量。`ADAPTER_EMAIL` 选择沙箱模式，投递上限填写经维护者批准的正整数。发件选用已验证子域的邮箱，收件名单仅填维护者登记的测试邮箱。两个 origin 分别使用供应商官方 API 和人工测试站的 HTTPS 源地址。
+- 审批文案和链接目标后，将模板版本、一个换行符、人工测试站的标准 HTTPS origin（去掉根路径斜杠）按顺序拼接，计算 UTF-8 SHA-256 小写十六进制摘要，作为模板批准变量。变更 origin 后需要重新批准。
 
 ### 模板草稿（待维护者批准）
 

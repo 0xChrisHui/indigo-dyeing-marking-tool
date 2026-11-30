@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { externalFetch, resolveAdapter } from "@/lib/adapters/resolver";
+import { recordAcceptedDelivery, reserveConfirmationDelivery } from "../email-delivery";
 import { confirmationLookupPath } from "../lookup";
 import { sandboxAdapters } from "./sandbox";
 
@@ -7,6 +9,13 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/adapters/resolver", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/adapters/resolver")>(),
   externalFetch: vi.fn(),
+}));
+vi.mock("./resend-origin", () => ({
+  isResendOrigin: (origin: string) => origin === "https://provider.example.invalid",
+}));
+vi.mock("../email-delivery", () => ({
+  reserveConfirmationDelivery: vi.fn(),
+  recordAcceptedDelivery: vi.fn(),
 }));
 
 const request = {
@@ -25,12 +34,15 @@ const configuration = {
   RESEND_ALLOWED_RECIPIENTS: " backup@example.invalid, maintainer@example.invalid ",
   RESEND_API_ORIGIN: "https://provider.example.invalid",
   CHECKOUT_EMAIL_ORIGIN: "https://checkout.example.invalid",
-  CHECKOUT_EMAIL_TEMPLATE_APPROVAL: "order-confirmation-v1",
+  CHECKOUT_EMAIL_TEMPLATE_APPROVAL: createHash("sha256")
+    .update("order-confirmation-v1\nhttps://checkout.example.invalid").digest("hex"),
+  CHECKOUT_EMAIL_DAILY_LIMIT: "1",
   JOBS_SHARED_SECRET: "synthetic-signing-value",
 };
 
 beforeEach(() => {
   for (const [name, value] of Object.entries(configuration)) vi.stubEnv(name, value);
+  vi.mocked(reserveConfirmationDelivery).mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -52,14 +64,19 @@ it.each([
   ["RESEND_FROM_EMAIL", ""],
   ["RESEND_ALLOWED_RECIPIENTS", ""],
   ["RESEND_API_ORIGIN", "http://provider.example.invalid"],
+  ["RESEND_API_ORIGIN", "https://unapproved.example.invalid"],
   ["CHECKOUT_EMAIL_ORIGIN", "https://checkout.example.invalid/path"],
+  ["CHECKOUT_EMAIL_ORIGIN", "https://other.example.invalid"],
   ["CHECKOUT_EMAIL_TEMPLATE_APPROVAL", ""],
   ["CHECKOUT_EMAIL_TEMPLATE_APPROVAL", "a-different-version"],
+  ["CHECKOUT_EMAIL_DAILY_LIMIT", ""],
+  ["CHECKOUT_EMAIL_DAILY_LIMIT", "2.5"],
 ])("falls back to Mock when %s has value %s", async (name, value) => {
   vi.stubEnv(name, value);
   expect(sandboxAdapters.email).toBeNull();
   expect((await resolveAdapter("email")).mode).toBe("mock");
   expect(externalFetch).not.toHaveBeenCalled();
+  expect(reserveConfirmationDelivery).not.toHaveBeenCalled();
 });
 
 it("returns the same Mock delivery ID for an unlisted recipient, unknown template or missing lookup data", async () => {
@@ -72,6 +89,7 @@ it("returns the same Mock delivery ID for an unlisted recipient, unknown templat
   await expect(email.send({ ...request, template: "order_shipped" })).resolves.toBe(mockId);
   await expect(email.send({ ...request, lookup: undefined })).resolves.toBe(mockId);
   expect(externalFetch).not.toHaveBeenCalled();
+  expect(reserveConfirmationDelivery).not.toHaveBeenCalled();
 });
 
 it("passes the same idempotency key and uses the configured origins and bilingual lookup template", async () => {
@@ -103,6 +121,15 @@ it("passes the same idempotency key and uses the configured origins and bilingua
     text: expect.stringContaining(link),
   });
   expect(payload.text).toContain("You can look up your order");
+  expect(reserveConfirmationDelivery).toHaveBeenCalledWith(request.lookup.orderId, 1);
+  expect(recordAcceptedDelivery).toHaveBeenCalledWith(request.lookup.orderId);
+});
+
+it("does not send again when the order already reserved its delivery or the daily cap is reached", async () => {
+  vi.mocked(reserveConfirmationDelivery).mockResolvedValueOnce(false);
+  await expect(emailAdapter().send(request)).resolves.toMatch(/^fixture-[a-f0-9]{24}$/);
+  expect(externalFetch).not.toHaveBeenCalled();
+  expect(recordAcceptedDelivery).not.toHaveBeenCalled();
 });
 
 it("uses an eight-second abort signal and sanitizes timeout failures", async () => {
@@ -117,6 +144,8 @@ it("uses an eight-second abort signal and sanitizes timeout failures", async () 
   try {
     await expect(emailAdapter().send(request)).rejects.toThrow(/^Order confirmation email could not be sent\.$/);
     expect(timeout).toHaveBeenCalledWith(8_000);
+    expect(reserveConfirmationDelivery).toHaveBeenCalledOnce();
+    expect(recordAcceptedDelivery).not.toHaveBeenCalled();
   } finally {
     timeout.mockRestore();
   }
@@ -130,4 +159,5 @@ it.each([
 ])("returns a generic error for invalid or failed provider responses", async (response) => {
   vi.mocked(externalFetch).mockResolvedValueOnce(response());
   await expect(emailAdapter().send(request)).rejects.toThrow(/^Order confirmation email could not be sent\.$/);
+  expect(recordAcceptedDelivery).not.toHaveBeenCalled();
 });

@@ -5,7 +5,9 @@ import { adapterMode } from "@/lib/adapters/config";
 import { externalFetch } from "@/lib/adapters/resolver";
 import type { Adapters } from "@/lib/adapters/types";
 import type { RegionKey } from "@/lib/contracts";
+import { recordAcceptedDelivery, reserveConfirmationDelivery } from "../email-delivery";
 import { confirmationLookupPath } from "../lookup";
+import { isResendOrigin } from "./resend-origin";
 
 export const confirmationTemplate = "order_confirmation";
 // Any change to the copy requires a new version and explicit approval.
@@ -23,8 +25,7 @@ function httpsOrigin(value: string | undefined) {
 }
 
 function configuration() {
-  if (adapterMode("email", process.env) !== "sandbox" ||
-      process.env.CHECKOUT_EMAIL_TEMPLATE_APPROVAL !== templateVersion) return null;
+  if (adapterMode("email", process.env) !== "sandbox") return null;
 
   const key = process.env.RESEND_API_KEY?.trim();
   const from = address.safeParse(process.env.RESEND_FROM_EMAIL?.trim()).data;
@@ -33,20 +34,28 @@ function configuration() {
   ).data;
   const apiOrigin = httpsOrigin(process.env.RESEND_API_ORIGIN);
   const checkoutOrigin = httpsOrigin(process.env.CHECKOUT_EMAIL_ORIGIN);
-  if (!key || !from || !recipients || !apiOrigin || !checkoutOrigin) return null;
-  return { key, from, recipients, apiOrigin, checkoutOrigin };
+  const dailyLimit = z.coerce.number().int().positive().safeParse(process.env.CHECKOUT_EMAIL_DAILY_LIMIT).data;
+  if (!key || !from || !recipients || !apiOrigin || !isResendOrigin(apiOrigin) || !checkoutOrigin || !dailyLimit) return null;
+  const approval = createHash("sha256").update(templateVersion + "\n" + checkoutOrigin).digest("hex");
+  if (process.env.CHECKOUT_EMAIL_TEMPLATE_APPROVAL !== approval) return null;
+  return { key, from, recipients, apiOrigin, checkoutOrigin, dailyLimit };
+}
+
+function mockDeliveryId(idempotencyKey: string) {
+  // Match the shared Mock delivery ID. Manual-test Mock does not write an outbox row.
+  return "fixture-" + createHash("sha256").update("email:" + idempotencyKey).digest("hex").slice(0, 24);
 }
 
 function resend(config: NonNullable<ReturnType<typeof configuration>>) {
   return {
     async send({ recipient, template, idempotencyKey, lookup }: CheckoutEmail) {
       if (!config.recipients.includes(recipient) || template !== confirmationTemplate || !lookup) {
-        // Match the shared Mock delivery ID. Manual-test Mock does not write an outbox row.
-        return "fixture-" + createHash("sha256").update("email:" + idempotencyKey).digest("hex").slice(0, 24);
+        return mockDeliveryId(idempotencyKey);
       }
 
       try {
         const link = new URL(confirmationLookupPath(lookup.region, lookup.orderId), config.checkoutOrigin).href;
+        if (!await reserveConfirmationDelivery(lookup.orderId, config.dailyLimit)) return mockDeliveryId(idempotencyKey);
         const response = await externalFetch("email", new URL("/emails", config.apiOrigin), config.apiOrigin, {
           method: "POST",
           cache: "no-store",
@@ -68,7 +77,10 @@ function resend(config: NonNullable<ReturnType<typeof configuration>>) {
         });
         if (response.ok) {
           const result = delivery.safeParse(await response.json());
-          if (result.success) return result.data.id;
+          if (result.success) {
+            await recordAcceptedDelivery(lookup.orderId);
+            return result.data.id;
+          }
         }
       } catch {
         // Provider and transport errors may contain request data.
