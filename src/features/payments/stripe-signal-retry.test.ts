@@ -13,15 +13,16 @@ vi.mock("./store", () => ({
 
 import { reconcileCard } from "./card";
 
-it("retries an unpublished observation from an archived Stripe reservation", async () => {
+it.each(["reservation-scoped", "legacy"])("retries an archived Stripe observation with a %s task key", async (format) => {
   const orderId = "11111111-1111-4111-8111-111111111111";
   const reservationId = "22222222-2222-4222-8222-222222222222";
   const since = new Date("2026-01-05T00:30:00Z");
-  const task = ["payments.reconcile", reservationId, 0, orderId].join(":");
+  const task = format === "legacy" ? "payments.reconcile:" + orderId :
+    ["payments.reconcile", reservationId, 0, orderId].join(":");
   query.mockImplementation(async (sql: string) => ({
     rows: sql.includes("stripe_attempt_history") ? [{ paid_unconfirmed_since: since }] : [],
   }));
-  recordOrderSignal.mockRejectedValueOnce(new Error("Signal store unavailable")).mockResolvedValue(undefined);
+  recordOrderSignal.mockReset().mockRejectedValueOnce(new Error("Signal store unavailable")).mockResolvedValue(undefined);
   await expect(reconcileCard(task)).rejects.toThrow("Signal store unavailable");
   await expect(reconcileCard(task)).resolves.toBeUndefined();
   expect(recordOrderSignal.mock.calls).toEqual([

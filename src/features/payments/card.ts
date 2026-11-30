@@ -249,14 +249,16 @@ async function reconcileStripe(orderId: string, task: { reservationId?: string; 
   const reservationId = task?.reservationId;
   const pending = await withDatabase(system, async (db) => {
     const attempt = await attemptFor(db, orderId);
-    if (reservationId && reservationId !== attempt?.reservation_id) {
+    const replaced = reservationId ? reservationId !== attempt?.reservation_id :
+      attempt?.method !== "stripe" || Boolean(attempt.stripe_idempotency_key);
+    if (task && replaced) {
       const { rows } = await db.query(`
-        select paid_unconfirmed_since from stripe_attempt_history where order_id = $1 and reservation_id = $2
-      `, [orderId, reservationId]);
+        select min(paid_unconfirmed_since) as paid_unconfirmed_since
+        from stripe_attempt_history where order_id = $1 and ($2::uuid is null or reservation_id = $2)
+      `, [orderId, reservationId ?? null]);
       return { archivedSince: z.date().nullish().parse(rows[0]?.paid_unconfirmed_since) };
     }
     if (attempt?.method !== "stripe" || !attempt.provider_id) return null;
-    if (task && !reservationId && attempt.stripe_idempotency_key) return null;
     const result = await db.query<{ acceptance_run: string | null }>("select acceptance_run from orders where id = $1", [orderId]);
     return { attempt, config: await fixture(db, result.rows[0]?.acceptance_run ?? null) };
   });
