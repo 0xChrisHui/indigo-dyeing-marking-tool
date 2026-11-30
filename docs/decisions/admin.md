@@ -43,3 +43,16 @@ checkout PR #79 已合入 `integration`（`cecbdac3c94468618ddc8bcf6ae714ecfea43
 - 假 Semi（验收）路径不记录该字段，锁定用例不变。`sub` 是标识符，不是密钥或令牌。
 - Semi 文档说明 `sub` 可能是字符串或安全整数，身份以 `(issuer, sub)` 的字符串形式为准。之前的实现只接受字符串，整数 `sub` 会让所有真实登录都按交换失败被拒；现在字符串去首尾空白、安全整数转字符串，其余拒绝（`subject.ts`，带单元测试）。访问令牌的格式检查放宽为可打印 ASCII，不再限制字符集。
 - 文档要求授权跳转用 303，我们的 `/auth/semi/start` 仍返回 302，因为锁定用例断言 302；对 GET 到 GET 的跳转两者效果相同。
+
+### manual-test 通过香港中转登录
+
+- 登录入口与回调共用来源校验。应用接受配置的回调来源，也接受经边缘密钥验证、回源 Host 与 Vercel 分支地址一致的 Preview 请求。中转场景仍使用配置的公开回调地址，随后照常校验 PKCE、state 和浏览器 Cookie。Vercel 将 `X-Forwarded-Host` 设置为回源 Host。
+- 首位管理员由维护者在本机运行 `src/features/admin/tools/bootstrap-first-admin.ts` 绑定。指定账号先从主域完成一次 Semi 登录，尚未登记会收到 403。
+- 在共享测试库的受控控制台选中这次登录对应的 `business_test.admin_activity` 行。核对 `kind = 'semi_unregistered_subject'`、`run_id is null`、登录时间和经确认的 `subject_id`，私下将该行的 `id` 与 `subject_id` 分别填进 JSON 的 `eventId` 和 `subject` 字段。工具只接受过去 30 分钟内匹配的审计事件。
+- 在受控环境配置直连测试库的 `TEST_MIGRATOR_DATABASE_URL`、`EXPECTED_DATABASE_HOST`、`EXPECTED_DATABASE_NAME` 和与预览配置一致的 `SEMI_ISSUER`，通过标准输入传入确认 JSON。以下示例中的两个文件均由维护者保存在受控位置。
+
+```sh
+node --env-file /private/test-admin.env src/features/admin/tools/bootstrap-first-admin.ts < /private/semi-confirmation.json
+```
+
+- 工具在同一事务中检查现有管理员和身份、写入绑定并记录 `semi_first_admin_bound`。完成后用该 Semi 账号重新登录，在后台核对角色。发现过期事件时重新登录生成新证据。已有管理员或相同身份时交由维护者核查。
