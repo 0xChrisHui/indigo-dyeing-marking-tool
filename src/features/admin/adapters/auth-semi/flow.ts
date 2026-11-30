@@ -47,14 +47,16 @@ export function config() {
 async function mode(request?: Request, phase: "authorize" | "callback" = "authorize") {
   const jar = await cookies();
   if (process.env.TARGET_KIND === "test") {
-    const fixture = await localSession(jar.get(cookie)?.value, request);
-    const found = fixture?.run_id ? await findFixture(fixture.run_id) : null;
-    if (!found?.semi_subject || !fixture?.run_id) {
+    const sessionCookie = jar.get(cookie)?.value;
+    const fixture = await localSession(sessionCookie, request);
+    if (!fixture?.run_id) {
       // The winning callback may already have revoked this browser's guest session.
-      const signedCallback = phase === "callback" && request && authorizeFixture(request, "admin");
+      const signedCallback = phase === "callback" && request && opaque.safeParse(sessionCookie).success &&
+        authorizeFixture(request, "admin");
       throw new SemiRejection(signedCallback ? 400 : 404);
     }
-    if (request && !sameOrigin(request, found.origin)) throw new SemiRejection(404);
+    const found = await findFixture(fixture.run_id);
+    if (!found?.semi_subject || (request && !sameOrigin(request, found.origin))) throw new SemiRejection(404);
     return { kind: "fixture", run: fixture.run_id, fixture: found, now: found.clock } as const;
   }
   const real = config();

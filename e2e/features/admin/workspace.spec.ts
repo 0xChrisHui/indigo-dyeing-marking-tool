@@ -56,6 +56,10 @@ acceptance("admin", () => {
     const replay = await page.request.get(callback, { headers: { cookie: oldCookies }, maxRedirects: 0 });
     expect(replay.status()).toBe(400);
     expect("set-cookie" in replay.headers()).toBe(false);
+    const noSession = await cookieHeader(page.request, "indigo_session=");
+    expect((await page.request.get(callback, {
+      headers: { cookie: noSession }, maxRedirects: 0,
+    })).status()).toBe(404);
     expect(await fixture.state()).toMatchObject({ sessions: [{ actor: fixture.id("admin") }] });
   });
 });
