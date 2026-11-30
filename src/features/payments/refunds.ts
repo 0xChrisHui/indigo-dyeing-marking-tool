@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { adminIdentity } from "@/lib/access";
 import { resolveAdapter } from "@/lib/adapters/resolver";
 import { testAssets } from "@/lib/crypto/addresses";
@@ -7,7 +8,7 @@ import { adminFixture } from "./acceptance";
 import { normalizeAddress } from "./address";
 import { readTransfer } from "./adapters/chain";
 import { problem, transactionHash } from "./crypto";
-import { refundRow } from "./model";
+import { atomic, chains, refundRow, uuid } from "./model";
 import { fixture, system, withDatabase } from "./store";
 
 export async function paymentsAdmin() {
@@ -28,6 +29,9 @@ const refundQuery = `
   join crypto_quotes q on q.id = s.quote_id join orders o on o.id = q.order_id
   where o.acceptance_run is not distinct from $1
 `;
+const unmatchedRow = z.object({
+  id: uuid, chain: chains, asset: z.enum(["BTC", "USDC"]), tx_hash: z.string(), amount_atomic: atomic, mined_at: z.date(),
+});
 
 export function adminLedger(admin: Admin) {
   return withDatabase(system, async (db) => {
@@ -39,7 +43,17 @@ export function adminLedger(admin: Admin) {
       order by p.created_at desc limit 100
     `, [admin.run]);
     const refunds = await db.query(refundQuery + " order by q.valid_from desc limit 100", [admin.run]);
-    return { payments: payments.rows, refunds: refunds.rows.map((row) => refundRow.parse(row)) };
+    const unmatched = await db.query(`
+      select u.id, u.chain, u.asset, u.tx_hash, u.amount_atomic, u.mined_at
+      from crypto_unmatched_transfers u
+      where u.acceptance_run is not distinct from $1
+        and not exists (select 1 from crypto_submissions s where s.tx_hash = u.tx_hash)
+      order by u.received_at desc limit 100
+    `, [admin.run]);
+    return {
+      payments: payments.rows, refunds: refundRow.array().parse(refunds.rows),
+      unmatched: unmatchedRow.array().parse(unmatched.rows),
+    };
   });
 }
 

@@ -11,7 +11,6 @@ vi.mock("./acceptance", () => ({ adminFixture }));
 vi.mock("./address", () => ({ normalizeAddress: vi.fn() }));
 vi.mock("./adapters/chain", () => ({ readTransfer: vi.fn() }));
 vi.mock("./crypto", () => ({ problem: vi.fn(), transactionHash: vi.fn() }));
-vi.mock("./model", () => ({ refundRow: { parse: vi.fn() } }));
 vi.mock("./store", () => ({ fixture: vi.fn(), system: { kind: "system" }, withDatabase: vi.fn() }));
 
 import { paymentsAdmin } from "./refunds";
