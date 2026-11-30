@@ -4,36 +4,59 @@ import { withDatabase } from "@/lib/db/server";
 import { canExport, draftRow } from "./model";
 import { lockRun, scopeClock, type DraftScope } from "./scope";
 
+const approvedCaption = "c.status = 'approved' and (c.locale not in ('es', 'ar') or c.back_translation_confirmed)";
+const fixtureCaption = "d.acceptance_run is not null and d.caption_snippet_id is null";
 const columns = `d.draft_id as id, d.status, d.caption, d.sample_id as "sampleId",
   d.region_key as region, d.week_start::text as week,
+  coalesce(c.locale, 'en') as "captionLanguage",
   coalesce(s.status = 'approved', false) as "imageAvailable",
   (coalesce(s.status = 'approved', false) and
-    (d.acceptance_run is not null or exists (
-      select 1 from copy_snippets c where c.snippet_id = d.caption_snippet_id and c.status = 'approved'
-        and c.acceptance_run is null and (c.locale not in ('es', 'ar') or c.back_translation_confirmed)
-    ))) as ready`;
+    ((${fixtureCaption}) or coalesce(${approvedCaption}, false))) as ready`;
+const captionSource = "c.snippet_id = d.caption_snippet_id and c.acceptance_run is not distinct from d.acceptance_run";
+const sources = `left join sample_designs s on s.sample_id = d.sample_id
+  left join copy_snippets c on ${captionSource}`;
 const inScope = "d.acceptance_run is not distinct from $1::text";
 
 export function listDrafts(scope: DraftScope) {
   return withDatabase(scope.actor, async (db) => {
     if (!await lockRun(db, scope.run?.runId, scope.run?.owner)) return [];
     const result = await db.query(`
-      select ${columns} from ig_drafts d left join sample_designs s on s.sample_id = d.sample_id where ${inScope} order by d.week_start desc, d.position, d.draft_id
+      select ${columns} from ig_drafts d ${sources}
+      where ${inScope} order by d.week_start desc, d.position, d.draft_id
     `, [scope.run?.runId ?? null]);
     return draftRow.array().parse(result.rows);
   });
 }
 
-async function selectDraft(db: PoolClient, scope: DraftScope, id: string, lock: boolean) {
+async function selectDraft(db: PoolClient, scope: DraftScope, id: string, lock = false) {
   if (!await lockRun(db, scope.run?.runId, scope.run?.owner)) return undefined;
+  const params = [scope.run?.runId ?? null, id];
+  if (lock) {
+    // Read source approval after acquiring the draft lock, including when another export held it.
+    const locked = await db.query(`select 1 from ig_drafts d where ${inScope} and d.draft_id = $2 for update`, params);
+    if (locked.rowCount !== 1) return undefined;
+  }
   const result = await db.query(`
-    select ${columns} from ig_drafts d left join sample_designs s on s.sample_id = d.sample_id where ${inScope} and draft_id = $2 ${lock ? "for update of d" : ""}
-  `, [scope.run?.runId ?? null, id]);
+    select ${columns} from ig_drafts d ${sources} where ${inScope} and d.draft_id = $2
+  `, params);
   return draftRow.optional().parse(result.rows[0]);
 }
 
 export function findDraft(scope: DraftScope, id: string) {
-  return withDatabase(scope.actor, (db) => selectDraft(db, scope, id, false));
+  return withDatabase(scope.actor, (db) => selectDraft(db, scope, id));
+}
+
+async function lockApprovedSources(db: PoolClient, id: string) {
+  // Hold the approved sources through the transition so a concurrent withdrawal must wait.
+  const locked = await db.query(`
+    select 1 from ig_drafts d join sample_designs s on s.sample_id = d.sample_id
+    where d.draft_id = $1 and s.status = 'approved'
+      and ((${fixtureCaption}) or exists (
+        select 1 from copy_snippets c where ${captionSource} and ${approvedCaption} for share of c
+      ))
+    for share of s
+  `, [id]);
+  return locked.rowCount === 1;
 }
 
 type Action = "approve" | "export" | "register";
@@ -50,7 +73,7 @@ export function advanceDraft(scope: DraftScope, id: string, action: Action) {
     if (action === "register" && draft.status === "published") return "already_registered";
     const { from, to } = transition[action];
     if (action === "export" ? !canExport(draft.status) : draft.status !== from) return "invalid_transition";
-    if (!draft.ready) return "content_unavailable";
+    if (action !== "register" && (!draft.ready || !await lockApprovedSources(db, draft.id))) return "content_unavailable";
 
     if (action === "register") {
       const now = scopeClock(scope.run);
@@ -62,7 +85,7 @@ export function advanceDraft(scope: DraftScope, id: string, action: Action) {
       if (inserted.rowCount !== 1) return "daily_limit";
     }
 
-    await db.query("update ig_drafts set status = $2 where draft_id = $1", [id, to]);
+    if (draft.status !== to) await db.query("update ig_drafts set status = $2 where draft_id = $1", [id, to]);
     return "ok";
   });
 }

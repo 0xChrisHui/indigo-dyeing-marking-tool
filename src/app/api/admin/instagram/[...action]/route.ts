@@ -3,7 +3,7 @@ import { clientIp } from "@/lib/routing";
 import { runJobs } from "@/lib/jobs/runner";
 import { queueFromConsole } from "@/features/ig-drafts/generation";
 import { canExport, generationType } from "@/features/ig-drafts/model";
-import { draftImage, draftPack } from "@/features/ig-drafts/pack";
+import { draftImage, draftPack, packDownload } from "@/features/ig-drafts/pack";
 import { advanceDraft, findDraft } from "@/features/ig-drafts/queue";
 import { draftAdmin } from "@/features/ig-drafts/scope";
 
@@ -20,18 +20,21 @@ export async function GET(request: Request, { params }: Context) {
   const draft = await findDraft(scope, id);
   if (!draft) return notFound();
   const subject = clientIp(request.headers);
-  if (action === "image") return draftImage(draft.sampleId, subject);
+  if (action === "image") return draftImage(scope, draft.sampleId, subject);
   if (!canExport(draft.status)) return reply("invalid_transition", 409);
   if (!draft.ready) return reply("content_unavailable", 409);
-  const archive = await draftImage(draft.sampleId, subject).then((image) => draftPack(image, draft.caption)).catch(() => undefined);
+  const archive = await draftImage(scope, draft.sampleId, subject).then((image) => draftPack(image, draft.caption)).catch(() => undefined);
   if (!archive) return reply("image_unavailable", 409);
+  const response = packDownload(archive, request, {
+    ...privateHeaders, "Content-Type": "application/zip",
+    "Content-Disposition": 'attachment; filename="instagram-' + id + '.zip"',
+  });
+  if (!response.ok) return response;
+  if (response.status === 206 && draft.status === "approved") return reply("invalid_transition", 409);
   const result = await advanceDraft(scope, id, "export");
   if (result === "not_found") return notFound();
   if (result !== "ok") return reply(result, 409);
-  return new Response(archive, { headers: {
-    ...privateHeaders, "Content-Type": "application/zip",
-    "Content-Disposition": 'attachment; filename="instagram-' + id + '.zip"',
-  } });
+  return response;
 }
 
 // Next.js otherwise dispatches HEAD through GET, which would consume the export.

@@ -1,31 +1,95 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { locale, regionKey } from "@/lib/contracts";
 import { withDatabase } from "@/lib/db/server";
 import type { RunIdentity } from "@/lib/acceptance/runs";
 import { runJobs } from "@/lib/jobs/runner";
-import { draftRow, draftStatus, fixtureCaption, fixtureSampleId, generationFault, generationType } from "./model";
+import { fixtureImage } from "@/features/content-library/model";
+import { samplePrefix } from "@/features/content-library/scope";
+import { mockEvents } from "./adapters/mock";
+import { draftRow, draftStatus, fixedClock, fixtureCaption, fixtureSampleId, generationFault, generationType } from "./model";
 import { fixtureModule, lockRun, system } from "./scope";
 
-export const fixtureInput = z.strictObject({ drafts: draftStatus.exclude(["published"]).array().max(10).optional() });
+const seedStatus = draftStatus.exclude(["published"]);
+const fixtureLanguage = locale.extract(["en", "es", "ar"]);
+const regionalDraft = z.strictObject({ status: seedStatus, region: regionKey, language: fixtureLanguage });
+export const fixtureInput = z.strictObject({
+  drafts: seedStatus.array().max(10).optional(),
+  regionalDrafts: regionalDraft.array().max(10).optional(),
+}).refine(({ drafts, regionalDrafts }) => !drafts || !regionalDrafts);
 export const fixtureControls = z.strictObject({
   clock: z.iso.datetime().optional(),
   fault: z.strictObject({ adapter: z.literal("instagram"), mode: z.literal("always-fail") }).optional(),
   runJobs: z.literal(generationType).optional(),
+  withdraw: z.strictObject({ draftId: z.uuid(), source: z.enum(["image", "caption"]) }).optional(),
 });
 
-export function seedDrafts(run: RunIdentity, input: z.infer<typeof fixtureInput>) {
+const fixtureCaptions = {
+  en: "Hand-dyed indigo textile.",
+  es: "Tejido teñido con índigo.",
+  ar: "نسيج مصبوغ بالنيلة.",
+};
+const fixtureAdmin = (run: RunIdentity) => ({ kind: "admin" as const, id: run.owner });
+async function seedSources(run: RunIdentity, drafts: z.infer<typeof regionalDraft>[]) {
+  return withDatabase(fixtureAdmin(run), async (db) => {
+    await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [run.runId]);
+    if (!await lockRun(db, run.runId, run.owner)) return undefined;
+    const sources = [];
+    for (const [index, { region, language }] of drafts.entries()) {
+      const topic = run.runId + "--ig-" + (index + 1);
+      await db.query(`
+        insert into sample_designs (sample_id, title, image_route, status, source, region_key, topic)
+        values ($1, 'Indigo fixture', $2, 'draft', 'fixture', $3, $4)
+        on conflict (topic, region_key, week_start) do nothing
+      `, [samplePrefix(run) + randomUUID(), fixtureImage, region, topic]);
+      const sample = await db.query("select sample_id as id from sample_designs where topic = $1 and region_key = $2", [topic, region]);
+      const sampleId = z.object({ id: draftRow.shape.sampleId }).parse(sample.rows[0]).id;
+      await db.query(`
+        update sample_designs set status = 'approved', approved_by = $2, approved_at = $3
+        where sample_id = $1 and status = 'draft'
+      `, [sampleId, run.owner, fixedClock]);
+      const caption = fixtureCaptions[language];
+      const existing = await db.query(`
+        select snippet_id as id from copy_snippets
+        where acceptance_run = $1 and source = $2 and region_key = $3 and locale = $4
+      `, [run.runId, topic, region, language]);
+      const prior = z.object({ id: z.uuid() }).optional().parse(existing.rows[0]);
+      if (prior) {
+        sources.push({ sampleId, captionId: prior.id, caption });
+        continue;
+      }
+      const copy = await db.query(`
+        insert into copy_snippets (region_key, locale, text, source, snippet_type, back_translation, acceptance_run)
+        values ($1, $2, $3, $4, 'caption', $5, $6) returning snippet_id as id
+      `, [region, language, caption, topic, fixtureCaptions.en, run.runId]);
+      const captionId = z.object({ id: z.uuid() }).parse(copy.rows[0]).id;
+      await db.query("update copy_snippets set status = 'approved', back_translation_confirmed = true where snippet_id = $1", [captionId]);
+      sources.push({ sampleId, captionId, caption });
+    }
+    return sources;
+  });
+}
+
+export async function seedDrafts(run: RunIdentity, input: z.infer<typeof fixtureInput>) {
+  const sources = input.regionalDrafts ? await seedSources(run, input.regionalDrafts) : [];
+  if (!sources) return undefined;
+  const drafts = input.regionalDrafts ?? (input.drafts ?? []).map((status) => ({ status, region: "global" }));
   return withDatabase(system, async (db) => {
     if (!await lockRun(db, run.runId, run.owner)) return undefined;
     const ids: Record<string, string> = {};
-    for (const [index, status] of (input.drafts ?? []).entries()) {
+    for (const [index, { status, region }] of drafts.entries()) {
       const position = index + 1;
+      const { sampleId, captionId, caption } = sources[index] ??
+        { sampleId: fixtureSampleId, captionId: null, caption: fixtureCaption };
       await db.query(`
-        insert into ig_drafts (sample_id, region_key, caption, status, week_start, acceptance_run, position)
-        values ($1, 'global', $2, $3, '2026-01-05', $4, $5) on conflict do nothing
-      `, [fixtureSampleId, fixtureCaption, status, run.runId, position]);
+        insert into ig_drafts (sample_id, region_key, caption_snippet_id, caption, status, week_start, acceptance_run, position)
+        values ($1, $2, $3, $4, $5, '2026-01-05', $6, $7) on conflict do nothing
+      `, [sampleId, region, captionId, caption, status, run.runId, position]);
       const result = await db.query(`
         select draft_id as id from ig_drafts where acceptance_run = $1 and position = $2
-      `, [run.runId, position]);
+          and sample_id = $3 and region_key = $4 and week_start = '2026-01-05'
+      `, [run.runId, position, sampleId, region]);
       ids["draft" + position] = z.object({ id: z.uuid() }).parse(result.rows[0]).id;
     }
     const resource = await db.query("select current_schema() as database");
@@ -50,17 +114,39 @@ export function draftSnapshot(run: RunIdentity) {
       select kind from notifications_outbox where task_id in
         (select id from tasks where acceptance_run = $1 and task_type = $2) order by created_at, id
     `, [run.runId, generationType]);
+    const calls = await db.query(`
+      select count(*) filter (where event_kind = $1)::int as "mockCreateDraftCalls",
+        count(*) filter (where event_kind = $2)::int as "mockPublishCalls"
+      from audit_log where subject_id = $3 and event_kind in ($1, $2)
+    `, [mockEvents.createDraft, mockEvents.publish, run.runId]);
     return {
       drafts: draftRow.pick({ id: true, status: true, caption: true }).array().parse(drafts.rows),
       registrations: z.object({ draftId: z.uuid() }).array().parse(registrations.rows),
       tasks: z.object({ id: z.uuid(), status: z.string(), attempts: z.number() }).array().parse(tasks.rows),
       outbox: z.object({ kind: z.string() }).array().parse(outbox.rows),
-      mockPublishCalls: 0, // The adapter only creates drafts and has no publish operation.
+      ...z.object({ mockCreateDraftCalls: z.number(), mockPublishCalls: z.number() }).parse(calls.rows[0]),
     };
   });
 }
 
 export async function controlDrafts(run: RunIdentity, input: z.infer<typeof fixtureControls>, now: Date) {
+  const withdrawal = input.withdraw;
+  if (withdrawal) {
+    const withdrawn = await withDatabase(fixtureAdmin(run), async (db) => {
+      if (!await lockRun(db, run.runId, run.owner)) return false;
+      const changed = withdrawal.source === "image"
+        ? await db.query(`update sample_designs set status = 'withdrawn'
+            where sample_id = (select sample_id from ig_drafts where draft_id = $1 and acceptance_run = $2)
+              and starts_with(sample_id, $3)`,
+        [withdrawal.draftId, run.runId, samplePrefix(run)])
+        : await db.query(`update copy_snippets set status = 'withdrawn'
+            where snippet_id = (select caption_snippet_id from ig_drafts where draft_id = $1 and acceptance_run = $2)
+              and acceptance_run = $2`,
+        [withdrawal.draftId, run.runId]);
+      return changed.rowCount === 1;
+    });
+    if (!withdrawn) return false;
+  }
   if (input.fault) {
     const written = await withDatabase(system, async (db) => {
       if (!await lockRun(db, run.runId, run.owner)) return false;
@@ -86,7 +172,10 @@ export function cleanupDrafts(run: RunIdentity, expiresAt: Date, expiredOnly: bo
     if (registered.rowCount !== 1) return;
     await db.query("delete from ig_publish_log where acceptance_run = $1", [run.runId]);
     await db.query("delete from ig_drafts where acceptance_run = $1", [run.runId]);
-    await db.query("delete from audit_log where event_kind = $1 and subject_id = $2", [generationFault, run.runId]);
+    await db.query("delete from copy_snippets where acceptance_run = $1", [run.runId]);
+    await db.query("delete from sample_designs where starts_with(sample_id, $1)", [samplePrefix(run)]);
+    await db.query("delete from audit_log where event_kind = any($1) and subject_id = $2",
+      [[generationFault, ...Object.values(mockEvents)], run.runId]);
     // Purge foundation-owned rows in the same transaction and run lock as the draft rows.
     await db.query("delete from notifications_outbox where task_id in (select id from tasks where acceptance_run = $1)", [run.runId]);
     await db.query("delete from tasks where acceptance_run = $1", [run.runId]);
