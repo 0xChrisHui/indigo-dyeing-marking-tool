@@ -31,6 +31,7 @@ export default async function ProductPage({ params }: Props) {
   const sample = (await readApprovedSamples(context.regionKey))
     .find((design) => design.status === "approved" && design.regionKeys.includes(context.regionKey));
   const { currency, tiers } = productPrices(product, context);
+  const priceLocale = context.locale === "ar" ? context.locale : language;
   const structuredData = productJsonLd({ name: t(product.name), description: t("description"), image: sample?.imageRoute ?? exampleImage });
   return (
     <>
@@ -65,7 +66,7 @@ export default async function ProductPage({ params }: Props) {
             <tbody>{tiers.map(({ sizes, amount }) => (
               <tr key={sizes.join(", ")} className="border-b border-border">
                 <td className="py-2"><bdi dir="ltr">{sizes.join(", ")}</bdi></td>
-                <td><bdi dir="ltr">{formatPrice(language, currency, amount)}</bdi></td>
+                <td><bdi dir="ltr" lang={priceLocale}>{formatPrice(priceLocale, currency, amount)}</bdi></td>
               </tr>
             ))}</tbody>
           </table>
