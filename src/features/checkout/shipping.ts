@@ -9,6 +9,25 @@ const positive = z.number().positive();
 const cents = z.int().nonnegative().max(100_000_000);
 const settingKeys = ["cn_shipping_flat", "international_domestic_cny_cents_per_kg", "usd_to_cny", "minimum_billable_weight_grams"];
 
+function internationalCharges(grams: number, domesticRate: number, rate: number, fx: number) {
+  // Use the configured decimal rate as a ratio so a half-cent rounds up exactly.
+  const [mantissa = "", exponent = "0"] = fx.toString().split("e");
+  const [whole = "", fraction = ""] = mantissa.split(".");
+  const places = fraction.length - Number(exponent);
+  const fxUnits = BigInt(whole + fraction) * 10n ** BigInt(Math.max(0, -places));
+  const fxScale = 10n ** BigInt(Math.max(0, places));
+  const divisor = 1000n * fxUnits;
+  const domestic = BigInt(grams) * BigInt(domesticRate) * fxScale;
+  const international = BigInt(grams) * BigInt(rate) * fxUnits;
+  const total = (domestic + international + divisor / 2n) / divisor;
+  const domesticFloor = domestic / divisor;
+  const remaining = total - domesticFloor - international / divisor;
+  // Allocate the first extra cent to the larger remainder, with domestic first on a tie.
+  const domesticLeg = domesticFloor + BigInt(remaining === 2n ||
+    (remaining === 1n && domestic % divisor >= international % divisor));
+  return { domesticLeg: Number(domesticLeg), internationalLeg: Number(total - domesticLeg), total: Number(total) };
+}
+
 export async function shippingQuote(db: PoolClient, input: QuoteInput, now: Date, usRateOverride?: number): Promise<Quote | null> {
   const { country, region, cnDestination, category, quantity } = input;
   if (region === "cn" ? country !== (cnDestination === "mainland" ? "CN" : cnDestination === "hong-kong" ? "HK" : "") : Boolean(cnDestination)) {
@@ -31,21 +50,13 @@ export async function shippingQuote(db: PoolClient, input: QuoteInput, now: Date
   const fx = positive.parse(settings.usd_to_cny);
   const domestic = region === "cn";
   const billableGrams = domestic ? grams : Math.max(z.int().positive().parse(settings.minimum_billable_weight_grams), grams);
-  const domesticExact = domestic
-    ? cents.parse(settings.cn_shipping_flat ?? 2000)
-    : billableGrams * cents.parse(settings.international_domestic_cny_cents_per_kg) / (1000 * fx);
-  const internationalExact = domestic ? 0 : billableGrams * (rate ?? 0) / 1000;
-  const total = Math.round(domesticExact + internationalExact);
-  const domesticFloor = Math.floor(domesticExact);
-  const internationalFloor = Math.floor(internationalExact);
-  const remaining = total - domesticFloor - internationalFloor;
-  // Allocate the first extra cent to the larger fractional remainder, with domestic first on a tie.
-  const domesticLeg = domesticFloor + Number(remaining === 2 ||
-    (remaining === 1 && domesticExact - domesticFloor >= internationalExact - internationalFloor));
-  const internationalLeg = total - domesticLeg;
+  const flat = domestic ? cents.parse(settings.cn_shipping_flat ?? 2000) : null;
+  const charges = flat === null
+    ? internationalCharges(billableGrams, cents.parse(settings.international_domestic_cny_cents_per_kg), rate ?? 0, fx)
+    : { domesticLeg: flat, internationalLeg: 0, total: flat };
   return quoteDetails.parse({
     region, country, cnDestination, items: [{ category, weightKg: grams / 1000 }],
-    billableGrams, domesticLeg, internationalLeg, total,
+    billableGrams, ...charges,
     currency: domestic ? "CNY" : "USD", fx, quotedAt: now.toISOString(), expiresAt: new Date(now.getTime() + quoteLifetime).toISOString(),
   });
 }
