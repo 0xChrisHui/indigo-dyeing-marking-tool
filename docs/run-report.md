@@ -58,3 +58,27 @@ F1 的开发目标完成：10 个板块里有 10 个的代码合并进 `integrat
 - 批次自带的总报告任务因 `blocked` 失败，本文件代替它。
 - #80 的合并标题沿用了 Cezar 的「Draft: delivery blocked」，实际内容是稻米交付，以本表为准。
 - 所有合并均先扫描改动中的域名、密钥与主网开关；未设置 `ALLOW_MAINNET`、`ALLOW_REAL_RICE`。
+
+## 2026-11-30 下午更新
+
+### 人工验收已通过（`manual-test`，维护者执行）
+- 真实 Semi 登录经中转完成授权，首位管理员通过受保护的一次性工具绑定，复登后进入后台。师傅账号登录待验。
+- 稻米 DEMO：10 DEMO 建单与查单通过，按维护者决定以 1 DEMO 完成支付和回跳，订单标为已付款的内测单。真实响应不带 `payee_account_id`，且订单放在 `data` 对象里，已由 #85、#95 兼容。
+- Stripe 回调穿过部署保护并验签通过。
+
+### 并行修复（均已合并到 `integration`）
+- #89、#90：admin 的 Semi 登录。`sub` 可能是整数；经中转的来源校验；首位管理员绑定工具。
+- #91 checkout、#92 ig-drafts、#93 payments、#94 seo-geo、#95 稻米 DEMO 兼容：各自的审查遗留。
+- #96：前端大修（鼠标蓝染留痕、首页磁贴与 Playground、按钮与地区菜单、各地区图库）。foundation 分支在 PR 上没有 e2e（守卫红会让验收收集和 e2e 一并跳过），这次靠合并后的集成 e2e 验证。
+
+### 维护者决定
+- checkout 第 5 项（收回 worker 对 `orders` 的整表读权限）：**生产发布和真实买家之前必须完成**，现在不做。做法需要先放行一类"只收窄权限"的 `REVOKE` 语句并改受保护的迁移校验器，再提迁移；任务交接见 `local/S5-orders-revoke-session-prompt.md`。
+- `SEO_SITE_URL`：正式发布时再启用，需要在 `env.manifest.json` 登记并填值。域名已购买。
+- `/:region/how-it-works`：继续由地基持有，seo-geo 提供说明与元数据，"怎么定制"的说明文字以后补。
+- 真实邮件发送：域名已购买，待维护者在 Resend 注册并配置域名，再接沙箱适配器和模板。
+
+### 仍未完成
+- 稻米资金一致性（重复收款、过期重开出现双意图、创建响应丢失后卡住、对账重试耗尽、取消后收到的付款、验收收银页有效期）和订单详情页的"返回应用"提示（后者依赖前者导出组件）。
+- 占位收款地址换成真实地址；`template-final`；`integration` 并入 `main`、`production` 发布与域名切换。
+- 人工窗口剩余：师傅账号 Semi 登录、Checkout Session 过期、大图上传经中转、Telegram 真实发送、Stripe 测试卡完整付款。
+- 前端：西语和阿语新增文案需母语审阅；阿语页价格写法不统一；EU 币种规则未定；需要署名的 CC BY、CC BY-SA 图片与 MIT 版权声明待核对；Playground 的 meme 原图许可未知，维护者已豁免 AGENTS.md 对应一条并承担风险。
