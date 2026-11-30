@@ -1,14 +1,19 @@
 import { z } from "zod";
 import { withDatabase } from "@/lib/db/server";
+import { orderStatus } from "@/lib/contracts";
 import type { Job, JobHandlers } from "@/lib/jobs/types";
-import { audit, deadlineJobs, deadlineKey, mockEmail, orderRow, system } from "./store";
+import { audit, deadlineJobs, deadlineKey, mockEmail, system } from "./store";
+
+const deadlineOrder = z.object({
+  id: z.uuid(), status: orderStatus, is_test: z.boolean(), acceptance_run: z.string().nullable(),
+});
 
 async function deadline(job: Job) {
   const id = z.uuid().parse(job.idempotencyKey.split(":").at(-1));
   await withDatabase(system, async (db) => {
-    const order = await db.query("select * from orders where id = $1 for update", [id]);
+    const order = await db.query("select id, status, is_test, acceptance_run from orders where id = $1 for update", [id]);
     if (!order.rows[0]) return;
-    const row = orderRow.parse(order.rows[0]);
+    const row = deadlineOrder.parse(order.rows[0]);
     if (deadlineKey(row, job.type) !== job.idempotencyKey) throw new Error("Invalid order deadline.");
     if (row.is_test) return;
     const reviewLate = job.type === deadlineJobs[0] && ["paid", "maker_review"].includes(row.status);

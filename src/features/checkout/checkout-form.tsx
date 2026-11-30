@@ -2,22 +2,38 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { RegionKey } from "@/lib/contracts";
 import { AddressFields, control } from "./address-fields";
 import type { Quote } from "./input";
 import type { PriceOptions } from "./prices";
+import type { QuotedItem } from "./shipping";
 
 type Product = "scarf" | "t-shirt" | "tote";
-type QuoteState = { status: "unsupported" | "error" } | { status: "ready"; quote: Quote & { quoteToken: string }; received: number };
+type QuoteState = { status: "unsupported" | "error" } | { status: "ready"; quote: Quote & { item: QuotedItem; quoteToken: string }; received: number };
 type Props = {
-  region: RegionKey; canOrder: boolean; cart: string; previewId?: string;
+  region: RegionKey; canOrder: boolean; fixtureCart?: string; previewId?: string;
   defaultCountry: string; destinations: { code: string; label: string }[]; prices: PriceOptions;
 };
 const confirmationKeys = ["illustration", "rights", "taxes"] as const;
+const cartIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
-export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry, destinations, prices }: Props) {
+function pendingCartForEntry(previewId: string) {
+  const pending: { previewId?: unknown; id?: unknown } | undefined = window.history.state?.indigoCheckoutCart;
+  if (pending?.previewId === previewId && typeof pending.id === "string" && cartIdPattern.test(pending.id)) return pending.id;
+}
+
+function cartForEntry(previewId: string) {
+  const pending = pendingCartForEntry(previewId);
+  if (pending) return pending;
+  // Persist before sending the request. Reload keeps the cart, while a new checkout entry gets a new one.
+  const id = window.crypto.randomUUID();
+  window.history.replaceState({ ...window.history.state, indigoCheckoutCart: { previewId, id } }, "");
+  return id;
+}
+
+export function CheckoutForm({ region, canOrder, fixtureCart, previewId, defaultCountry, destinations, prices }: Props) {
   const t = useTranslations("checkout");
   const locale = useLocale();
   const router = useRouter();
@@ -31,8 +47,9 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
   const [state, setState] = useState<{ key: string; result: QuoteState }>();
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const missingCart = useRef<string | null>(null);
   const domestic = region === "cn";
-  const query = new URLSearchParams({ region, category: product, quantity, country: domestic ? cnDestination === "mainland" ? "CN" : "HK" : country });
+  const query = new URLSearchParams({ region, category: product, size, quantity, country: domestic ? cnDestination === "mainland" ? "CN" : "HK" : country });
   if (domestic) query.set("cnDestination", cnDestination);
   const queryString = query.toString();
   const quoteKey = queryString + ":" + refresh;
@@ -42,23 +59,41 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
   const expired = expiredKey === quoteKey;
 
   useEffect(() => {
-    if (!canOrder || !/^[1-9]\d*$/.test(quantity) || Number(quantity) > 100) return;
+    if (!canOrder) return;
     const controller = new AbortController();
     const update = (value: QuoteState) => {
       if (!controller.signal.aborted) setState({ key: quoteKey, result: value });
     };
     async function fetchQuote() {
       try {
+        const pending = previewId && !fixtureCart ? pendingCartForEntry(previewId) : undefined;
+        if (pending && missingCart.current !== pending) {
+          const response = await fetch("/api/orders?cartId=" + pending, { signal: controller.signal });
+          if (response.ok) {
+            const order: { id: string; region: RegionKey } = await response.json();
+            if (!controller.signal.aborted) router.replace("/" + order.region + "/orders/" + order.id);
+            return;
+          }
+          if (response.status !== 404) {
+            update({ status: "error" });
+            return;
+          }
+          if (!controller.signal.aborted) missingCart.current = pending;
+        }
+        if (!size || !/^[1-9]\d*$/.test(quantity) || Number(quantity) > 100) return;
         const response = await fetch("/api/shipping/quote?" + queryString, { signal: controller.signal });
         if (response.ok) update({ status: "ready", quote: await response.json(), received: Date.now() });
-        else update({ status: response.status === 422 ? "unsupported" : "error" });
+        else {
+          const unsupported = response.status === 422 && (await response.json()).code === "destination_unsupported";
+          update({ status: unsupported ? "unsupported" : "error" });
+        }
       } catch {
         update({ status: "error" });
       }
     }
     void fetchQuote();
     return () => controller.abort();
-  }, [canOrder, quantity, queryString, quoteKey]);
+  }, [canOrder, fixtureCart, previewId, size, quantity, queryString, quoteKey, router]);
 
   useEffect(() => {
     if (result?.status !== "ready") return;
@@ -76,10 +111,12 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
     setSubmitError("");
     setSubmitting(true);
     try {
+      const cartId = fixtureCart ?? cartForEntry(previewId);
+      missingCart.current = null;
       const response = await fetch("/api/orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          region, cartId: cart, previewId, product, size, country: quote.country, quantity: Number(quantity),
+          region, cartId, previewId, product, size, country: quote.country, quantity: Number(quantity),
           confirmations, email, quoteToken: quote.quoteToken, cnDestination: quote.cnDestination,
           address: domestic ? Object.fromEntries(fields) : undefined,
         }),
@@ -87,6 +124,7 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
       const data = await response.json();
       if (!response.ok) {
         if (data.code === "quote_invalid_or_expired") setExpiredKey(quoteKey);
+        else if (data.code === "quote_item_required") setSubmitError(t("reloadQuote"));
         else setSubmitError(data.code === "invalid_address" ? t("invalidAddress") : t("error"));
         return;
       }
@@ -98,11 +136,8 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
     }
   }
 
-  const price = prices[product].find((item) => item.size === size);
   const formatPrice = new Intl.NumberFormat(locale, { style: "currency", currency: quote?.currency ?? "USD" });
-  const itemTotal = quote && price
-    ? Number(quantity) * (domestic ? price.cny ?? Math.round(price.usd * quote.fx / 100) * 100 : price.usd)
-    : undefined;
+  const itemTotal = quote ? Number(quantity) * (domestic ? quote.item.cny : quote.item.usd) : undefined;
   return (
     <form onSubmit={submit} className="card grid max-w-3xl gap-5 rounded-md">
       <p className="text-muted-foreground">{t("prices")}</p>
@@ -146,7 +181,10 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
         <div className="flex flex-wrap justify-between gap-x-3 font-medium"><dt>{t("orderTotal")}</dt><dd><bdi>{formatPrice.format((itemTotal + quote.total) / 100)}</bdi></dd></div>
       </dl>}
       {(expired || result?.status === "error") && <div>
-        <Button type="button" variant="outline" onClick={() => setRefresh(refresh + 1)}>{t("refreshQuote")}</Button>
+        <Button type="button" variant="outline" onClick={() => {
+          missingCart.current = null;
+          setRefresh(refresh + 1);
+        }}>{t("refreshQuote")}</Button>
       </div>}
       {result?.status === "unsupported" && <div><p>{t("unsupported")}</p><Link className="underline" href={`/${region}/contact`}>{t("contact")}</Link></div>}
       {domestic && <>
