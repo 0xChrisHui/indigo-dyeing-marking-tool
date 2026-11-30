@@ -13,6 +13,14 @@ export const orderTransitions: Readonly<Record<Status, readonly Status[]>> = {
   disputed: ["refunded"],
 };
 
+// A Rice payment is checked against the amount its intent locked when it was created (the caller passes it), so a later
+// change of the DEMO setting cannot strand a payment that was made for the old amount. Without a locked amount the current
+// setting applies. Either way the amount must be a positive integer.
+export function riceAmountMatches(paidAmount: number, lockedAmount: number | undefined, currentSetting: number) {
+  const expected = lockedAmount ?? currentSetting;
+  return Number.isInteger(expected) && expected > 0 && paidAmount === expected;
+}
+
 export function rejectionFor(from: Status, to: Status, isTest: boolean) {
   if (isTest && to === "in_production") return "test_order";
   if (!orderTransitions[from].includes(to)) return "invalid_transition";

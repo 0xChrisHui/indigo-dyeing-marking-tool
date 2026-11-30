@@ -69,3 +69,8 @@
 - 新增表 `order_signals`（订单编号、异常类型 `paid_unconfirmed`、起点；删订单时级联删除）和 `src/features/checkout/index.ts` 导出的 `recordOrderSignal`、`listOrderSignals`、`clearOrderSignal`。只有 `system` 能写和删，`system` 与 `admin` 能读；信号不含收件人、地址、手机号和支付明细。
 - 用途：`admin` 的提醒任务只读该信号，超过 30 分钟生成一条脱敏通知；`payments` 查到渠道已付而本地未确认时调用 `recordOrderSignal`，确认后调用 `clearOrderSignal`。`payments` 的接线在 `payments` 交付后另行补（F1 内 `payments` 不依赖它）。
 - 维护者 2026-11-30 决定（计划 4.7、6.8、第 9 节）：师傅与管理员权限相同，因此 `admin` 以管理员执行者读订单，不需要本板块再提供按角色裁剪的读取入口。
+
+## 返修 fix/checkout-3：稻米付款按锁定金额核对
+
+- `transitionOrder` 的付款事件新增可选参数 `riceIntentAmount`（稻米板块创建支付意图时锁定的积分）。稻米付款按它核对，不再重读当前 `settings.rice_demo_amount`；设置改动只影响之后新建的意图。不带该参数时沿用当前设置，旧调用不受影响。金额必须是正整数。纯函数 `riceAmountMatches` 有单元测试，覆盖"意图锁定 10，设置改为 11 后 10 的付款仍通过、新意图按 11"。
+- 这解决独立审查提出的第 3 条"设置变更会让已核实的稻米付款被拒"。
