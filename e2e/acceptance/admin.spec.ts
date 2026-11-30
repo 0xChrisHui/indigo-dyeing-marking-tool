@@ -6,7 +6,7 @@ import { cookieHeader } from "../support/cookies";
 const write = moduleTest("admin");
 const orders = "/api/admin/orders";
 const settings = "/api/admin/settings";
-const sampleAddress = { recipient: "Synthetic recipient", phone: "00000000000", address: "Synthetic delivery point" };
+const sampleAddress = { recipient: "Synthetic recipient", phone: "15353000580", address: "Synthetic delivery point" };
 type AdminOrder = {
   id: string; state: string; version: number; isTest: boolean; product: string; size: string;
   address?: typeof sampleAddress; mediaRoute: string; previewRoute: string;
