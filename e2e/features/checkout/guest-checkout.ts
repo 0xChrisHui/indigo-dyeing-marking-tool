@@ -1,19 +1,24 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { open } from "../../support/acceptance";
 
-export async function startGuestCheckout(page: Page) {
+export async function createGuestPreview(request: APIRequestContext) {
   // Use the normal preview mutation to establish the guest session in the disposable test schema.
-  const preview = await page.request.post("/api/customize/previews", {
+  const preview = await request.post("/api/customize/previews", {
     data: { region: "us", source: "sample", id: "fixture-rings" },
   });
   expect(preview.ok()).toBe(true);
   const { preview: started } = await preview.json();
   expect(started?.id).toBeTruthy();
+  return started.id as string;
+}
+
+export async function startGuestCheckout(page: Page) {
+  const previewId = await createGuestPreview(page.request);
   await expect.poll(async () => {
-    const response = await page.request.get("/api/customize/previews", { params: { region: "us", id: started.id } });
+    const response = await page.request.get("/api/customize/previews", { params: { region: "us", id: previewId } });
     return response.ok() ? (await response.json()).preview?.state : undefined;
   }, { timeout: 15_000 }).toBe("ready");
-  await open(page, "/us/checkout?previewId=" + started.id);
+  await open(page, "/us/checkout?previewId=" + previewId);
 }
 
 export async function prepareSubmission(page: Page) {

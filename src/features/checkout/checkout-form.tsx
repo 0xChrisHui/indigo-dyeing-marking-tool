@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import type { RegionKey } from "@/lib/contracts";
 import { AddressFields, control } from "./address-fields";
@@ -47,6 +47,7 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
   const [state, setState] = useState<{ key: string; result: QuoteState }>();
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const missingCart = useRef<string | null>(null);
   const domestic = region === "cn";
   const query = new URLSearchParams({ region, category: product, size, quantity, country: domestic ? cnDestination === "mainland" ? "CN" : "HK" : country });
   if (domestic) query.set("cnDestination", cnDestination);
@@ -66,7 +67,7 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
     async function fetchQuote() {
       try {
         const pending = previewId && !fixtureCart ? pendingCartForEntry(previewId) : undefined;
-        if (pending) {
+        if (pending && missingCart.current !== pending) {
           const response = await fetch("/api/orders?cartId=" + pending, { signal: controller.signal });
           if (response.ok) {
             const order: { id: string; region: RegionKey } = await response.json();
@@ -77,6 +78,7 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
             update({ status: "error" });
             return;
           }
+          if (!controller.signal.aborted) missingCart.current = pending;
         }
         if (!size || !/^[1-9]\d*$/.test(quantity) || Number(quantity) > 100) return;
         const response = await fetch("/api/shipping/quote?" + queryString, { signal: controller.signal });
@@ -110,6 +112,7 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
     setSubmitting(true);
     try {
       const cartId = fixtureCart ?? cartForEntry(previewId);
+      missingCart.current = null;
       const response = await fetch("/api/orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -178,7 +181,10 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
         <div className="flex flex-wrap justify-between gap-x-3 font-medium"><dt>{t("orderTotal")}</dt><dd><bdi>{formatPrice.format((itemTotal + quote.total) / 100)}</bdi></dd></div>
       </dl>}
       {(expired || result?.status === "error") && <div>
-        <Button type="button" variant="outline" onClick={() => setRefresh(refresh + 1)}>{t("refreshQuote")}</Button>
+        <Button type="button" variant="outline" onClick={() => {
+          missingCart.current = null;
+          setRefresh(refresh + 1);
+        }}>{t("refreshQuote")}</Button>
       </div>}
       {result?.status === "unsupported" && <div><p>{t("unsupported")}</p><Link className="underline" href={`/${region}/contact`}>{t("contact")}</Link></div>}
       {domestic && <>

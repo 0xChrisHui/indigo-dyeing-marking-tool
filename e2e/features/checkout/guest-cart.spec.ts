@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { prepareSubmission, startGuestCheckout } from "./guest-checkout";
+import { createGuestPreview, prepareSubmission, startGuestCheckout } from "./guest-checkout";
 
 test("reloading after a lost order response recovers the cart even when quoting fails", async ({ page, request }) => {
   await startGuestCheckout(page);
@@ -20,6 +20,7 @@ test("reloading after a lost order response recovers the cart even when quoting 
   await page.route("**/api/shipping/quote?**", (route) => route.abort("failed"));
   await page.reload();
   await expect(page).toHaveURL(new RegExp("/us/orders/" + committedId + "$"), { timeout: 20_000 });
+  await createGuestPreview(request);
   const otherBuyer = await request.get("/api/orders", { params: { cartId: cartId ?? "" } });
   expect(otherBuyer.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "Order status", exact: true })).toBeVisible({ timeout: 20_000 });
