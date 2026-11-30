@@ -58,6 +58,7 @@ const approvedFoundationRepairs = new Map([[96, {
   branch: "fix/foundation-23",
   reviewedBase: "84d5f0158b50e9c9dec74659ae8da2da93a62f73",
   reviewedHead: "8be30585fe3dd34c327af8cb5e4b8bbe7ca7a80f",
+  evidenceHead: "ac60e7c6b006944db526fb384dac3326f0a1f1af", // PR 99 ran the full suite with the reviewed repair in its history.
   paths: [
     "docs/decisions/foundation.md",
     "docs/decisions/storefront.md",
@@ -220,10 +221,24 @@ function isApprovedFoundationRepair(pr, parent, merged) {
   if (!reviewed || pr.head.ref !== reviewed.branch || pr.head.sha !== reviewed.reviewedHead ||
       !isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login)) return false;
   // These approvals cover only the reviewed patches. The normal module guard does not own those paths.
-  const { reviewedBase, reviewedHead, paths } = reviewed;
-  return git("merge-base", parent, reviewedHead) === reviewedBase &&
-    git("diff", "--name-only", "--no-renames", parent, merged) === paths.join("\n") &&
-    git("ls-tree", merged, "--", ...paths) === git("ls-tree", reviewedHead, "--", ...paths);
+  const { reviewedBase, reviewedHead, evidenceHead, paths } = reviewed;
+  if (git("merge-base", parent, reviewedHead) !== reviewedBase ||
+      git("diff", "--name-only", "--no-renames", parent, merged) !== paths.join("\n") ||
+      git("ls-tree", merged, "--", ...paths) !== git("ls-tree", reviewedHead, "--", ...paths)) return false;
+  requireEvidence(fullSha.test(evidenceHead), "Missing full evidence head for foundation repair " + pr.number);
+  // A squash-merged evidence head may no longer have a branch of its own.
+  try {
+    git("cat-file", "-e", evidenceHead + "^{commit}");
+  } catch {
+    git("fetch", "--no-tags", "--no-write-fetch-head", "origin", evidenceHead);
+  }
+  requireEvidence(git("merge-base", merged, evidenceHead) === merged,
+    "Foundation repair merge must be an ancestor of its evidence head");
+  requireEvidence(
+    git("--literal-pathspecs", "ls-tree", "--full-tree", evidenceHead, "--", ...paths) ===
+      git("--literal-pathspecs", "ls-tree", "--full-tree", merged, "--", ...paths),
+    "Foundation repair evidence must match all reviewed paths");
+  return true;
 }
 
 function readReviews(pr, head) {
@@ -306,13 +321,13 @@ function releasesThrough(target, requireChecks = true) {
     const foundationRepair = isApprovedFoundationRepair(pr, fields[1], sha);
     requireEvidence(owner || auxiliary || typeSync || lockedDataFix || mainSync || foundationRepair, "Unrecognised integration merge " + sha);
     if (requireChecks && !typeSync && !lockedDataFix && !mainSync && !hasTrustedSchemaStatus(sha)) {
-      const head = pr.head.sha;
+      const head = foundationRepair ? approvedFoundationRepairs.get(pr.number).evidenceHead : pr.head.sha;
       requireEvidence(fullSha.test(head), "Missing reviewed pull request head");
-      // GitHub requires these named checks on the reviewed head. The target guard
-      // also stamps the head with its trusted workflow run URL.
+      // Named checks apply to the selected evidence head. The target guard
+      // stamps ordinary PR heads with its trusted workflow run URL.
       const statuses = api("commits/" + head + "/statuses?per_page=100", true).flat();
       const checkRuns = api("commits/" + head + "/check-runs?filter=latest&per_page=100", true).flatMap((page) => page.check_runs);
-      const guard = statuses.find((status) => status.context === "guard");
+      const guard = foundationRepair ? undefined : statuses.find((status) => status.context === "guard");
       const trustedUrl = new RegExp("^https://github\\.com/" + repository.replaceAll(".", "\\.") + "/actions/runs/(\\d+)$");
       const guardRunId = trustedUrl.exec(guard?.target_url ?? "")?.[1];
       const guardRun = guardRunId && api("actions/runs/" + guardRunId);
