@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { RunIdentity } from "./runs";
+import { parseIdentity, type RunIdentity } from "./runs";
 
 // A module whose acceptance fixture has to drive another module's routes (admin drives checkout and customize) registers a
 // separate run for each of them, because a run id is bound to exactly one module. This derives that run from the
@@ -12,9 +12,11 @@ function uuidFrom(seed: string) {
 }
 
 export function deriveRun(identity: RunIdentity, moduleId: string): RunIdentity {
-  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(moduleId)) throw new Error("Derive runs only for a module id.");
+  if (!parseIdentity(identity)) throw new Error("Derive runs only from a synthetic run identity.");
+  // The run registry stores the module name in a column limited to 40 characters.
+  if (moduleId.length > 40 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(moduleId)) throw new Error("Derive runs only for a module id.");
   return {
     runId: "e2e-" + uuidFrom("run:" + identity.runId + ":" + moduleId),
-    owner: "fixture-" + uuidFrom("owner:" + identity.owner + ":" + moduleId),
+    owner: "fixture-" + uuidFrom("owner:" + identity.runId + ":" + identity.owner + ":" + moduleId),
   };
 }

@@ -119,10 +119,20 @@ async function startSemi(request: APIRequestContext, fixture: AcceptanceFixture)
     expect(after.settings.shippingRates.US).toBe(rate);
     expect(after.audit).toHaveLength(before.audit.length + 1);
     expect(after.audit.at(-1)).toMatchObject({ actor: fixture.id("admin"), kind: "shipping_rate_updated" });
-    // A maker may change it like the admin; a buyer may not.
+    // A maker changes it like the admin, and the audit entry names the maker, not the admin.
+    await fixture.signIn(page.request, "maker-a");
+    const makerRate = rate + 100;
+    expect((await page.request.patch(settings + "/shipping-rates/US", { data: { centsPerKg: makerRate } })).status()).toBe(200);
+    const afterMaker = await fixture.state<AdminState>();
+    expect(afterMaker.settings.shippingRates.US).toBe(makerRate);
+    expect(afterMaker.audit).toHaveLength(after.audit.length + 1);
+    expect(afterMaker.audit.at(-1)).toMatchObject({ kind: "shipping_rate_updated" });
+    expect(afterMaker.audit.at(-1)?.actor).toBeTruthy();
+    expect(afterMaker.audit.at(-1)?.actor).not.toBe(fixture.id("admin"));
+    // A buyer may not.
     await fixture.signIn(page.request, "buyer-a");
-    expect([403, 404]).toContain((await page.request.patch(settings + "/shipping-rates/US", { data: { centsPerKg: rate + 100 } })).status());
-    expect(await fixture.state<AdminState>()).toMatchObject({ settings: after.settings, audit: after.audit });
+    expect([403, 404]).toContain((await page.request.patch(settings + "/shipping-rates/US", { data: { centsPerKg: makerRate + 100 } })).status());
+    expect(await fixture.state<AdminState>()).toMatchObject({ settings: afterMaker.settings, audit: afterMaker.audit });
   });
 
   write("admin:private-forwarder", async ({ page, request, seed }) => {
