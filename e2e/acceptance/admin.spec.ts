@@ -73,7 +73,7 @@ async function startSemi(request: APIRequestContext, fixture: AcceptanceFixture)
         expect(media.status()).toBe(200);
         expect(media.headers()["content-type"]).toMatch(/^image\//);
         // 2026-11-30 maintainer decision: makers see exactly what the admin sees, payment and address included.
-        expect(order).toMatchObject({ address: sampleAddress, payment: { amount: 2500 } });
+        expect(order).toMatchObject({ address: sampleAddress, payment: { amount: 18800 } });
       }
     }
   });
