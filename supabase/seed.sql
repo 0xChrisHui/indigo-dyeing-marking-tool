@@ -85,7 +85,7 @@ insert into shipping_rates (country_code, region_key, cents_per_kg, currency) va
 on conflict do nothing;
 insert into settings (setting_key, value) values
   ('international_domestic_cny_cents_per_kg','2000'), ('cn_shipping_flat','2000'),
-  ('usd_to_cny','6.7'), ('rice_per_cny','10'), ('minimum_billable_weight_grams','500'),
+  ('usd_to_cny','6.7'), ('rice_per_cny','10'), ('rice_demo_amount','10'), ('minimum_billable_weight_grams','500'),
   ('order_pause_days','7'), ('order_pause_enabled','false'), ('daily_preview_limit','10'),
   ('quota_image-gen','{"calls":1000,"cents":5000}'), ('quota_llm','{"calls":1000,"cents":5000}'),
   ('quota_moderation','{"calls":1000,"cents":5000}'), ('quota_instagram','{"calls":1000,"cents":5000}')
