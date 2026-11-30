@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { ContactForm } from "@/features/storefront/contact-form";
 import { LegalLinks } from "@/features/storefront/links";
+import { pageMetadata } from "@/features/storefront/page-metadata";
 import { storefrontRegion } from "@/features/storefront/presentation";
 
 function consultationNumber() {
@@ -9,8 +10,12 @@ function consultationNumber() {
   return number && /^[1-9]\d{6,14}$/.test(number) ? number : undefined;
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ region: string }> }) {
+  return pageMetadata((await params).region, { title: "contact", description: "responseTime" });
+}
+
 export default async function ContactPage({ params }: { params: Promise<{ region: string }> }) {
-  const { context: { regionKey }, language, t } = await storefrontRegion((await params).region);
+  const { context: { regionKey }, attrs, t } = await storefrontRegion((await params).region);
   const domestic = regionKey === "cn";
   const email = domestic ? z.email().safeParse(process.env.STOREFRONT_CONTACT_EMAIL).data : undefined;
   const whatsapp = domestic ? undefined : consultationNumber();
@@ -18,7 +23,7 @@ export default async function ContactPage({ params }: { params: Promise<{ region
   const mailto = email ? "mailto:" + encodeURIComponent(email).replace("%40", "@") : undefined;
   return (
     <>
-      <section lang={language} className="grid max-w-2xl gap-4">
+      <section {...attrs} className="grid max-w-2xl gap-4">
         <h1>{t("contact")}</h1>
         <p>{t("responseTime")}</p>
         <dl className="grid gap-1">

@@ -1,0 +1,190 @@
+/*
+ * Home product layout, after the calm tile rhythm of the Apple iPhone page.
+ * Colors come from the foundation variables. Surfaces are translucent so the fixed dye canvas stays visible.
+ */
+.showcase {
+  display: grid;
+  gap: 2.5rem;
+  margin-block-start: 4rem;
+}
+
+.showcase-collection {
+  margin-block-start: 5rem;
+}
+
+.showcase-head {
+  display: grid;
+  gap: 0.75rem;
+  max-inline-size: 42rem;
+}
+
+.showcase-title {
+  font-size: clamp(1.875rem, 5vw, 3rem);
+  font-weight: 600;
+}
+
+.showcase-title:lang(en),
+.showcase-title:lang(es) {
+  letter-spacing: -0.02em;
+}
+
+.showcase-lead {
+  font-size: 1.25rem;
+}
+
+.showcase-actions {
+  padding-block-start: 0.75rem;
+}
+
+/* Only the primary action on the home page is a pill; the nesting outranks the foundation .button rule. */
+.showcase-actions .button {
+  inline-size: fit-content;
+  padding-inline: 1.75rem;
+  border-radius: 9999px;
+  font-size: 1.0625rem;
+}
+
+.showcase-link {
+  display: inline-flex;
+  inline-size: fit-content;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--primary);
+  font-size: 1.125rem;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.showcase-tiles {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.showcase-tile {
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 25%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+.showcase-photo {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--muted);
+}
+
+.showcase-photo img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.showcase-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.showcase-label {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.showcase-price {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.showcase-product {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  min-block-size: 11rem;
+  padding: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--border) 25%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+.showcase-product:has(:focus-visible) {
+  outline: 2px solid var(--foreground);
+  outline-offset: 4px;
+}
+
+.showcase-product-name {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.showcase-product-name:lang(en) {
+  letter-spacing: -0.02em;
+}
+
+/* The name link stretches over the whole tile so the tile itself is the touch target. */
+.showcase-product-link:hover {
+  text-decoration: none;
+}
+
+.showcase-product-link:focus-visible {
+  outline: none;
+}
+
+.showcase-product-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+
+.showcase-arrow {
+  color: var(--primary);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.showcase-arrow:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+@media (min-width: 48rem) {
+  .showcase {
+    gap: 3rem;
+    margin-block-start: 6rem;
+  }
+
+  .showcase-collection {
+    margin-block-start: 7rem;
+  }
+
+  .showcase-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .showcase-products {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .showcase-tile-wide {
+    grid-column: 1 / -1;
+  }
+
+  .showcase-tile-wide .showcase-photo {
+    aspect-ratio: 2 / 1;
+  }
+
+  .showcase-caption {
+    padding-inline: 1.5rem;
+  }
+
+  .showcase-product {
+    min-block-size: 15rem;
+    padding: 2rem;
+  }
+}
