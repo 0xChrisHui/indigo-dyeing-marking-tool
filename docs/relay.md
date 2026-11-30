@@ -37,7 +37,7 @@ acme.sh --config-home /etc/relay/acme --install-cert --ecc -d '<域名>' \
 |---|---|
 | `__SITE_DOMAIN__` | 主域 `<域名>` |
 | `__VERCEL_UPSTREAM__` | `manual-test` 的稳定 `.vercel.app` 别名，只填主机名 |
-| `__EDGE_SECRET_HEADER__`、`__EDGE_CLIENT_IP_HEADER__` | 应用约定的通用头名。当前占位预览使用 `x-edge-secret` 和 `x-edge-client-ip`，地基交付后按 `env.manifest.json` 更新 |
+| `__EDGE_SECRET_HEADER__`、`__EDGE_CLIENT_IP_HEADER__` | 取 `env.manifest.json` 中的 `x-edge-secret` 和 `x-edge-client-ip` |
 | `__EDGE_SECRET__`、`__VERCEL_BYPASS__` | 由部署者在服务器上从 `600` 环境文件读取，通过文件渲染到 tmpfs |
 
 只接受合法的 DNS 主机名、HTTP 头名、64 位十六进制边缘密钥及 Vercel 生成的放行密钥。渲染时使用原子替换，避免把密钥放进命令参数或输出。回源使用同一固定 Host 和 SNI，并通过系统 CA 校验证书。连接和读取超时为 5 秒和 60 秒。
@@ -50,3 +50,9 @@ acme.sh --config-home /etc/relay/acme --install-cert --ecc -d '<域名>' \
 - 配置完成后检查 `nginx -t`、acme.sh 证书清单、续期与探测定时器。直连中转 IP 时使用主域作为 SNI，确认 `/api/ping` 返回 `source=edge`、健康端点返回 204，并核对动态响应缓存头和预览的 `noindex`。
 - 用 Route 53 对大陆与境外来源查询，分别应返回中转和 Vercel。经批准的回落演练应观察健康端点变为 503、大陆查询返回 Default，并在恢复后重新返回中转。
 - 大陆浏览器验证 `/cn`、8～12 MB 上传和稻米返回。稻米付款人需点击「返回应用」。直连 Vercel 的预览受部署保护，登录态回跳与匿名回跳分别记录。浏览器向 Blob 域名直传是独立链路，阶段 A 实测失败时只开放选用样图。
+
+### D1 实测
+
+- 主域健康端点实测 204 → 503 → 204。大陆 DNS 从香港中转回落到 Vercel，随后切回中转。境外解析一直指向 Vercel，恢复后 16 个健康探针均返回 204。
+- 中转请求头已按 `env.manifest.json` 核对。人工预览经中转的 `/api/ping` 返回 HTTP 200 和 `source=edge`。Semi 启动和回调接受通过校验的中转请求，首位管理员复登后进入后台。
+- 经香港中转打开 `/global/customize`，应用成功完成 10.28 MB 合成图上传，浏览器直传 Blob。大陆网络的大图上传仍待实测。`/cn` 阶段 A 仅开放样图。

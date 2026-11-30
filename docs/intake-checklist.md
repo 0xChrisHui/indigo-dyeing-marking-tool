@@ -39,7 +39,7 @@
 | I-02 | `main-lock` 规则集 | 网页限制 `main` 更新（含合并 PR）、禁止删除和强推，绕过名单只有你 | — | — | — | — | — | `manual-check`；D2 后、D3 邀请机器账号前确认 Active；E3 验机器账号不能合并全绿 PR【待验证】 | 已从 GitHub API 确认 Active，规则覆盖更新、删除和强推。机器账号实际合并拒绝留 E3 |
 | I-03 | `production-lock` 规则集 | 对名为 `production` 的分支限制创建、更新、删除，绕过名单只有你（D1 把 Vercel 生产分支暂设为它） | — | — | — | — | — | `manual-check`；D2 | 已从 GitHub API 确认 Active，规则覆盖创建、更新和删除。绕过权限待核对 |
 | I-04 | `integration` 规则集 | E3 新建：禁止删除与强推，必须经 PR（审批数 0），只允许 squash【待验证】，必过检查 verify、guard、e2e、Vercel，**关闭**"合并前必须基于最新分支"，绕过名单只有你 | — | — | — | — | — | `manual-check`；E3 | 未开始 |
-| I-05 | Vercel 项目与套餐 | Pro 项目已使用 Next.js 预设，生产分支为受保护的 `production`；人工联调使用 `manual-test`；并发和 CI 时限留待实测 | — | — | 项目（单项目） | — | 用户确认现有额度足够，不设置每月用量告警 | 已回读分支和项目设置，已有失败部署记录；D1 | 自动预览已验证 12 个适配器全为 Mock，真实外呼 0。manual-test 已部署 0dadb8a，/api/health 返回 target=manual-test。27 个分支变量名符合环境清单，四个禁止项均未配置 |
+| I-05 | Vercel 项目与套餐 | Pro 项目已使用 Next.js 预设，生产分支为受保护的 `production`；人工联调使用 `manual-test`；并发和 CI 时限留待实测 | — | — | 项目（单项目） | — | 用户确认现有额度足够，不设置每月用量告警 | 已回读分支和项目设置，已有失败部署记录；D1 | 自动预览已验证 12 个适配器全为 Mock，真实外呼 0。人工预览 `99272bf` 的 `/api/health` 返回 `target=manual-test`，已验证 Stripe、Semi 与稻米测试配置 |
 | I-06 | Vercel 自动化放行（Protection Bypass） | 生成放行密钥，**项目级**；只用于合成数据；上线前撤销重配 | — | — | — | `VERCEL_AUTOMATION_BYPASS_SECRET`（仓库级，风险见 B.7） | — | `http-status`；D1 配置、E2 用 CI 请求预览 | 已配置。匿名访问跳转登录，授权访问返回 200。CI 凭据留 E2 验证 |
 | I-07 | Neon 测试项目（数据库） | 新建**测试**项目，取连接串；生产项目留到 G2 | 应用角色连接串（测试，仅服务端） | Mock worker 不配置（见 plan 7.2） | 应用角色池化连接串覆盖所有 Preview 分支 | — | Free 零费用硬上限：存储 1 GB/项目、计算每月 100 CU 小时；超限限制使用，空闲 5 分钟自动休眠 [Neon Free](https://neon.com/docs/introduction/plans) | `api-auth`（三个角色分别登录并执行最小查询）；D1 | 已验证连接与角色。池化首次只读探针约 3.1 秒，随后约 2.5 秒。E2 验证预览端到端冷启动 |
 | I-08 | Neon Auth 与第一个管理员（**本期先不做，F1 后台登录走 Mock**；**保留作测试与兜底登录**；管理员/师傅的主登录见 S-12） | 在 Neon 控制台启用 Neon Auth，创建合成测试用户；变量名以 Neon 官方文档为准（例如 `NEON_AUTH_BASE_URL`、`NEON_AUTH_COOKIE_SECRET`【待验证】）；E2 前用地基的一次性脚本把该用户绑定为 `profiles` 的管理员 | Auth 变量 | — | 仅 `manual-test` 分支 | — | 免费档含 6 万月活 | `login`；E2（`/debug` 管理员可用） | 未开始 |
@@ -61,7 +61,7 @@
 
 | 编号 | 项目 | 你要做什么 | 本机 | 服务器 | Vercel | GitHub | 预算与告警 | 冒烟类型 / 在哪一步验 | 状态 |
 |---|---|---|---|---|---|---|---|---|---|
-| S-01 | **Stripe 沙箱**（支付） | 邮箱注册即可（**沙箱不需认证**）；取沙箱密钥；用 Stripe CLI `listen` 本地转发 Webhook；**固定回调地址**：`manual-test` 分支稳定预览域名 `[占位]` + `/api/webhooks/stripe`；每个回调端点有各自的签名 secret | `sk_test_…`、`whsec_…` | — | 仅 `manual-test` 分支 | — | 沙箱不产生真实费用；仍设调用配额 | `api-auth`（创建并过期一笔未付款的测试 Checkout Session）、`webhook-signature`（用测试事件打回调）；D1 验证沙箱 API，E3 验证最小真实链路 | 沙箱 PaymentIntent 创建与取消均返回 HTTP 200。固定 Webhook 已登记并停用，端点签名密钥已配置。E3 待验部署保护、实际投递与验签 |
+| S-01 | **Stripe 沙箱**（支付） | 邮箱注册即可（**沙箱不需认证**）；取沙箱密钥；用 Stripe CLI `listen` 本地转发 Webhook；**固定回调地址**：`manual-test` 分支稳定预览域名 `[占位]` + `/api/webhooks/stripe`；每个回调端点有各自的签名 secret | `sk_test_…`、`whsec_…` | — | 仅 `manual-test` 分支 | — | 沙箱不产生真实费用；仍设调用配额 | `api-auth`（创建并过期一笔未付款的测试 Checkout Session）、`webhook-signature`（用测试事件打回调）；D1 验证沙箱 API，E3 验证最小真实链路 | 沙箱 PaymentIntent 创建与取消均返回 HTTP 200。固定沙箱端点已启用，签名测试事件穿过部署保护，`manual-test` 回调返回 HTTP 200 |
 | S-02 | Telegram **测试** bot（应用异常提醒，与 I-16 分开） | 只发到已确认的私聊 | bot token、`chat_id` | — | 仅 `manual-test` 分支 | — | 限流远高于需求 | D1 一条 Bot API 测试消息，发送回执成功；应用实际扫描留 E3 | 已验证 |
 | S-03 | 生图 API（样图生成） | 在 W-11 选定一家后开账号（**暂定 OpenAI：一家同时覆盖文本和生图**，可再比较其他）；取 key；设月度上限 | key | — | 仅 `manual-test` 分支 | — | 月度调用/金额上限放 `settings`，默认值宽松；超额停止并通知 | `balance-or-quota`、`api-auth`；`content-library` 验收（人工窗口） | D1 样图制作采用 Codex CLI，蓝染衍生提示词已实测成功。应用运行时走 Mock |
 | S-04 | LLM（文案、翻译、回译，运行时） | 开一家账号（**暂定 OpenAI**；模型 ID 走配置，可换；**回译可选另一家模型以提高独立性**）；回译要和翻译分开调用 | key | — | 仅 `manual-test` 分支 | — | 同上 | `balance-or-quota`、`api-auth`；`content-library` | D1 文本制作采用 Codex CLI，蓝染商品标题翻译已实测成功。应用运行时走 Mock |
@@ -71,8 +71,8 @@
 | S-08 | PayPal 沙箱（**可选，仅接口**） | 不要求；想验证时在开发者后台建沙箱买卖双方 | 沙箱 client id/secret | — | 仅 `manual-test` 分支 | — | — | `api-auth`；可选 | 未开始 |
 | S-09 | Instagram 官方接口（**首期不放令牌**） | 首期走草稿包；等 W-08 完成后再评估官方接口 | — | — | — | — | — | `login`；非本期 | 未开始 |
 | S-10 | 任务路由与样板签名密钥 | 自己生成随机值：`JOBS_SHARED_SECRET`（保护 `/api/jobs/run`）、样板 HMAC 密钥；`CRON_SECRET` 本期不配（无 Production 部署） | 有 | — | 所有 Preview 分支 | — | — | `http-status`（无密钥返回 401）；E2 | 已配置，等待应用路由验证 |
-| S-11 | **稻米支付应用（DEMO 资产，阶段 A）** | 核对收款账号的 DEMO 默认个人钱包已启用，用收款账号登记应用，HTTPS 返回地址为主域下的 `/rice/return`；付款使用另一账号；**没有回调**，我们靠跳回查询加定时对账 | `RICE_API_BASE_URL`、`RICE_CHECKOUT_ORIGIN`、`RICE_POINT_ID`、`RICE_PAYMENT_KEY`、`RICE_PAYEE_ACCOUNT_ID`、`RICE_RETURN_URL`、`RICE_ASSET_KIND=demo` | — | 仅 `manual-test` 分支 | — | DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效 | `api-auth`（以固定 10 DEMO 创建订单并查询，两步都核对收款钱包）；`rice-points` 人工实测 | 10 DEMO 建单和查单成功，两次响应均缺 payee_account_id。另以 1 DEMO 实付，查单成功且订单、金额与资产匹配，登录态手动回跳成功。按应用计划待验固定 10 DEMO 的完整流程、钱包字段核对及匿名回跳 |
-| S-12 | **Semi OAuth 应用（后台登录：管理员、师傅）** | 在 Semi 的应用注册页创建应用，填完整回调地址（联调 HTTPS 主机名 + `/auth/semi/callback`，注册、授权、换令牌三处必须完全一致）、scope（`openid profile`）；取 `client_id`、`client_secret`；把管理员和两位师傅的 `(issuer, sub)` 登记进后台名单 | `SEMI_FRONTEND_URL`、`SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI` | — | 仅 `manual-test` 分支 | — | — | `login`（管理员与一位师傅各登录一次）；`admin` 人工实测 | 等待域名 HTTPS 联调条件和用户后台注册 |
+| S-11 | **稻米支付应用（DEMO 资产，阶段 A）** | 核对收款账号的 DEMO 默认个人钱包已启用，用收款账号登记应用，HTTPS 返回地址为主域下的 `/rice/return`；付款使用另一账号；**没有回调**，我们靠跳回查询加定时对账 | `RICE_API_BASE_URL`、`RICE_CHECKOUT_ORIGIN`、`RICE_POINT_ID`、`RICE_PAYMENT_KEY`、`RICE_PAYEE_ACCOUNT_ID`、`RICE_RETURN_URL`、`RICE_ASSET_KIND=demo` | — | 仅 `manual-test` 分支 | — | DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效 | `api-auth`（用配置的 DEMO 金额建单、查单；响应提供收款钱包字段时核对）；`rice-points` 人工实测 | 10 DEMO 建单和查单均通过。按维护者决定以 1 DEMO 实付并点击「返回应用」，稻米查单成功，应用订单标记为已付款的内测订单，交易编号一致。沙箱建单和查单均缺可选的 `payee_account_id` |
+| S-12 | **Semi OAuth 应用（后台登录：管理员、师傅）** | 在 Semi 的应用注册页创建应用，填完整回调地址（联调 HTTPS 主机名 + `/auth/semi/callback`，注册、授权、换令牌三处必须完全一致）、scope（`openid profile`）；取 `client_id`、`client_secret`；把管理员和两位师傅的 `(issuer, sub)` 登记进后台名单 | `SEMI_FRONTEND_URL`、`SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI` | — | 仅 `manual-test` 分支 | — | — | `login`（管理员与一位师傅各登录一次）；`admin` 人工实测 | 已经香港中转完成真实授权和首位管理员绑定。复登签发管理员会话，维护者确认进入后台。师傅账号登录待实测 |
 
 ---
 
@@ -89,7 +89,7 @@
 | M-07 | `integration` 规则集 | E3 新建 | E3 |
 | M-08 | 复制阿拉伯语规则到 `docs/rtl/` | 复制 `arabic-rtl-skill` 的 `SKILL.md` 与 `references/web.md`、`copy.md`、`numbers-dates.md`，保留 MIT 许可证和固定版本来源 | 派单前 |
 | M-09 | 地基首次建库 | 从 `main` 手动触发 `migrate.yml` 的 `bootstrap-test`，填审核过的提交号和 PR 编号；**之后各板块的迁移在合入 `integration` 后自动应用，不再有手动迁移步骤**（plan 6.2） | E2 |
-| M-10 | 首位管理员绑定 | 控制台创建合成测试用户；地基的一次性脚本写入 `profiles` | E2 前 |
+| M-10 | 首位管理员绑定 | 按真实 Semi 登录审计，通过受保护的一次性工具绑定测试管理员。复登进入后台已验证 | E2 前；D1 补验通过 |
 
 ---
 
