@@ -320,7 +320,8 @@ function submission(request: APIRequestContext, quoteId: string, hash: string) {
         const rejected = await response;
         expect(rejected.status()).toBe(422);
         expect(await rejected.json()).toMatchObject({ code });
-        await expect(page.getByRole("alert")).toContainText(/not supported|unsupported/i);
+        // Scoped to main: Next.js injects its own route announcer with role="alert", which a page-wide locator also matches.
+        await expect(page.locator("main").getByRole("alert")).toContainText(/not supported|unsupported/i);
       } else {
         expect(await json(await submission(page.request, active.id, fixture.id(sample)), 422)).toMatchObject({ code });
       }
