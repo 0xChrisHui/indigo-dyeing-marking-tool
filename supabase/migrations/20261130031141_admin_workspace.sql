@@ -80,9 +80,9 @@ create table takedown_requests (
 );
 alter table takedown_requests enable row level security;
 grant select, insert on takedown_requests to :"web_role";
-create policy admin_takedowns_staff on takedown_requests to :"web_role"
-  using (current_setting('indigo.actor_kind', true) in ('admin','system'))
-  with check (current_setting('indigo.actor_kind', true) in ('admin','system'));
+create policy admin_takedowns_system on takedown_requests to :"web_role"
+  using (current_setting('indigo.actor_kind', true) = 'system')
+  with check (current_setting('indigo.actor_kind', true) = 'system');
 
 create table admin_activity (
   id uuid primary key default gen_random_uuid(),

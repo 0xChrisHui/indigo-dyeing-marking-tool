@@ -56,7 +56,7 @@ export function activeRun(request: Request) {
 
 export async function seedRun(request: Request, run: RunIdentity, data: z.infer<typeof seedInput>) {
   const input = data.input;
-  if (!fixtureAccess(request) || (input.orders.length && !derivedAccess(request))) return null;
+  if (!fixtureAccess(request) || !derivedAccess(request)) return null;
   const expiry = new Date(data.expiresAt);
   await registerRun(moduleId, run, expiry);
   await withDatabase(system, (db) => db.query(`
@@ -184,7 +184,7 @@ export async function snapshot(run: RunIdentity) {
 
 export async function cleanupRun(request: Request, input: z.infer<typeof cleanupInput>) {
   const run = parseIdentity(input);
-  if (!run || !fixtureAccess(request)) return false;
+  if (!run || !fixtureAccess(request) || !derivedAccess(request)) return false;
   const expiry = await withDatabase(system, async (db) => {
     const { rows } = await db.query<{ expires_at: Date }>(`
       select expires_at from acceptance_runs where run_id = $1 and owner = $2 and module = 'admin'
@@ -199,8 +199,7 @@ export async function cleanupRun(request: Request, input: z.infer<typeof cleanup
     const items = await db.query<{ run_id: string; owner: string }>(
       "select run_id, owner from acceptance_runs where owner = any($1::text[])", [[checkout.owner, customize.owner]]);
     const owned = new Map([[checkout.owner, checkout.runId], [customize.owner, customize.runId]]);
-    return items.rows.length === 0 || (derivedAccess(request) &&
-      items.rows.every(({ run_id, owner }) => owned.get(owner) === run_id));
+    return items.rows.every(({ run_id, owner }) => owned.get(owner) === run_id);
   });
   if (!safe) return false;
   const cleanCheckout = await cleanupCheckout({ ...input, ...checkout });

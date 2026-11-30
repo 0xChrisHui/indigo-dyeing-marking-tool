@@ -8,7 +8,8 @@ import { withDatabase } from "@/lib/db/server";
 import { system } from "./model";
 
 export const cookie = "indigo_session";
-export const browserCookie = process.env.VERCEL_ENV ? "__Host-indigo_semi_browser" : "indigo_semi_browser";
+const secureCookies = Boolean(process.env.VERCEL_ENV) || process.env.TARGET_KIND === "manual-test";
+export const browserCookie = secureCookies ? "__Host-indigo_semi_browser" : "indigo_semi_browser";
 export const opaque = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const mint = () => randomBytes(32).toString("base64url");
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -55,7 +56,7 @@ export async function readAdminSession(token: string): Promise<AdminIdentity | n
 }
 
 export function cookieOptions(maxAge: number) {
-  return { path: "/", httpOnly: true, secure: Boolean(process.env.VERCEL_ENV), sameSite: "lax" as const, maxAge };
+  return { path: "/", httpOnly: true, secure: secureCookies, sameSite: "lax" as const, maxAge };
 }
 
 export async function issueSession(identity: AdminIdentity | null, options: {

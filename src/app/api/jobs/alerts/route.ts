@@ -1,8 +1,12 @@
 import { authorizeJobs } from "@/lib/access";
+import { runJobs } from "@/lib/jobs/runner";
 import { privateJson, missing } from "@/features/customize/http";
 import { scanAlerts } from "@/features/admin/alerts";
 
 export async function POST(request: Request) {
   if (!authorizeJobs(request)) return missing();
-  return privateJson({ created: await scanAlerts(new Date()) });
+  const now = new Date();
+  const created = await scanAlerts(now);
+  if (process.env.TARGET_KIND === "manual-test") await runJobs(now, { types: ["alerts.deliver"] });
+  return privateJson({ created });
 }
