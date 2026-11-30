@@ -30,7 +30,7 @@
 ## 交付卡点
 
 - 锁定用例 `payments:crypto-non-whitelisted` 在桌面和移动端均触发 Playwright 的严格定位错误。`e2e/acceptance/payments.spec.ts:323` 的全页 `getByRole("alert")` 同时匹配支付错误提示与 Next.js 16.4.6 的 App Router 路由播报器。失败前的断言已确认 API 返回 `422 unsupported_transaction`。
-- 请维护者批准把该断言的定位范围收窄到支付页的 `main`，保留 `alert` 角色和原文案匹配条件。受保护的锁定用例与框架的路由播报均保持现状。支付交付开关保留 `false`。
+- 请维护者批准把该断言的定位范围收窄到支付页的 `main`，保留 `alert` 角色和原文案匹配条件。支付交付开关保留 `false`。
 - 板块补充用例在 `main` 中按角色验证错误提示，同时检查错误资产、链、合约、收款地址及不足确认数均不会触发付款确认或退款。
 - 修正纳入 `integration` 后，按原验收流程在桌面与移动视口复跑支付锁定用例。通过后启用支付交付开关。
 
@@ -42,8 +42,14 @@
 
 ## 决策记录（步骤 3）
 
-- **决定：** 不修改锁定验收用例，不翻 `e2e/acceptance/delivered/payments.json`（保持 `false`）。保留板块补充用例（`main` 内按角色检查错误提示）作为已通过的等效证据。
+- **决定：** 锁定验收用例待维护者处理，`e2e/acceptance/delivered/payments.json` 保持 `false`。板块补充用例在 `main` 内按角色检查错误提示，提供独立的回归证据。
 - **理由：** `e2e/acceptance/**/*.spec.ts` 受保护，改它属于改验收标准（`.ai/prompts/must-human.md` ⑥，计划 C3 演练），计划第 9 节没有给出这类冲突的降级做法。页面侧无法消除冲突：路由播报器由 Next.js 框架注入，全页 `getByRole("alert")` 必然同时匹配。
 - **备选：** 在支付页隐藏或改写错误提示的角色。会破坏可访问性要求（用角色定位 UI），且仍无法移除框架播报器，已否决。
 - **撤销：** 本步骤只追加说明，没有代码改动，无需撤销。维护者批准后，改动为 `e2e/acceptance/payments.spec.ts:323` 一行，把定位改为 `page.locator("main").getByRole("alert")`，原文案断言不变。
 - **需要问维护者：** 是否批准把该锁定断言的范围限定到支付页 `main`（经专门审查）？批准并合入 `integration` 后，在桌面与手机视口复跑 `payments:crypto-non-whitelisted`，通过后再把交付开关由 `false` 改为 `true`。
+
+## 维护者待决与批次处置
+
+- **证据。** 本次 Cezar 事件日志的第 948 条（2026-11-30 00:28 UTC）记录板块补充用例在桌面和手机均通过。第 954 条记录锁定用例在两种视口均因 Playwright 严格定位失败，浏览器测试合计 44 通过、2 失败。全页定位同时匹配支付错误提示与 `next-route-announcer`，提交接口已返回预期的 `422 unsupported_transaction`。第 1077 条记录工作流已进入 `needs-human` 模式。
+- **建议批准。** 由维护者安排专门审查，在受保护的 `e2e/acceptance/payments.spec.ts:323` 将定位改为 `page.locator("main").getByRole("alert")`。保留原有的文案匹配、HTTP 状态、错误码、订单状态及退款断言。修正进入 `integration` 后，按 F2 串行提交支付返修，在桌面和手机以 Mock 重跑支付锁定验收与板块用例。锁定验收实际通过后才翻交付开关，按依赖规则等待对应集成提交的全量 e2e 通过。
+- **若拒绝或暂缓。** 保留支付分支和补充用例，将 `payments` 记为搁置并维持交付开关为 `false`。按计划第 1 节与手册 3.5.3，让依赖已满足的无关板块继续，批次将 `rice-points` 和 `template-final` 标为因上游搁置而跳过，并在批次摘要记录原因。后续按 F2 处理支付，满足上游合入和全量集成验收条件后再安排跳过的板块。`template-final` 在所有依赖就绪后由维护者手动重新提交。
