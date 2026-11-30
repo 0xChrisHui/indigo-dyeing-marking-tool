@@ -5,14 +5,15 @@ import { adminOrderAction, orderStatus, paymentEvent, type AdminOrderAction, typ
 import { withDatabase } from "@/lib/db/server";
 import { readFixture } from "../fixture-config";
 import { audit, contractOrder, day, mockEmail, orderRow, scheduleDeadlines, system, type OrderRow } from "../store";
-import { buyerCanCancel, refundBasisPoints, rejectionFor } from "../transitions";
+import { buyerCanCancel, refundBasisPoints, rejectionFor, riceAmountMatches } from "../transitions";
 
 const shipment = z.strictObject({
   carrier: z.string().trim().min(1).max(80),
   trackingNumber: z.string().trim().regex(/^[A-Za-z0-9-]{1,80}$/),
 });
 type BuyerAction = { orderId: string; expectedVersion: number; owner?: string; redeemed: boolean };
-export type OrderTransition = { payment: PaymentEvent } |
+// riceIntentAmount: for a Rice payment, the points the intent locked when it was created (rice-points records it).
+export type OrderTransition = { payment: PaymentEvent; riceIntentAmount?: number } |
   { adminAction: AdminOrderAction; shipment?: z.infer<typeof shipment>; fixtureRun?: string } |
   { buyerCancellation: BuyerAction };
 type Result = { ok: true; order: Order } | { ok: false; reason: string };
@@ -34,12 +35,13 @@ async function pauseDays(db: PoolClient) {
   return z.int().min(0).max(365).safeParse(rows.find((row) => row.setting_key === "order_pause_days")?.value).data ?? 7;
 }
 
-async function paymentMatches(db: PoolClient, row: OrderRow, payment: PaymentEvent) {
+async function paymentMatches(db: PoolClient, row: OrderRow, payment: PaymentEvent, riceIntentAmount?: number) {
   if (payment.method === "rice") {
     if (row.region_key !== "cn") return false;
+    if (riceIntentAmount !== undefined) return riceAmountMatches(payment.amount, riceIntentAmount, 0);
     const { rows } = await db.query("select value from settings where setting_key = 'rice_demo_amount'");
     const demoPoints = z.int().positive().safeParse(rows[0]?.value).data ?? 10;
-    return payment.amount === demoPoints;
+    return riceAmountMatches(payment.amount, undefined, demoPoints);
   }
   if (row.region_key === "cn") return payment.currency === "CNY" && payment.amount === row.base_cny_cents;
   return payment.currency === "USD" && payment.amount === row.base_usd_cents;
@@ -47,6 +49,7 @@ async function paymentMatches(db: PoolClient, row: OrderRow, payment: PaymentEve
 
 export async function transitionOrder(input: OrderTransition, transaction?: PoolClient): Promise<Result> {
   const payment = "payment" in input ? paymentEvent.safeParse(input.payment).data : undefined;
+  const riceIntentAmount = "payment" in input ? input.riceIntentAmount : undefined;
   const admin = "adminAction" in input ? adminOrderAction.safeParse(input.adminAction).data : undefined;
   const buyer = "buyerCancellation" in input ? input.buyerCancellation : undefined;
   const id = z.uuid().safeParse(payment?.orderId ?? admin?.orderId ?? buyer?.orderId).data;
@@ -77,7 +80,7 @@ export async function transitionOrder(input: OrderTransition, transaction?: Pool
         if (event.order_id !== id) return { ok: false, reason: "duplicate_payment_event" };
         return event.reason ? { ok: false, reason: event.reason } : { ok: true, order: await contractOrder(db, row) };
       }
-      if (!await paymentMatches(db, row, payment)) return { ok: false, reason: "payment_mismatch" };
+      if (!await paymentMatches(db, row, payment, riceIntentAmount)) return { ok: false, reason: "payment_mismatch" };
       if (row.paid_at && row.status !== "cancelled" && row.status !== "refunded") {
         await record(db, row, { kind: "payment_event_received", to: row.status, at: now, actor, eventId: payment.providerEventId });
         return { ok: true, order: await contractOrder(db, row) };
