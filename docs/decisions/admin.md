@@ -1,0 +1,29 @@
+# admin 交付记录
+
+## 上游接线
+
+checkout PR #79 已合入 `integration`（`cecbdac3c94468618ddc8bcf6ae714ecfea43839`）。该契约复用 checkout 的大陆与香港地址校验，并验证 admin、checkout 和 customize 的派生运行及媒体归属。买家 B 使用既有独立会话所有者。PR 的锁定验收为 `checkout passed=20 skipped=0`。
+
+## 锁定收货夹具
+
+维护者已确认使用符合 checkout 校验的合成号码。锁定期望在地基 PR #81 更新，在 PR #82 同步至 `integration`（`6a84f18083ada778c89e0cbcc42cef41a004de4c`）。admin 订单种子使用该合成号码，详情返回订单实际存储的收货资料。
+
+维护者确认按大陆订单实际应付金额验收。地基 PR #83 和同步 PR #84 将期望值更新为人民币 18,800 分。
+
+## DEMO 设置与审计
+
+- 新验收槽位已有 `settings.rice_demo_amount`，长期共享测试库可能缺行。PGlite 用现有表、角色和策略验证，缺行时后台 UPDATE 影响零行，upsert 返回 SQLSTATE `42501`。应用可按 10 读取。内存演练中，迁移守卫允许设定键专用 INSERT 授权与 RLS，管理员可补写，访客和其他设定键的插入被拒。
+- 维护者已确认在长期共享测试库查到 `rice_demo_amount = 1`。新验收槽位使用计划默认值 10。后台按现有 UPDATE 权限保存配置并写审计。
+
+## 实现
+
+- 管理员和师傅使用同一套订单、配置、线索及撤回权限。发货经 checkout 状态机，撤回沿用 customize 的上传访问状态。物理删除留待维护者处理。
+- 验收时登记各自的 checkout 和 customize 派生运行，调用上游接口播种、签发会话和清理。已付未确认提醒读取 checkout 信号，按订单去重写入脱敏 outbox。
+- Semi 在服务器校验一次性 state 和 PKCE，按登记的发行者与主体查找身份。会话旋转后撤销旧 ID，每次请求重新检查真实身份是否启用。假提供方由签名验收运行限定。
+- 独立审查后，后台只接受 admin 自己签发的数据库会话。验收播种先校验上游板块的签名范围，清理拒绝共享派生所有者，避免跨运行删除。发货在同一事务拒绝内测订单，授权状态和会话表仅开放业务所需更新列。HTTPS 使用受浏览器约束的主机专属 Cookie 绑定授权状态。
+
+## 验证
+
+隔离的 PGlite 数据库应用完整迁移并验证 RLS、合成种子和权限。用稳定构建在桌面和手机通过 54 项原锁定验收及 4 项板块用例后开启 admin 交付开关。板块用例覆盖内测订单直接发货拒绝、页面可访问性、控制台错误和视口溢出。
+
+真实 Semi 两类账号登录及 Telegram 发送留在 `manual-test` 人工窗口。Telegram 使用维护者配置的 `TELEGRAM_API_ORIGIN`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID` 和通知沙箱开关。缺配置时提醒仍写 outbox。
