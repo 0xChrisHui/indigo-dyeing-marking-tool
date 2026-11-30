@@ -13,12 +13,22 @@ import type { QuotedItem } from "./shipping";
 type Product = "scarf" | "t-shirt" | "tote";
 type QuoteState = { status: "unsupported" | "error" } | { status: "ready"; quote: Quote & { item: QuotedItem; quoteToken: string }; received: number };
 type Props = {
-  region: RegionKey; canOrder: boolean; cart: string; previewId?: string;
+  region: RegionKey; canOrder: boolean; fixtureCart?: string; previewId?: string;
   defaultCountry: string; destinations: { code: string; label: string }[]; prices: PriceOptions;
 };
 const confirmationKeys = ["illustration", "rights", "taxes"] as const;
+const cartIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
-export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry, destinations, prices }: Props) {
+function cartForEntry(previewId: string) {
+  // Persist before sending the request. Reload keeps the cart, while a new checkout entry gets a new one.
+  const pending = window.history.state?.indigoCheckoutCart;
+  if (pending?.previewId === previewId && typeof pending.id === "string" && cartIdPattern.test(pending.id)) return pending.id;
+  const id = window.crypto.randomUUID();
+  window.history.replaceState({ ...window.history.state, indigoCheckoutCart: { previewId, id } }, "");
+  return id;
+}
+
+export function CheckoutForm({ region, canOrder, fixtureCart, previewId, defaultCountry, destinations, prices }: Props) {
   const t = useTranslations("checkout");
   const locale = useLocale();
   const router = useRouter();
@@ -80,10 +90,11 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
     setSubmitError("");
     setSubmitting(true);
     try {
+      const cartId = fixtureCart ?? cartForEntry(previewId);
       const response = await fetch("/api/orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          region, cartId: cart, previewId, product, size, country: quote.country, quantity: Number(quantity),
+          region, cartId, previewId, product, size, country: quote.country, quantity: Number(quantity),
           confirmations, email, quoteToken: quote.quoteToken, cnDestination: quote.cnDestination,
           address: domestic ? Object.fromEntries(fields) : undefined,
         }),
