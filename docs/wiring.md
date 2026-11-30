@@ -11,7 +11,7 @@
 | jobs: Record<string, JobHandler> | 每个板块 → /api/jobs/run | src/features/〈板块〉/jobs.ts；默认空，地基注册三条样板，保护层拒绝重复任务名 |
 | HeroFxSlot / ProductViewerSlot / ConsultEntrySlot | visual-fx / storefront → 区域外壳 | src/features/foundation/slots.tsx 导出；visual-fx 与 storefront 各自替换本板块 slots.tsx 中的无参组件，默认渲染空 |
 | PaymentMethodsSlot / AdminHomeBlocksSlot | payments / admin → 支付和后台外壳 | 从同一地基入口导出；payments 与 admin 各自替换本板块 slots.tsx。支付插座在本地样板挂载，后台插座挂在 /admin |
-| AdminAuth.session(token)、begin()、complete(request) | 地基和 admin → 后台、payments | src/lib/adapters/admin-auth；Mock 使用受控签名会话，Semi/Neon 骨架拒绝登录。Semi 实现落到 src/features/admin/adapters/auth-semi/ |
+| AdminAuth.session(token)、begin()、complete(request) | 地基和 admin → 后台、payments | src/lib/adapters/admin-auth；Mock 使用受控签名会话，Semi/Neon 骨架拒绝登录。Semi 实现落到 src/features/admin/adapters/auth-semi/。`adminIdentity()`（src/lib/access.ts）先认夹具会话，再把 cookie `indigo_session` 交给 `src/features/admin/index.ts` 导出的 `readAdminSession(token)` 查验，占位实现返回 null |
 | ChainVerifier.verify(hash, quote) → Promise<判定> | 地基和 payments → payments | src/lib/adapters/chain-verifier；Mock 可注入固定交易，未来测试网实现落到 src/features/payments/adapters/；交易哈希唯一约束由 payments 管 |
 | RicePoints.createIntent(input)、lookupIntent(id) | 地基和 rice-points → rice-points | src/lib/adapters/types.ts；Mock 返回确定性意图。阶段 A 的 DEMO 实现注册到 src/features/rice-points/adapters/sandbox.ts。人工目标 manual-test 显式设置 ADAPTER_RICE_POINTS=sandbox 才会加载，空注册回退到 Mock。 |
 | resolveAdapter(name) → Promise<{mode, implementation}> | 地基 → 各板块 | src/lib/adapters/resolver.ts；默认 Mock。新增沙箱实现时通过地基 PR 注册 src/features/〈板块〉/adapters/ 的惰性加载器；自动测试在加载前直接走 Mock |
@@ -143,21 +143,23 @@ Stripe 丢回调在 29 分钟仍待付款，31 分钟查询。不可达记录 `p
 | 所有者 | 路径 | 方法 | 入参 | 预期 |
 |---|---|---|---|---|
 | admin | `/admin`、`/admin/orders`、`/admin/orders/:id` | GET | 后台会话 | 管理员与两位师傅 200；非后台身份 403/404。主页联系人区名 `Freight forwarder`；订单行含 ID |
-| admin | `/api/admin/orders?isTest=true`、`/api/admin/orders/:id` | GET | 可选内测筛选，订单 ID | 筛选返回 `{items}`，仅 isTest；详情管理员可读 `payment:{amount}` 和 `address:{recipient,phone,address}`。师傅可见 `id,state,product,size,mediaRoute`，进入 in_production 前隐藏地址，从来不返回支付金额 |
+| admin | `/api/admin/orders?isTest=true`、`/api/admin/orders/:id` | GET | 可选内测筛选，订单 ID | 筛选返回 `{items}`，仅 isTest；详情管理员和师傅都可读 `payment:{amount}` 和 `address:{recipient,phone,address}`（2026-11-30 决定：师傅与管理员权限相同） |
 | admin | `/api/admin/orders/:id/media` | GET | 订单 ID；后台鉴权 | 允许时 200 + image/*；不允许或已撤回时 403/404，无跳转 |
 | admin | `/api/admin/orders/:id/ship` | POST | `{expectedVersion,carrier,trackingNumber}`，管理员或师傅 | 首次 200 进入 shipped，旧版本 409 显示锁定并发提示。审计含 actor、at、from、to；通知 `order_shipped` 含订单 ID 和运单号 |
-| admin | `/admin/settings`、`/api/admin/settings`、`/api/admin/settings/shipping-rates/US` | GET、PATCH | 管理员；`{cnShippingFlat}` 或 `{centsPerKg}`；页面数字输入名 `US shipping cents per kg` | 读写成功 200，审计 `shipping_rate_updated`，师傅和买家不能写。测试更改仅本运行可见 |
-| admin | `/admin/leads`、`/admin/withdrawals` | GET | 管理员；线索行含 ID，按钮 `Delete`、`Restore`，链接 `Deleted leads` | 200。软删除设置 deletedAt，29 天可恢复。撤回后原图、预览和后台读取都 404；出现 `Confirm deletion`，记录 `pending_deletion_confirmation`，physicallyDeleted 为 false |
-| admin | `/admin/leads/records`、`/admin/withdrawals/records` | GET | 仅管理员 | 200，当前范围的记录；其他角色 403/404 |
-| admin | `/admin/leads/records/:id/{delete,restore}`、`/admin/withdrawals/records/:uploadId/request` | POST | 仅管理员，线索或上传 ID | 200；软删除/恢复只更改 deletedAt，撤回只标记待删除。其他角色 403/404 |
+| admin | `/admin/settings`、`/api/admin/settings`、`/api/admin/settings/shipping-rates/US` | GET、PATCH | 管理员或师傅；`{cnShippingFlat}` 或 `{centsPerKg}`；页面数字输入名 `US shipping cents per kg` | 读写成功 200，审计 `shipping_rate_updated`，买家和游客不能写。测试更改仅本运行可见 |
+| admin | `/admin/leads`、`/admin/withdrawals` | GET | 管理员或师傅；线索行含 ID，按钮 `Delete`、`Restore`，链接 `Deleted leads` | 200。软删除设置 deletedAt，29 天可恢复。撤回后原图、预览和后台读取都 404；出现 `Confirm deletion`，记录 `pending_deletion_confirmation`，physicallyDeleted 为 false |
+| admin | `/admin/leads/records`、`/admin/withdrawals/records` | GET | 管理员或师傅 | 200，当前范围的记录；买家和游客 403/404 |
+| admin | `/admin/leads/records/:id/{delete,restore}`、`/admin/withdrawals/records/:uploadId/request` | POST | 管理员或师傅，线索或上传 ID | 200；软删除/恢复只更改 deletedAt，撤回只标记待删除。买家和游客 403/404 |
 | admin | `F` | POST、GET、PATCH | `orders` 预置 `paid,in_production,pending_payment,paid_unconfirmed`（最后一项表示未确认的异常夹具），可给 `testOrderIndex,lead,withdrawal,matrix,semiSubject`（registered/unregistered） | 默认提供隔离后台身份；根据选项返回 `ids.admin,order,order2,lead,upload,preview`。快照 `orders:[{id,state,version,isTest,mediaRoute,previewRoute,carrier,trackingNumber}],audit:[{actor,at,from,to,kind,reason}],outbox:[{kind,orderId,trackingNumber}],settings:{cnShippingFlat,usdToCny,shippingRates:{US}},leads:[{id,deletedAt}],withdrawals:[{status,uploadId,physicallyDeleted}],sessions:[{actor}]` |
-| admin | `F` | PATCH | `{clock,runJobs:"alerts.scan"}`，以 29、31、32 分钟推进 | 超过 30 分钟的同一合成未确认订单只产生一条 `paid_unconfirmed` 通知，不含收件人、地址、手机号 |
+| admin | `F` | PATCH | `{clock,runJobs:"alerts.scan"}`，以 29、31、32 分钟推进 | 超过 30 分钟的同一合成未确认订单只产生一条 `paid_unconfirmed` 通知，不含收件人、地址、手机号。信号来自 checkout 的 `listOrderSignals("paid_unconfirmed")`，夹具用 `recordOrderSignal` 构造 |
+| admin | `F` | 跨板块 | checkout、customize 夹具 | admin 夹具用 `deriveRun(identity, "checkout")`、`deriveRun(identity, "customize")` 派生并 `registerRun` 登记各自的运行，调用两个板块导出的 `seedRun`、会话函数、`cleanupRun`；买家路由用各自板块的会话 cookie，清理同时清理派生运行 |
+| checkout | 信号 | `recordOrderSignal(orderId, kind, since)`、`listOrderSignals(kind)` | 订单编号、`paid_unconfirmed`、起点 | 只含这三项；重复记录同一订单同一类型保持最早起点；订单删除时信号一并删除。`payments` 与 `admin` 的夹具调用写入，`admin` 的提醒任务读取 |
 | admin | `/auth/semi`、`/auth/semi/start` | GET | 前者为入口，链接名 `Sign in with Semi`；从测试运行读取已绑定的匿名浏览器 | 登录入口 200。start 302 至同源 Mock authorize，携带 state、配置 redirect_uri、43 字符 challenge 和 `code_challenge_method=S256` |
 | admin | `F/semi/authorize` | GET | 上一步的 OAuth 参数 | 测试专用假提供方，302 到 `/auth/semi/callback?state=…&code=…`。服务端模拟 exchange/userinfo；验证 code、PKCE 和注册 redirect_uri，无外呼 |
 | admin | `/auth/semi/callback` | GET | code、state，各只许一次；绑定相同浏览器 | 合法为 303 到 `/admin`，轮换 `indigo_session`，写 HttpOnly Cookie 和一条本地会话；旧编号失效。错误、缺失、重复、过期状态、跨浏览器、重放、过期 code、验证串错误、redirect_uri 不符为 400，拒绝建会话。未登记 sub 为 403，显示锁定拒绝文案，写 `semi_unregistered_subject` |
 | admin | `F` | PATCH | `{fault:{adapter:"semi",mode:"expired-code" 或 "wrong-verifier" 或 "redirect-mismatch"}}` | 从假提供方的输入侧使兑换失败，业务回调仍经过真实验证流程，拒绝审计 `semi_exchange_rejected` 带对应短原因 |
 
-6.8 角色矩阵的端点与命中角色写在 `e2e/support/admin-matrix.ts`。角色分六个独立用例，每个用例有自己的订单 A（已付）和 B（制作中）、A 的原图和预览、一个可恢复的合成线索。后台页面与订单列表、详情、后台媒体允许管理员和两位师傅。后台配置、线索、撤回页面只允许管理员。买家只可从自己的前台 API 读取订单；A 可以取消自己的订单和读取自己的原图、预览；两个买家均不能用后台路由。游客必须通过有效查单令牌。拒绝为 403 或 404，且无私有媒体体或跳转。直接调用写端点后重新读数据库状态及版本，检查无权限的写入未落库。板块逐步交付时，跨板块媒体与读取契约由其所属板块实现，权限矩阵在 admin 交付时开始执行。
+6.8 角色矩阵的端点与命中角色写在 `e2e/support/admin-matrix.ts`。角色分六个独立用例，每个用例有自己的订单 A（已付）和 B（制作中）、A 的原图和预览、一个可恢复的合成线索。后台页面与订单列表、详情、后台媒体、配置、线索、撤回页面都允许管理员和两位师傅（2026-11-30 决定：师傅与管理员权限相同）。买家只可从自己的前台 API 读取订单；A 可以取消自己的订单和读取自己的原图、预览；两个买家均不能用后台路由。游客必须通过有效查单令牌。拒绝为 403 或 404，且无私有媒体体或跳转。直接调用写端点后重新读数据库状态及版本，检查无权限的写入未落库。板块逐步交付时，跨板块媒体与读取契约由其所属板块实现，权限矩阵在 admin 交付时开始执行。
 
 ### SEO、视觉及可复制模板
 
