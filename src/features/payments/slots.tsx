@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { formatAtomic, type QuoteView } from "./model";
@@ -12,6 +12,8 @@ type Props = {
   initialQuote?: QuoteView;
   paid?: boolean;
   isTest?: boolean;
+  // An element rendered by another module (the Rice option, 2026-11-30 contract) shown with the payment methods.
+  extension?: ReactNode;
 };
 type Result = { code?: string; checkoutUrl?: string; quote?: QuoteView };
 
@@ -67,7 +69,7 @@ function QuoteInstructions({ quote }: { quote: QuoteView }) {
   </>;
 }
 
-export function PaymentMethodsSlot({ orderId, total, initialQuote, paid: alreadyPaid, isTest }: Props = {}) {
+export function PaymentMethodsSlot({ orderId, total, initialQuote, paid: alreadyPaid, isTest, extension }: Props = {}) {
   const t = useTranslations("payments");
   const [channel, setChannel] = useState<"card" | "crypto" | null>(initialQuote ? "crypto" : null);
   const [chainAsset, setChainAsset] = useState("");
@@ -182,6 +184,7 @@ export function PaymentMethodsSlot({ orderId, total, initialQuote, paid: already
         </form>
       </section>}
     </>}
+    {extension}
     {error && <p role="alert">{t.has("errors." + error) ? t("errors." + error) : t("errors.payment_unavailable")}</p>}
   </section>;
 }
