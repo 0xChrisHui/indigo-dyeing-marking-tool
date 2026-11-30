@@ -6,7 +6,7 @@ import { cookieHeader } from "../support/cookies";
 const write = moduleTest("admin");
 const orders = "/api/admin/orders";
 const settings = "/api/admin/settings";
-const sampleAddress = { recipient: "Synthetic recipient", phone: "00000000000", address: "Synthetic delivery point" };
+const sampleAddress = { recipient: "Synthetic recipient", phone: "15353000580", address: "Synthetic delivery point" };
 type AdminOrder = {
   id: string; state: string; version: number; isTest: boolean; product: string; size: string;
   address?: typeof sampleAddress; mediaRoute: string; previewRoute: string;
@@ -73,7 +73,7 @@ async function startSemi(request: APIRequestContext, fixture: AcceptanceFixture)
         expect(media.status()).toBe(200);
         expect(media.headers()["content-type"]).toMatch(/^image\//);
         // 2026-11-30 maintainer decision: makers see exactly what the admin sees, payment and address included.
-        expect(order).toMatchObject({ address: sampleAddress, payment: { amount: 2500 } });
+        expect(order).toMatchObject({ address: sampleAddress, payment: { amount: 18800 } });
       }
     }
   });
