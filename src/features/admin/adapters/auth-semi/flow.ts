@@ -78,7 +78,8 @@ function callbackUri(origin: string) { return new URL(callbackPath, origin).href
 export async function begin(request?: Request) {
   const access = await mode(request);
   const jar = await cookies();
-  const bound = opaque.safeParse(jar.get(browserCookie)?.value).data ?? mint();
+  const previous = opaque.safeParse(jar.get(browserCookie)?.value).data;
+  const bound = previous ?? mint();
   const state = mint();
   const verifier = mint();
   const expiry = new Date(access.now.getTime() + lifetime * 1000);
@@ -95,7 +96,8 @@ export async function begin(request?: Request) {
     insert into auth_login_states (state_hash, browser_hash, verifier, run_id, expires_at)
     values ($1,$2,$3,$4,$5)
   `, [hash(state), hash(bound), verifier, isMock ? access.run : null, expiry]));
-  jar.set(browserCookie, bound, cookieOptions(lifetime));
+  const signedIn = !isMock && previous && await localSession(jar.get(cookie)?.value, request);
+  if (!signedIn) jar.set(browserCookie, bound, cookieOptions(lifetime));
   return authorize;
 }
 

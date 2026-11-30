@@ -13,7 +13,7 @@ import { cleanupRun as cleanupCustomize, seedRun as seedCustomize } from "@/feat
 import { requestPreview, runPreviewJobs } from "@/features/customize/previews";
 import { cookieOptions as customizeCookies, fixtureActors, fixtureSession, sessionCookie as customizeCookie } from "@/features/customize/session";
 import { findFixture, system } from "./model";
-import { browserCookie, issueSession } from "./sessions";
+import { browserCookie, cookieOptions as adminCookies, issueSession } from "./sessions";
 import { scanAlerts } from "./alerts";
 import { orderList } from "./orders";
 import { settingsFor } from "./settings";
@@ -124,7 +124,7 @@ export async function signIn(request: Request, run: RunIdentity, actor: z.infer<
   const identity = actor === "admin" ? { id: fixture.actor_id, role: "admin" as const } :
     actor === "maker-a" || actor === "maker-b" ? { id: actorId(run, actor), role: "maker" as const } : null;
   jar.delete(mockSessionCookie);
-  jar.delete(browserCookie);
+  jar.set(browserCookie, "", adminCookies(0));
   await issueSession(identity, { run: run.runId });
   const checkout = deriveRun(run, "checkout");
   const customize = deriveRun(run, "customize");

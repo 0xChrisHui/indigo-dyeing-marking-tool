@@ -46,12 +46,10 @@ export async function scanAlerts(now: Date, run?: string) {
         from orders where id = $1 and acceptance_run is not distinct from $2::text
         on conflict (deduplication_key) do nothing returning id
       `, [signal.orderId, checkout, key, now, summary]);
-      if (schedule) await db.query(`
-        insert into tasks (task_type, idempotency_key, run_after)
-        select 'alerts.deliver', $2, $3 from notifications_outbox
-        where deduplication_key = $1
+      if (schedule && result.rowCount) await db.query(`
+        insert into tasks (task_type, idempotency_key, run_after) values ('alerts.deliver',$1,$2)
         on conflict (idempotency_key) do nothing
-      `, [key, deliveryKey + signal.orderId, now]);
+      `, [deliveryKey + signal.orderId, now]);
       return result.rowCount ?? 0;
     });
   }

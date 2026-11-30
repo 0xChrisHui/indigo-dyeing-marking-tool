@@ -18,6 +18,7 @@ const lifetime = 8 * 3600;
 const session = z.object({
   actor_id: z.uuid().nullable(), access_kind: z.enum(["admin", "maker"]).nullable(),
   provider: z.string().nullable(), subject: z.string().nullable(), run_id: z.string().nullable(),
+  browser_hash: z.string().nullable(),
 });
 
 export async function localSession(token?: string, request?: Request) {
@@ -25,7 +26,7 @@ export async function localSession(token?: string, request?: Request) {
   try {
     const row = await withDatabase(system, async (db) => {
       const { rows } = await db.query(`
-        select s.actor_id, s.access_kind, s.provider, s.subject, s.run_id
+        select s.actor_id, s.access_kind, s.provider, s.subject, s.run_id, s.browser_hash
         from sessions s left join acceptance_runs r on r.run_id = s.run_id
         where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now()
           and (s.run_id is null or (r.module = 'admin' and r.expires_at > now()))
@@ -37,6 +38,8 @@ export async function localSession(token?: string, request?: Request) {
       return authorizeFixture(incoming, "admin") ? row : null;
     }
     if (!row?.actor_id || !row.provider || !row.subject) return null;
+    const browser = opaque.safeParse((await cookies()).get(browserCookie)?.value).data;
+    if (!browser || row.browser_hash !== hash(browser)) return null;
     const role = await withDatabase({ kind: "guest", id: row.actor_id }, async (db) => {
       const { rows } = await db.query(`
         select p.access_kind from profiles p join profile_identities i on i.profile_id = p.id
@@ -67,6 +70,7 @@ export async function issueSession(identity: AdminIdentity | null, options: {
   const token = mint();
   const browser = options.browser ? hash(options.browser) : null;
   const maxAge = options.run ? 3600 : lifetime;
+  if (!options.run && !options.browser) throw new Error("A real session requires a bound browser.");
   await withDatabase(system, async (db) => {
     if (browser) await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["admin:browser:" + browser]);
     await db.query(`
@@ -79,5 +83,6 @@ export async function issueSession(identity: AdminIdentity | null, options: {
     `, [hash(token), identity?.id ?? null, identity?.role ?? null, options.provider ?? null,
       options.subject ?? null, options.run ?? null, browser, new Date(Date.now() + maxAge * 1000)]);
   });
+  if (!options.run && options.browser) jar.set(browserCookie, options.browser, cookieOptions(maxAge));
   jar.set(cookie, token, cookieOptions(maxAge));
 }
