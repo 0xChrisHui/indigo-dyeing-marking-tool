@@ -72,18 +72,8 @@ async function startSemi(request: APIRequestContext, fixture: AcceptanceFixture)
         const media = await page.request.get(order.mediaRoute, { maxRedirects: 0 });
         expect(media.status()).toBe(200);
         expect(media.headers()["content-type"]).toMatch(/^image\//);
-        if (actor === "admin") {
-          expect(order).toMatchObject({ address: sampleAddress, payment: { amount: 2500 } });
-        } else {
-          for (const key of ["payment", "amount", "currency", "amountCents", "paymentDetails"]) expect(order).not.toHaveProperty(key);
-          if (state === "paid") {
-            expect(order).not.toHaveProperty("address");
-            expect(JSON.stringify(order)).not.toContain(sampleAddress.recipient);
-            expect(JSON.stringify(order)).not.toContain(sampleAddress.phone);
-          } else {
-            expect(order.address).toEqual(sampleAddress);
-          }
-        }
+        // 2026-11-30 maintainer decision: makers see exactly what the admin sees, payment and address included.
+        expect(order).toMatchObject({ address: sampleAddress, payment: { amount: 2500 } });
       }
     }
   });
@@ -129,8 +119,9 @@ async function startSemi(request: APIRequestContext, fixture: AcceptanceFixture)
     expect(after.settings.shippingRates.US).toBe(rate);
     expect(after.audit).toHaveLength(before.audit.length + 1);
     expect(after.audit.at(-1)).toMatchObject({ actor: fixture.id("admin"), kind: "shipping_rate_updated" });
-    await fixture.signIn(page.request, "maker-a");
-    expect((await page.request.patch(settings + "/shipping-rates/US", { data: { centsPerKg: rate + 100 } })).status()).toBe(403);
+    // A maker may change it like the admin; a buyer may not.
+    await fixture.signIn(page.request, "buyer-a");
+    expect([403, 404]).toContain((await page.request.patch(settings + "/shipping-rates/US", { data: { centsPerKg: rate + 100 } })).status());
     expect(await fixture.state<AdminState>()).toMatchObject({ settings: after.settings, audit: after.audit });
   });
 
@@ -325,17 +316,17 @@ async function startSemi(request: APIRequestContext, fixture: AcceptanceFixture)
         }
       }
       const state = await fixture.state<AdminState>();
-      const maker = actor === "maker-a" || actor === "maker-b";
+      const staff = actor === "admin" || actor === "maker-a" || actor === "maker-b";
       expect(state.orders).toMatchObject([
         { state: actor === "buyer-a" ? "cancelled" : "paid", version: actor === "buyer-a" ? 2 : 1 },
-        { state: actor === "admin" || maker ? "shipped" : "in_production", version: actor === "admin" || maker ? 2 : 1 },
+        { state: staff ? "shipped" : "in_production", version: staff ? 2 : 1 },
       ]);
       expect(state.leads).toEqual([{ id: fixture.id("lead"), deletedAt: null }]);
-      expect(state.withdrawals).toEqual(actor === "admin" ? [{
+      expect(state.withdrawals).toEqual(staff ? [{
         status: "pending_deletion_confirmation", uploadId: fixture.id("upload"), physicallyDeleted: false,
       }] : []);
-      expect(state.settings).toMatchObject({ cnShippingFlat: actor === "admin" ? 2100 : 2000,
-        shippingRates: { US: actor === "admin" ? 1900 : 1000 } });
+      expect(state.settings).toMatchObject({ cnShippingFlat: staff ? 2100 : 2000,
+        shippingRates: { US: staff ? 1900 : 1000 } });
     });
   }
 });

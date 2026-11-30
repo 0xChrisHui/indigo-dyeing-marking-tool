@@ -12,7 +12,8 @@ type Entry = {
 
 export function adminMatrix(fixture: AcceptanceFixture): Entry[] {
   const staff: Actor[] = ["admin", "maker-a", "maker-b"];
-  const admin: Actor[] = ["admin"];
+  // 2026-11-30 maintainer decision: a maker has the same permissions as the admin (plan 4.7 and 6.8).
+  const admin: Actor[] = staff;
   const a = fixture.id("order");
   const b = fixture.id("order2");
   const operations = [

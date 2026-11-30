@@ -330,11 +330,11 @@
 - **专项检查（支付）：** ① 验签失败与重放的单元测试；② 金额只来自服务端计算的单元测试；③ `payment_events`、`crypto_submissions.tx_hash` 唯一键的数据库测试；④ 配置层拒绝主网的单元测试；⑤ 同一订单重试不产生多笔有效沙箱支付。
 
 ### 4.7 `admin` 商家后台、Semi 登录与异常提醒
-- **范围：** 两种角色（管理员、师傅）；**Semi 登录适配器**（12.5）；订单列表与详情（按角色隐藏支付细节和客户个人信息）；状态变更日志与乐观并发提示；**"内测订单"筛选**；国内快递公司与运单号录入；配置页（国内段单价、`/cn` 每单运费 `cn_shipping_flat`、汇率、稻米汇率与 DEMO 固定金额、运费表、产品重量、人民币价格、暂停接单开关，仅管理员，写审计）；货代联系人块（后台主页海报式块，内容占位，仅登录可见）；团体询价线索表；异常订单列表与 Telegram 提醒；软删除（可恢复 30 天）；买家撤回上传图的处理入口（立即停止访问，物理删除只标记等你确认）。
+- **范围：** 两种角色（管理员、师傅，权限相同，2026-11-30 维护者决定）；**Semi 登录适配器**（12.5）；订单列表与详情（师傅与管理员看到相同内容，含支付金额和收货信息）；状态变更日志与乐观并发提示；**"内测订单"筛选**；国内快递公司与运单号录入；配置页（国内段单价、`/cn` 每单运费 `cn_shipping_flat`、汇率、稻米汇率与 DEMO 固定金额、运费表、产品重量、人民币价格、暂停接单开关，管理员与师傅均可，写审计）；货代联系人块（后台主页海报式块，内容占位，仅登录可见）；团体询价线索表；异常订单列表与 Telegram 提醒；软删除（可恢复 30 天）；买家撤回上传图的处理入口（立即停止访问，物理删除只标记等你确认）。
 - **验收：**
-  1. 师傅账号登录：能看制作信息和上传图，**看不到**支付金额明细；收货姓名、手机号、地址**仅在订单进入 `in_production` 及之后**可见；管理员全部可见（6.8）。
+  1. 师傅账号登录：与管理员权限相同，能看制作信息、上传图、支付金额和收货信息，也能进配置、线索、撤回页面（2026-11-30 维护者决定取消师傅与管理员的区分；原"看不到支付、收货信息 `in_production` 后才可见"作废，见 6.8）。
   2. 两个浏览器同时改同一订单状态 → 后者提示"This order was updated by someone else. Refresh to continue."；日志可见（谁、何时、从什么到什么）。
-  3. 管理员改运费表一个数 → 审计日志多一条；师傅账号改不了。
+  3. 管理员或师傅改运费表一个数 → 审计日志多一条；买家和游客改不了。
   4. 后台主页看到货代联系人块（占位）；未登录访问后台任何页面被拦截。
   5. 造一个"已付未确认超 30 分钟"订单 → 触发扫描任务 → 通知 outbox 出现一条（脱敏，不带个人信息）；Telegram 实发是 `manual-test` 上的人工用例。
   6. 删除一条线索 → 30 天内可在"已删除"里恢复。
@@ -343,7 +343,7 @@
   9. "内测订单"筛选能单独列出 `is_test` 订单；运单号录入后发货通知带运单号。
 - **可改：** `src/app/admin/page.tsx`、`src/app/admin/orders/**`、`src/app/admin/settings/**`、`src/app/admin/leads/**`、`src/app/admin/withdrawals/**`、`src/app/auth/semi/**`、`src/app/api/admin/orders/**`、`src/app/api/admin/settings/**`、`src/app/api/jobs/alerts/**`、`src/features/admin/**`（含 `adapters/auth-semi/**`）、`supabase/migrations/*_admin_*.sql`、`src/features/admin/jobs.ts`、`e2e/features/admin/**`、`docs/decisions/admin.md`。
 - **不许碰：** 后台外壳与 `AdminAuth` 接口（地基）、角色与行级权限规则、`checkout` 的状态机内部（只能调用 `transitionOrder()`）、`/admin/payments`（归 `payments`）。
-- **专项检查（后台权限）：** ① 角色矩阵测试（管理员/两位师傅/买家 A/买家 B/游客 × 每个读写端点，越权返回 403/404，两位师傅权限一致）；② 配置与运费表修改必写审计；③ 后台页面与 API 的鉴权在服务端，不靠前端隐藏；④ 直接测 API 与媒体路由。
+- **专项检查（后台权限）：** ① 角色矩阵测试（管理员/两位师傅/买家 A/买家 B/游客 × 每个读写端点，越权返回 403/404，管理员与两位师傅权限一致）；② 配置与运费表修改必写审计；③ 后台页面与 API 的鉴权在服务端，不靠前端隐藏；④ 直接测 API 与媒体路由。
 
 ### 4.8 `seo-geo` SEO/GEO 基础与说明页
 - **范围：** 每区域独立 URL；`hreflang`（`alternates.languages`）；多语言 sitemap；`robots`；商品 Product JSON-LD；"我们是谁""怎么定制"说明页（6 区域）；基础元数据。**不做：** 批量低质页面、伪造评价、买链接、`llms.txt`。
@@ -547,7 +547,7 @@
 ### 6.8 权限与行级权限（RLS）
 
 - **三个数据库角色分离：** 迁移角色、应用运行时角色、体检角色。体检除"是否开启 RLS、有无全放开策略"外，还验应用连接的**实际角色、表所有权、`BYPASSRLS`、授权范围、`USING`/`WITH CHECK`**。
-- **师傅可见范围（默认，可在配置中改）：** 只看**制作相关字段**（品类、尺寸、预览与上传图、状态、备注），**看不到支付与金额**；收货姓名、手机号、地址**仅在订单进入 `in_production` 及之后**可见；两位师傅权限相同；买家 A 看不到买家 B 的订单；游客只能凭令牌。
+- **师傅可见范围（2026-11-30 维护者决定）：** 师傅与管理员权限相同，可见订单的全部字段（含支付金额和收货信息），可访问配置、线索、撤回页面；买家 A 看不到买家 B 的订单；游客只能凭令牌。将来雇佣不同的师傅时再恢复区分（需同时改本条、4.7 验收 1 和 3、锁定用例 `admin:order-data-visibility`、`admin:permissions-*`、`admin:shipping-audit` 与角色矩阵）。后台模块读写数据库时把师傅映射为管理员执行者，行级权限策略不需要为师傅另开。
 - 连接串、Cookie 密钥、Blob 全权令牌只从受保护的 `server-only` 模块读取；构建后检查客户端产物和响应**均无这些值**。
 - 验收用两名师傅、管理员、买家 A/B 和游客，**直接测 API 与媒体路由**。
 
@@ -667,6 +667,10 @@
 | 板块缺表或缺共享契约 | 按 0.6 搁置，写进决策文件"需要地基变更" |
 | 3D 模型你没有 | 用 CC0 通用布料/毛巾模型做原型；`visual-fx` 失败不影响其他板块 |
 | 域名未就绪 | 用 Vercel 自带域名；测试站 `noindex` |
+| `admin` 的会话接入（4.7 验收 8、`admin:semi-session-rotation`） | 地基的 `adminIdentity()` 先认夹具会话 cookie `indigo_fixture_session`，再认 `indigo_session`，后者交给 `src/features/admin/index.ts` 导出的 `readAdminSession(token)` 查验（`admin` 自己的 `sessions` 表，轮换后旧会话立即失效，返回 null 即未登录）。`admin` 实现该函数并覆盖占位；假 Semi 留在 `admin` 自己的路径内，测试零外呼。**不需要等地基** |
+| `admin` 读订单、师傅权限（4.7 验收 1） | 师傅与管理员权限相同（6.8），`admin` 以管理员执行者读取订单，不需要 `checkout` 提供按角色裁剪的读取入口；订单状态变更只调用 `transitionOrder()` |
+| `admin` 夹具要用 `checkout`、`customize` 的买家路由（`admin:permissions-*`、`admin:withdraw-media`） | 已授权：`admin` 夹具用 `deriveRun(identity, "checkout")`、`deriveRun(identity, "customize")`（`src/lib/acceptance/derive.ts`）派生出各自的运行，用 `registerRun` 登记，再调用两个板块已导出的 `seedRun`、会话函数和 `cleanupRun`；`admin` 的清理要同时清理这两个派生运行。**只在 `admin` 自己的路径里写，不改 `checkout`、`customize` 的文件** |
+| `admin` 的"已付未确认"提醒（`admin:paid-unconfirmed-alert`） | `checkout` 提供表 `order_signals` 和 `src/features/checkout/index.ts` 导出的 `recordOrderSignal(orderId, kind, since)`、`listOrderSignals(kind)`，只含订单编号、异常类型 `paid_unconfirmed` 和计时起点。`admin` 的 `alerts.scan` 只读该信号，超过 30 分钟生成一条脱敏通知（不含收件人、地址、手机号），`admin` 夹具构造异常订单时同样调用 `recordOrderSignal`。`payments` 查到渠道已付而本地未确认时也调用它。`admin` 不读支付明细表 |
 
 ---
 
