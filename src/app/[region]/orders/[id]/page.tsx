@@ -9,6 +9,7 @@ import { readBuyerOrder } from "@/features/checkout/orders";
 import { paymentHref } from "@/features/checkout/pay-link";
 import { available, currentSession } from "@/features/checkout/session";
 import { buyerCanCancel } from "@/features/checkout/transitions";
+import { RiceReturnNotice } from "@/features/rice-points";
 
 export const metadata = { referrer: "no-referrer" as const };
 
@@ -32,6 +33,7 @@ export default async function OrderPage({ params }: { params: Promise<{ region: 
         canCancel={buyerCanCancel(orderStatus.parse(order.state))} />
       {lookupPath && <a className="w-fit underline" href={lookupPath} rel="noreferrer">{t("confirmationLookup")}</a>}
       {payHref && <Link className="w-fit underline" href={payHref}>{t("payNow")}</Link>}
+      <RiceReturnNotice region={region} orderId={id} />
       <dl className="grid gap-2">
         {order.expectedShipAt && <div>
           <dt>{t("shipBy")}</dt>
