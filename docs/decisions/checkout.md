@@ -91,3 +91,30 @@
 - 第 4 项在当前结账浏览器历史项中保存购物车编号，写入发生在首次发单前。刷新会先查询该买家的购物车订单。即使新报价不可用，已提交的订单也可恢复。浏览器历史不保存邮箱、地址、查单令牌或报价。
 - 第 6 项表单和服务器使用同一份香港地区与区份映射。第 7 项使用汇率的十进制值与整数分数计算两段总额，精确半分向上取整，并按小数余量分配尾差。1,004 分/公斤的指定样例总额为 782 分，锁定用例的 1,049 分与大陆和香港固定运费继续通过原断言。
 - 第 3 项已由 #78 处理。第 0 项的订单页稻米提示依赖 S1 导出的 `RiceReturnNotice`，留在该项接线安排。
+
+## 返修 fix/checkout-6：人工沙箱订单确认邮件
+
+下单事务继续写入一条脱敏的确认记录和查单令牌哈希。普通游客首次成功下单后，`manual-test` 的邮件沙箱可在响应完成后通过共享外呼入口尝试投递。订单确认与一次性查单链接共用 `order_confirmation` 模板。链接使用下单时已有的 24 小时有效期和显式兑换流程，绝对地址取自沙箱配置。重复提交、验收夹具和其他订单状态通知继续使用原有流程。
+
+缺少有效配置、模板待批准或收件人未登记时走 Mock。允许名单按逗号分隔，逐个与下单邮箱精确匹配。投递使用 8 秒超时和订单级幂等键，拒绝重定向。失败时应用仅记录固定警告，买家仍可从订单页取得一次性链接。本轮只尝试投递一次。若超时或回执异常，维护者先在供应商侧核对该次投递。供应商的幂等去重窗口为 24 小时。
+
+### 维护者配置
+
+- 请在 `env.manifest.json` 登记 `RESEND_FROM_EMAIL`、`RESEND_ALLOWED_RECIPIENTS`、`RESEND_API_ORIGIN`、`CHECKOUT_EMAIL_ORIGIN`、`CHECKOUT_EMAIL_TEMPLATE_APPROVAL`。
+- 仅在 `manual-test` 配置 `RESEND_API_KEY`、`ADAPTER_EMAIL`、`RESEND_FROM_EMAIL`、`RESEND_ALLOWED_RECIPIENTS`、`RESEND_API_ORIGIN`、`CHECKOUT_EMAIL_ORIGIN`、`CHECKOUT_EMAIL_TEMPLATE_APPROVAL`。`ADAPTER_EMAIL` 选择沙箱模式，模板批准变量指向本节批准的版本。发件选用已验证子域的邮箱，收件名单仅填维护者登记的测试邮箱。两个 origin 分别使用供应商官方 API 和人工测试站的 HTTPS 源地址。
+
+### 模板草稿（待维护者批准）
+
+版本 `order-confirmation-v1`。改动主题、正文或链接处理时需要新版本及批准。
+
+**主题**　订单确认 / Order confirmation
+
+我们已收到您的订单。请使用下方的一次性链接查单。链接在下单后 24 小时内有效。
+
+We received your order. You can look up your order using the one-time link below. The link expires 24 hours after the order was placed.
+
+〈人工测试站上的一次性查单链接〉
+
+### 人工验证
+
+维护者批准文案并完成分支配置后，在人工沙箱用自己登记的测试邮箱下一张测试订单。确认只收到一封，核对发件人、主题和双语正文。确认邮件链接直达人工测试站，打开页面后仍需点击查单才能兑换，兑换一次后再次打开显示订单不存在。不要在验证记录里复制邮件地址、正文或带令牌的链接。
