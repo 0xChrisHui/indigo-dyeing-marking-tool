@@ -131,6 +131,8 @@
 | rice-points | `/rice/point-checkout/:id`（同源 Mock） | GET | 合成稻米意图 ID | 200，显示创建与返回说明，`返回应用` 链接指向固定回跳。实现落在稻米拥有的路由内，见下文适配说明 |
 | rice-points | `/rice/return?rice_order_id=…` | GET | 稻米意图 ID，不可信任其他查询字段 | 200 等待、成功或过期；核对数据错误 422。回跳、刷新、对账并发只有一次 paid 事件。过期后重开新意图，externalOrderId 使用原订单号前缀 |
 | rice-points | `F` | POST、GET、PATCH | 返回 `ids.order`；任务 `rice.reconcile`；故障适配器 `rice-points`，模式为 `succeeded,wrong-amount,wrong-asset,wrong-payee,wrong-external-order,wrong-intent-id,pending,missing-transaction,wrong-origin,wrong-path,wrong-create-payee,conflicting-amount-for-key` | 快照 `orders:[{id,state,isTest,version}],intents:[{id,amount,status,externalOrderId}],orderEvents:[{to}],mockCalls:[{method,externalOrderId,amount,status}],outbox:[{kind}],productionQueue:[订单ID]`。核对失败不推进；成功为内测订单、无制作任务和师傅通知 |
+| payments | 扩展点 | `PaymentMethodsSlot` 的 `extension` 属性，值来自 `src/features/rice-points/index.ts` 的 `RiceMethod({ region, orderId })` | 稻米入口 | 支付页无论有无订单都渲染它；非 `/cn` 区域返回空；占位实现返回空，`rice-points` 交付时覆盖 |
+| checkout | 状态机 | `transitionOrder({ payment, riceIntentAmount })` | 稻米付款事件加建意图时锁定的积分 | 付款金额与 `riceIntentAmount` 比对；缺省时用当前 `settings.rice_demo_amount`；金额为正整数 |
 
 Stripe 丢回调在 29 分钟仍待付款，31 分钟查询。不可达记录 `paid_unconfirmed`；确认已付只生成一条 `payment_confirmed` 通知。付款与取消共享并发版本：先取消则保持 cancelled、记录 `payment_after_cancellation`，先付款则旧版本取消 409。迟到的 expired 不逆转订单；两条不同的已处理事件仍可审计。Mock 请求按当前测试时钟签名，乱序通过较早的事件创建时间模拟。实际反馈以服务端词条和标准错误响应为准。
 

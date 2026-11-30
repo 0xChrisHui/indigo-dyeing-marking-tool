@@ -671,6 +671,8 @@
 | `admin` 读订单、师傅权限（4.7 验收 1） | 师傅与管理员权限相同（6.8），`admin` 以管理员执行者读取订单，不需要 `checkout` 提供按角色裁剪的读取入口；订单状态变更只调用 `transitionOrder()` |
 | `admin` 夹具要用 `checkout`、`customize` 的买家路由（`admin:permissions-*`、`admin:withdraw-media`） | 已授权：`admin` 夹具用 `deriveRun(identity, "checkout")`、`deriveRun(identity, "customize")`（`src/lib/acceptance/derive.ts`）派生出各自的运行，用 `registerRun` 登记，再调用两个板块已导出的 `seedRun`、会话函数和 `cleanupRun`；`admin` 的清理要同时清理这两个派生运行。**只在 `admin` 自己的路径里写，不改 `checkout`、`customize` 的文件** |
 | `admin` 的"已付未确认"提醒（`admin:paid-unconfirmed-alert`） | `checkout` 提供表 `order_signals` 和 `src/features/checkout/index.ts` 导出的 `recordOrderSignal(orderId, kind, since)`、`listOrderSignals(kind)`，只含订单编号、异常类型 `paid_unconfirmed` 和计时起点。`admin` 的 `alerts.scan` 只读该信号，超过 30 分钟生成一条脱敏通知（不含收件人、地址、手机号），`admin` 夹具构造异常订单时同样调用 `recordOrderSignal`。`payments` 查到渠道已付而本地未确认时也调用它。`admin` 不读支付明细表 |
+| 稻米入口挂载（4.10、`rice-points:scope`、`rice-points:return-paid`、`rice-points:cn-only`） | `PaymentMethodsSlot` 接受可选属性 `extension`（已渲染的元素），显示在支付方式区域；支付页（`payments` 所有）把 `src/features/rice-points/index.ts` 导出的 `RiceMethod({ region, orderId })` 的渲染结果传给它，**没有订单时也渲染**（`/cn/pay` 不带订单也要有「用稻米购买」）。`RiceMethod` 在非 `/cn` 区域必须返回空。地基提供占位实现（返回空），`rice-points` 用自己的实现覆盖：按钮、退款确认勾选、支付按钮和对 `/api/rice/intents` 的调用都放在 `rice-points` 自己的目录，**不改 `payments`、`checkout` 的文件** |
+| 稻米付款金额核对（12.1，`rice-points:return-paid`） | `transitionOrder({ payment, riceIntentAmount })`：稻米付款事件由 `rice-points` 在服务端核对后调用，`riceIntentAmount` 是它创建支付意图时记录的锁定积分；`checkout` 的状态机按该值核对付款金额，不再重读当前的 `settings.rice_demo_amount`（改设置只影响之后新建的意图）。不带该参数时沿用当前设置（兼容旧调用）。意图创建时的金额仍取自 `settings.rice_demo_amount`，缺省 10；意图必须把锁定金额存进自己的 `rice_intents` 表，付款核对用存下的值 |
 
 ---
 
