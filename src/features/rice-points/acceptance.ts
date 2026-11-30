@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { available, fixtureActors, grantOrderAccess } from "@/features/checkout/session";
+import { transitionOrder } from "@/features/checkout";
 import { fixturePreview, insertOrder } from "@/features/checkout/orders";
 import { authorizeFixture } from "@/lib/acceptance/authorize";
 import { identityFromHeaders, parseIdentity, purgeRun, registerRun, requireRun, type RunIdentity } from "@/lib/acceptance/runs";
@@ -22,6 +23,7 @@ export const cleanupInput = z.strictObject({ ...namespace, expiredOnly: z.boolea
 export const controlInput = z.strictObject({
   clock: z.iso.datetime().optional(), runJobs: z.literal(reconcileType).optional(),
   fault: z.object({ adapter: z.literal(moduleId), mode: faults }).optional(),
+  checkoutAction: z.enum(["stripe-paid", "cancel"]).optional(),
 });
 export const sessionInput = z.strictObject({ actor: fixtureActors });
 
@@ -70,16 +72,36 @@ export async function signIn(run: RunIdentity, actor: z.infer<typeof fixtureActo
 }
 
 export async function controls(run: RunIdentity, data: z.infer<typeof controlInput>) {
-  const clock = await withDatabase(system, async (db) => {
+  const fixture = await withDatabase(system, async (db) => {
     const { rows } = await db.query(`select r.order_id, r.fixture from rice_intents r join orders o on o.id=r.order_id
       where o.acceptance_run=$1 and o.owner_key=$2 and r.attempt=1`, [run.runId, run.owner]);
     if (!rows[0]) return null;
     await lock(db, "order:" + z.uuid().parse(rows[0].order_id));
     const updated = await db.query(`update rice_intents set fixture=fixture || $2::jsonb where order_id=$1 and attempt=1 returning fixture`,
       [rows[0].order_id, JSON.stringify({ clock: data.clock, fault: data.fault?.mode })]);
-    return fixtureConfig.parse(updated.rows[0]?.fixture).clock;
+    return { orderId: z.uuid().parse(rows[0].order_id), clock: fixtureConfig.parse(updated.rows[0]?.fixture).clock };
   });
-  if (clock && data.runJobs) await runJobs(new Date(clock), { types: [reconcileType], acceptanceRun: run.runId });
+  if (!fixture) return;
+  if (data.checkoutAction) {
+    await withDatabase(system, async (db) => {
+      const { rows } = await db.query("select version, base_cny_cents from orders where id=$1 and acceptance_run=$2 and owner_key=$3",
+        [fixture.orderId, run.runId, run.owner]);
+      const order = z.object({ version: z.int(), base_cny_cents: z.int().positive() }).parse(rows[0]);
+      const result = await transitionOrder(data.checkoutAction === "stripe-paid" ? {
+        payment: {
+          orderId: fixture.orderId, method: "stripe", amount: order.base_cny_cents, currency: "CNY",
+          providerEventId: "stripe-fixture:" + fixture.orderId, signatureVerified: true, receivedAt: fixture.clock,
+        },
+      } : {
+        buyerCancellation: { orderId: fixture.orderId, owner: run.owner, expectedVersion: order.version, redeemed: false },
+      }, db);
+      if (!result.ok) throw new Error("Could not advance the synthetic checkout order.");
+    });
+  }
+  if (data.runJobs) {
+    const now = new Date(fixture.clock);
+    await runJobs(now, { types: [reconcileType], acceptanceRun: run.runId });
+  }
 }
 
 export async function state(run: RunIdentity) {
@@ -91,7 +113,7 @@ export async function state(run: RunIdentity) {
     const rows = await db.query("select * from rice_intents where order_id=any($1::uuid[]) order by attempt", [ids]);
     const attempts = z.array(intentRow).parse(rows.rows);
     const intents = attempts.filter((row) => row.provider_id !== null).map((row) => ({
-      id: row.provider_id, amount: row.amount, status: row.status, externalOrderId: row.external_order_id,
+      id: row.provider_id, amount: row.amount, status: row.refund_status ?? row.status, externalOrderId: row.external_order_id,
     }));
     const mockCalls = attempts.flatMap((row) => Object.entries(row.mock_posts).map(([status, amount]) => ({
       method: "POST", externalOrderId: row.external_order_id, amount, status: Number(status),
@@ -101,7 +123,11 @@ export async function state(run: RunIdentity) {
     const outbox = await db.query("select kind from notifications_outbox where order_id=any($1::text[])", [ids]);
     const production = await db.query<{ id: string }>(`select id from orders where id=any($1::uuid[])
       and not is_test and status in ('paid','maker_review','in_production')`, [ids]);
-    return { orders, intents, mockCalls, orderEvents: orderEvents.rows, outbox: outbox.rows,
+    const manualRefunds = attempts.filter((row) => row.refund_status).map((row) => ({
+      reason: row.refund_status, transactionId: row.refund_transaction_id,
+    }));
+    const refundSignals = await db.query("select kind from order_signals where order_id=any($1::uuid[])", [ids]);
+    return { orders, intents, mockCalls, orderEvents: orderEvents.rows, outbox: outbox.rows, manualRefunds, refundSignals: refundSignals.rows,
       productionQueue: production.rows.map(({ id }) => id) };
   });
 }

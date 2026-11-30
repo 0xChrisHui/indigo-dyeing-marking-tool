@@ -9,6 +9,7 @@ export const identifier = z.string().min(1).max(128).refine((value) => value.tri
 export const positiveInteger = z.int().positive();
 export const amountString = z.string().regex(/^[1-9][0-9]{0,15}$/).refine((value) => positiveInteger.safeParse(Number(value)).success);
 export const providerStatus = z.enum(["pending", "succeeded", "expired", "canceled"]);
+export const refundStatus = z.enum(["duplicate_payment", "payment_after_cancellation"]);
 export const providerIntent = z.object({
   id: providerId,
   external_order_id: z.string().min(1).max(255),
@@ -24,6 +25,7 @@ export type ProviderIntent = z.infer<typeof providerIntent>;
 export const faults = z.enum([
   "succeeded", "wrong-amount", "wrong-asset", "wrong-payee", "wrong-external-order", "wrong-intent-id",
   "pending", "missing-transaction", "wrong-origin", "wrong-path", "wrong-create-payee", "conflicting-amount-for-key",
+  "create-response-lost", "lookup-unavailable",
 ]);
 export const fixtureConfig = z.object({ clock: z.iso.datetime(), origin: z.url(), fault: faults.optional() });
 const mockPosts = z.partialRecord(z.enum(["201", "409", "502"]), amountString);
@@ -33,6 +35,8 @@ export const intentRow = z.object({
   payee_id: identifier.nullable(), mode: z.enum(["mock", "sandbox"]).nullable(),
   status: providerStatus.or(z.literal("creating")), created_at: z.date(), expires_at: z.date().nullable(),
   checkout_url: z.string().nullable(), transaction_id: identifier.nullable(), last_checked_at: z.date().nullable(),
+  provider_terminal_confirmed: z.boolean(), refund_status: refundStatus.nullable(),
+  refund_transaction_id: identifier.nullable(), refund_received_at: z.date().nullable(), refund_signal_recorded: z.boolean(),
   fixture: fixtureConfig.nullable(), mock_posts: mockPosts,
 });
 export type IntentRow = z.infer<typeof intentRow>;

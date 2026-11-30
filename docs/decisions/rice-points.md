@@ -32,3 +32,5 @@
 ## S1 订单提示与对账返修
 
 - `RiceReturnNotice({ region, orderId })` 由 rice-points 导出，供 S3 在 checkout 订单详情页接线。组件读取买家可访问的中国区订单，并检查是否有仍在创建或等待付款的稻米意图。沿用 `returnHint`，补齐英语、西语和阿拉伯语。接线说明记在本板块决策里，`docs/wiring.md` 的更新属于共享文档变更。
+- 对账在订单行锁内确认该订单是否已有付款。第二笔以及取消或退款后的付款分别记录为 `duplicate_payment` 和 `payment_after_cancellation`，保留供应商交易号。追加迁移用独立的退款状态字段存储，保留原有生命周期约束和行级权限。提交事务后通过 checkout 的 `recordOrderSignal` 写入现有 `paid_unconfirmed` 信号。信号只携带订单编号和时间，退款操作由维护者处理。
+- 以供应商的查询结果决定是否可重开。供应商仍报 `pending` 时继续核对旧意图。创建响应丢失时以原键重放，绑定核实的供应商 ID 后再查询。确认旧意图过期或取消后可重开一次。迁移前关闭且尚未取得供应商终态的意图也参与核对。

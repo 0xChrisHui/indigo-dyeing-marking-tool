@@ -1,7 +1,9 @@
 import zh from "./messages/zh.json";
 
-export function statusPage(state: "pending" | "succeeded" | "expired" | "canceled" | "error", status: number, orderId?: string) {
-  const message = { pending: zh.pending, succeeded: zh.testOrder, expired: zh.expired, canceled: zh.canceled, error: zh.error }[state];
+export function statusPage(state: "pending" | "succeeded" | "expired" | "canceled" | "refund" | "error", status: number, orderId?: string) {
+  const message = {
+    pending: zh.pending, succeeded: zh.testOrder, expired: zh.expired, canceled: zh.canceled, refund: zh.manualRefund, error: zh.error,
+  }[state];
   const heading = state === "succeeded" ? zh.paid : zh.title;
   const link = orderId ? "/cn/pay?orderId=" + encodeURIComponent(orderId) : "/cn/orders/lookup";
   const html = `<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8">
