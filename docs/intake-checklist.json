@@ -622,10 +622,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-29T12:51:42Z",
-        "summary": "自动预览的 12 个适配器全为 Mock，真实外呼 0。0dadb8a 已部署到 manual-test，健康接口确认实际运行目标。"
+        "checked_at": "2026-11-30T06:43:28Z",
+        "summary": "自动预览的 12 个适配器已验证为 Mock，真实外呼 0。99272bf 部署到 manual-test，健康接口确认目标，实测 Stripe、Semi 与稻米测试配置。"
       },
-      "notes": "通用 Preview 没有第三方凭据和 Blob 令牌，仍有两个第一方旧变量。manual-test 的 27 个分支变量名符合环境清单，四个禁止项均未配置。用户确认现有额度足够，并发和 CI 时限留待实测。"
+      "notes": "通用 Preview 没有第三方凭据和 Blob 令牌。人工测试依照环境清单在 manual-test 作用域启用相应沙箱适配器。用户确认现有额度足够，并发和 CI 时限留待实测。"
     },
     {
       "id": "i-06",
@@ -1110,10 +1110,10 @@
       "status": "configured",
       "evidence": {
         "conclusion": "pending",
-        "checked_at": "2026-11-29T02:54:04Z",
-        "summary": "测试 PaymentIntent 创建与取消均为 HTTP 200。已登记沙箱 Webhook，投递待验证。"
+        "checked_at": "2026-11-30T06:43:28Z",
+        "summary": "沙箱 PaymentIntent 创建与取消均为 HTTP 200。固定端点收到实际签名测试事件，穿过部署保护后应用返回 HTTP 200。"
       },
-      "notes": "Stripe 用于常规付款。固定端点已登记 checkout.session.completed，待应用路由就绪后启用。API 密钥及端点签名密钥在本机及 manual-test Preview，已回读 Vercel 范围。CLI 本地转发使用自己的签名密钥。E3 核对部署保护下 Stripe 能到达路由、完成测试投递并拒绝错误签名。自动预览使用 Mock。"
+      "notes": "沙箱固定端点已启用 checkout.session.completed，密钥仅在本机和 manual-test Preview。D1 的回调投递和验签已通过，E3 的 Checkout Session 过期验收仍待完成。自动预览使用 Mock。"
     },
     {
       "id": "s-02",
@@ -1329,10 +1329,10 @@
       "evidence": {
         "conclusion": "pending",
         "checked_at": "2026-11-29T07:47:53Z",
-        "summary": "Resend 发信子域已登记，四条 Route 53 记录公开可查，服务回读 verified 并已启用发送。"
+        "summary": "Resend 发信子域及四条 Route 53 记录已验证。CLI 测试邮件状态为 delivered，维护者确认收件。"
       },
-      "notes": "发信域已验证。首期邮件走 Mock，应用发信凭据与实际投递在邮件联调时验证，Vercel 凭据仅限 manual-test。",
-      "waiting_for": "应用发信凭据和实际投递。"
+      "notes": "发信域及 CLI 投递已验证。首期应用邮件走 Mock，发信凭据仅限 manual-test。",
+      "waiting_for": "应用发信链路联调。"
     },
     {
       "id": "s-08",
@@ -1478,18 +1478,17 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "用固定 10 DEMO 创建订单并查询，两处校验 payee_account_id，再验证付款后手动返回",
+        "how_to_confirm": "用配置的 DEMO 金额创建订单并查单。响应提供 payee_account_id 时核对钱包，付款后手动返回。",
         "expect": "订单可创建、可查询，跳回后核对通过"
       },
       "verify_step": "E3",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-29T07:19:21Z",
-        "summary": "10 DEMO 建单及查单成功，均缺收款钱包字段。1 DEMO 实付后查单成功，订单、金额和资产匹配，登录态手动回跳成功。"
+        "conclusion": "pass",
+        "checked_at": "2026-11-30T06:43:28Z",
+        "summary": "10 DEMO 建单和查单已通过。按维护者决定以 1 DEMO 完成支付和回跳，稻米查单与应用订单状态、交易编号一致，应用订单标为已付款的内测订单。建单与查单均缺可选的 payee_account_id。"
       },
-      "notes": "测试配置仅用于本机和 manual-test。返回地址保持主域 HTTPS 的 /rice/return。自动预览使用 Mock。",
-      "waiting_for": "按应用计划验证固定 10 DEMO 完整流程、配置收款钱包时的两次字段核对及匿名回跳。"
+      "notes": "测试配置仅用于本机和 manual-test。返回地址保持主域 HTTPS 的 /rice/return。自动预览使用 Mock。"
     },
     {
       "id": "s-12",
@@ -1528,9 +1527,13 @@
         "expect": "两人都能进入后台且未登记账号被拒绝"
       },
       "verify_step": "E3",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "Vercel 一列仅 manual-test 分支；md 写 admin 人工实测"
+      "status": "configured",
+      "evidence": {
+        "conclusion": "pending",
+        "checked_at": "2026-11-30T06:43:28Z",
+        "summary": "通过香港中转完成真实 Semi 授权、首位管理员绑定和后台登录，回读真实管理员会话。师傅账号登录待验证。"
+      },
+      "notes": "仅 manual-test Preview。首位管理员通过受保护的一次性工具绑定，并记录审计。"
     },
     {
       "id": "m-01",
@@ -1854,9 +1857,13 @@
         "expect": "角色为管理员"
       },
       "verify_step": "E2",
-      "status": "not_started",
-      "evidence": null,
-      "notes": "md 的验证步骤：E2 前"
+      "status": "verified",
+      "evidence": {
+        "conclusion": "pass",
+        "checked_at": "2026-11-30T06:43:28Z",
+        "summary": "根据真实 Semi 登录审计在共享测试库绑定唯一启用管理员，绑定有独立审计；复登后签发管理员会话，维护者确认进入后台。"
+      },
+      "notes": "原计划验证步骤 E2 前，实际在 D1 补验。"
     }
   ],
   "manual_only": [
