@@ -6,12 +6,13 @@ import { identityFromHeaders, requireRun } from "@/lib/acceptance/runs";
 import { resolveAdapter } from "@/lib/adapters/resolver";
 import type { Order } from "@/lib/contracts";
 import { privateJson, readBytes } from "@/features/customize/http";
-import { attemptRow, orderPrice } from "./model";
+import { attemptRow, orderPrice, uuid } from "./model";
 import { fixture, lockOrder, minute, moduleId, notice, settle, system, withDatabase } from "./store";
 
 import { verifyStripe } from "./stripe-signature";
 
 export const reconcileType = "payments.reconcile";
+const reconcileDelays = [30, 30, 60, 240, 1090];
 const unavailable = () => privateJson({ code: "payment_unavailable" }, 503);
 const conflict = () => privateJson({ code: "order_not_payable" }, 409);
 const openStatuses = ["creating", "pending"] as const;
@@ -27,6 +28,16 @@ const sandboxResult = z.object({
 async function attemptFor(db: PoolClient, id: string) {
   const { rows } = await db.query("select * from payments where order_id = $1", [id]);
   return rows[0] ? attemptRow.parse(rows[0]) : null;
+}
+
+async function scheduleReconciliation(db: PoolClient, attempt: z.infer<typeof attemptRow>, run: string | null, round: number, now: Date) {
+  const delay = reconcileDelays[round];
+  if (delay === undefined) return;
+  await db.query(`
+    insert into tasks (task_type, idempotency_key, run_after, acceptance_run)
+    values ($1,$2,$3,$4) on conflict (idempotency_key) do nothing
+  `, [reconcileType, [reconcileType, run, attempt.reservation_id, round.toString(), attempt.order_id].filter(Boolean).join(":"),
+    new Date(now.getTime() + delay * minute), run]);
 }
 
 export async function startCard(order: Order) {
@@ -80,11 +91,7 @@ export async function startCard(order: Order) {
     if (previous.status === "creating") {
       await db.query("update payments set provider_id = $2, checkout_url = $3, status = 'pending' where order_id = $1",
         [row.id, result.id, checkoutUrl]);
-      await db.query(`
-        insert into tasks (task_type, idempotency_key, run_after, acceptance_run)
-        values ($1,$2,$3,$4) on conflict (idempotency_key) do nothing
-      `, [reconcileType, [reconcileType, row.acceptance_run, row.id].filter(Boolean).join(":"),
-        new Date(previous.created_at.getTime() + 30 * minute), row.acceptance_run]);
+      await scheduleReconciliation(db, previous, row.acceptance_run, 0, previous.created_at);
     }
     const attempt = await attemptFor(db, row.id);
     return row.status === "pending_payment" && attempt?.status === "pending" ? paymentView(attempt) : conflict();
@@ -172,10 +179,15 @@ export async function stripeWebhook(request: Request) {
   });
 }
 
-export async function reconcileCard(orderId: string) {
+export async function reconcileCard(key: string) {
+  const parts = key.split(":");
+  const orderId = uuid.parse(parts.at(-1));
+  const reservationId = uuid.safeParse(parts.at(-3)).data;
+  const round = reservationId ? z.coerce.number().int().min(0).max(reconcileDelays.length - 1).parse(parts.at(-2)) : 0;
   const pending = await withDatabase(system, async (db) => {
     const attempt = await attemptFor(db, orderId);
-    if (attempt?.method !== "stripe" || attempt.status !== "pending" || !attempt.provider_id) return null;
+    if (attempt?.method !== "stripe" || attempt.status !== "pending" || !attempt.provider_id ||
+        (reservationId && reservationId !== attempt.reservation_id)) return null;
     const result = await db.query<{ acceptance_run: string | null }>("select acceptance_run from orders where id = $1", [orderId]);
     return { attempt, config: await fixture(db, result.rows[0]?.acceptance_run ?? null) };
   });
@@ -200,9 +212,9 @@ export async function reconcileCard(orderId: string) {
   }
 
   await withDatabase(system, async (db) => {
-    await lockOrder(db, orderId);
+    const row = await lockOrder(db, orderId);
     const attempt = await attemptFor(db, orderId);
-    if (attempt?.status !== "pending" || attempt.provider_id !== pending.attempt.provider_id) return;
+    if (!row || attempt?.status !== "pending" || attempt.reservation_id !== pending.attempt.reservation_id) return;
     if (status === "paid") {
       await settle(db, attempt, "stripe:" + attempt.provider_id, now);
     } else if (status === "expired") {
@@ -210,6 +222,9 @@ export async function reconcileCard(orderId: string) {
     } else if (status === "unreachable") {
       await db.query("update payments set exception_code = 'paid_unconfirmed' where order_id = $1", [orderId]);
       await notice(db, orderId, "paid_unconfirmed", now);
+    }
+    if (status === "pending" || status === "unreachable") {
+      await scheduleReconciliation(db, attempt, row.acceptance_run, round + 1, now);
     }
   });
 }
