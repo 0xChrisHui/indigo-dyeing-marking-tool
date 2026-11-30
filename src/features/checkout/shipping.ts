@@ -31,13 +31,21 @@ export async function shippingQuote(db: PoolClient, input: QuoteInput, now: Date
   const fx = positive.parse(settings.usd_to_cny);
   const domestic = region === "cn";
   const billableGrams = domestic ? grams : Math.max(z.int().positive().parse(settings.minimum_billable_weight_grams), grams);
-  const domesticLeg = domestic
+  const domesticExact = domestic
     ? cents.parse(settings.cn_shipping_flat ?? 2000)
-    : Math.round(billableGrams / 1000 * cents.parse(settings.international_domestic_cny_cents_per_kg) / fx);
-  const internationalLeg = domestic ? 0 : Math.round(billableGrams / 1000 * (rate ?? 0));
+    : billableGrams * cents.parse(settings.international_domestic_cny_cents_per_kg) / (1000 * fx);
+  const internationalExact = domestic ? 0 : billableGrams * (rate ?? 0) / 1000;
+  const total = Math.round(domesticExact + internationalExact);
+  const domesticFloor = Math.floor(domesticExact);
+  const internationalFloor = Math.floor(internationalExact);
+  const remaining = total - domesticFloor - internationalFloor;
+  // Allocate the first extra cent to the larger fractional remainder, with domestic first on a tie.
+  const domesticLeg = domesticFloor + Number(remaining === 2 ||
+    (remaining === 1 && domesticExact - domesticFloor >= internationalExact - internationalFloor));
+  const internationalLeg = total - domesticLeg;
   return quoteDetails.parse({
     region, country, cnDestination, items: [{ category, weightKg: grams / 1000 }],
-    billableGrams, domesticLeg, internationalLeg, total: domesticLeg + internationalLeg,
+    billableGrams, domesticLeg, internationalLeg, total,
     currency: domestic ? "CNY" : "USD", fx, quotedAt: now.toISOString(), expiresAt: new Date(now.getTime() + quoteLifetime).toISOString(),
   });
 }
