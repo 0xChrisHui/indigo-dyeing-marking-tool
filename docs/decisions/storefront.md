@@ -162,12 +162,11 @@
 
 ### 验证
 
-- **素材方向修正后（2026-11-30）：** tsc、全仓 eslint、`messages --check`、secrets、vitest（33 个文件 188 项）通过；storefront 功能用例 playground、gallery、page-metadata 在桌面与手机共 64 项通过；锁定验收 storefront/foundation/seo-geo/visual-fx 44/48（失败为 cn-contact 夹具两项与基线相同，catalog 桌面单独重跑通过，legal 手机端偶发重复 robots meta，见报告）。完整 verify 与整套 e2e 由集成后统一重跑。截图在 `C:UsersHuiAppDataLocalTempplayground-v2`。
+- **素材方向修正后（2026-11-30）：** tsc、全仓 eslint、`messages --check`、secrets、vitest（33 个文件 188 项）通过；storefront 功能用例 playground、gallery、page-metadata 在桌面与手机共 64 项通过；锁定验收 storefront/foundation/seo-geo/visual-fx 44/48（失败为 cn-contact 夹具两项与基线相同，catalog 桌面单独重跑通过，legal 手机端偶发重复 robots meta，见报告）。完整 verify 与整套 e2e 由集成后统一重跑。截图保存在仓库之外。
 
 以下为修正前的验证记录（数字对应旧版实现）：
 
 - 本地 dev 预览（复用已有进程，Mock 目标，无数据库）：新增 `e2e/features/storefront/playground.spec.ts` 20 条用例在桌面与手机各通过（共 40）：六区域点格子切换/选中态/价格、首页五加五拆分、奶蛙、/cn 上传位说明且零接口请求、键盘（含阿语方向）、上传位在末位且按方向落在 inline-end/block-end、交叉淡入与减弱动效、拦截接口的 pending→ready、失败重试、末次失败无重试、拒绝/不确定/日限额、客户端类型与大小拒绝、取消、桌面与手机（含阿语横屏）axe/溢出/控制台无异常。storefront 功能用例整体 68 通过，2 个失败是「并发留言限额」夹具用例（本环境无数据库与夹具授权，与本次无关）。
 - 锁定验收：storefront 10/12（`cn-contact` 两项夹具缺授权，与基线相同；`catalog` 在首次编译负载下偶发一次失败，单独重跑通过）；foundation、seo-geo、visual-fx 锁定验收全部通过（含首屏脚本清单与特效开/关一致、资源预算 ≤1,500,000 字节）；template-final 未交付，按开关跳过。visual-fx、seo-geo 功能用例通过。
 - `tsc`、全仓 eslint、`corepack pnpm messages --check`、`corepack pnpm secrets`、vitest（33 个文件 187 项，含新增 `playground.test.ts` 的拆分表不变量、五语言键一致、接口客户端状态机）、`timeout 40m corepack pnpm verify` 均通过。
-- 截图（仓库外）：`C:\Users\Hui\AppData\Local\Temp\playground\`。
 - 未验证：真实后端（Blob 直传、真实预览生成、HEIC 转换、日限额真实触发）——本环境没有数据库，全部用拦截接口模拟；真实 iOS/Android 触控、屏幕阅读器实听。
