@@ -6,6 +6,7 @@ import { adapterMode } from "@/lib/adapters/config";
 import { externalFetch } from "@/lib/adapters/resolver";
 import type { AdminIdentity } from "@/lib/adapters/admin-auth";
 import { withDatabase } from "@/lib/db/server";
+import { trustedRelay } from "@/lib/routing";
 import { sameOrigin } from "@/features/customize/http";
 import { activity, findFixture, system } from "../../model";
 import { browserCookie, challenge, cookie, cookieOptions, hash, issueSession, localSession, mint, opaque } from "../../sessions";
@@ -44,6 +45,15 @@ export function config() {
   return { issuer, provider, frontend, redirect, callback, client, secret };
 }
 
+function matchesRealOrigin(request: Request, publicOrigin: string) {
+  if (sameOrigin(request, publicOrigin)) return true;
+  const branchHost = process.env.VERCEL_BRANCH_URL;
+  // The relay uses the stable branch Host for TLS and Vercel preview routing.
+  return process.env.VERCEL_ENV === "preview" && Boolean(branchHost) &&
+    trustedRelay(request.headers, process.env.EDGE_PROXY_SECRET) &&
+    sameOrigin(request, "https://" + branchHost);
+}
+
 async function mode(request?: Request, phase: "authorize" | "callback" = "authorize") {
   const jar = await cookies();
   if (process.env.TARGET_KIND === "test") {
@@ -60,7 +70,7 @@ async function mode(request?: Request, phase: "authorize" | "callback" = "author
     return { kind: "fixture", run: fixture.run_id, fixture: found, now: found.clock } as const;
   }
   const real = config();
-  if (!real || (request && !sameOrigin(request, real.callback.origin))) throw new SemiRejection(404);
+  if (!real || (request && !matchesRealOrigin(request, real.callback.origin))) throw new SemiRejection(404);
   return { kind: "real", real, now: new Date() } as const;
 }
 
