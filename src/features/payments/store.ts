@@ -1,0 +1,69 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { z } from "zod";
+import { transitionOrder } from "@/features/checkout/api/transition-order";
+import { orderForPayment } from "@/features/checkout/orders";
+import { available, currentSession } from "@/features/checkout/session";
+import { system } from "@/features/checkout/store";
+import { withDatabase } from "@/lib/db/server";
+import { orderStatus } from "@/lib/contracts";
+import { currency, uuid } from "./model";
+
+export { system, withDatabase };
+export const minute = 60_000;
+export const moduleId = "payments";
+export const orderRecord = z.object({
+  id: uuid, status: orderStatus, acceptance_run: z.string().nullable(), owner_key: z.string(),
+});
+export type OrderRecord = z.infer<typeof orderRecord>;
+
+export async function buyerOrder(value: unknown, request?: Request) {
+  const id = uuid.safeParse(value);
+  return id.success && available() ? orderForPayment(id.data, await currentSession(request)) : null;
+}
+
+export async function lockOrder(db: PoolClient, id: string) {
+  const { rows } = await db.query("select id, status, acceptance_run, owner_key from orders where id = $1 for update", [id]);
+  return rows[0] ? orderRecord.parse(rows[0]) : null;
+}
+
+export async function notice(db: PoolClient, orderId: string, kind: string, now: Date) {
+  await db.query(`
+    insert into notifications_outbox (kind, severity, order_id, summary, deduplication_key, created_at)
+    values ($1,'warning',$2,'Payment needs review.',$3,$4) on conflict (deduplication_key) do nothing
+  `, [kind, orderId, kind + ":" + orderId, now]);
+}
+
+export async function settle(db: PoolClient, attempt: {
+  order_id: string; method: "stripe" | "crypto"; amount: number; currency: z.infer<typeof currency>;
+}, providerEventId: string, now: Date) {
+  const result = await transitionOrder({ payment: {
+    orderId: attempt.order_id, method: attempt.method, amount: attempt.amount,
+    currency: attempt.currency, providerEventId, signatureVerified: true, receivedAt: now.toISOString(),
+  } }, db);
+  const exception = result.ok ? null : result.reason;
+  await db.query("update payments set status = $2, exception_code = $3 where order_id = $1",
+    [attempt.order_id, exception ? "needs_review" : "succeeded", exception]);
+  if (exception) await notice(db, attempt.order_id, exception, now);
+  return result.ok;
+}
+
+export const fixtureSamples = z.enum([
+  "exact", "short", "excess", "late", "wrong-contract", "wrong-asset", "wrong-chain", "wrong-recipient", "low-confirmations",
+]);
+export const fixtureData = z.object({
+  clock: z.iso.datetime(),
+  signingValue: z.uuid().optional(),
+  stripeFault: z.enum(["paid-without-webhook", "unreachable"]).optional(),
+  abortPayment: z.boolean().optional(),
+  usdcUsdRate: z.number().positive().optional(),
+  txs: z.record(z.string(), fixtureSamples),
+  refundHash: z.string().optional(),
+});
+
+export async function fixture(db: PoolClient, run: string | null, lock = false) {
+  if (!run || process.env.TARGET_KIND !== "test") return null;
+  const { rows } = await db.query("select fixture from payment_events where provider_event_id = $1 and kind = 'fixture'" +
+    (lock ? " for update" : ""), ["fixture:" + run]);
+  return rows[0] ? fixtureData.parse(rows[0].fixture) : null;
+}
