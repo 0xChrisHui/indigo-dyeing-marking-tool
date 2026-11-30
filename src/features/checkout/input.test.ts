@@ -5,7 +5,7 @@ const nul = String.fromCharCode(0);
 const bell = String.fromCharCode(7);
 
 const mainlandAddress = { recipient: "Li Wei", phone: "13800000000", province: "Zhejiang", city: "Hangzhou", district: "Xihu", detail: "1 Example Road" };
-const hongKongAddress = { recipient: "Chan Tai Man", phone: "+85212345678", area: "kowloon", district: "Yau Tsim Mong", detail: "1 Example Street" };
+const hongKongAddress = { recipient: "Chan Tai Man", phone: "+85212345678", area: "kowloon", district: "油尖旺區", detail: "1 Example Street" };
 
 it("accepts ordinary address text, including accents, line breaks and tabs", () => {
   expect(freeText(80).safeParse("Rua da Conceição").success).toBe(true);
@@ -23,6 +23,13 @@ it("refuses a NUL or other control character, which PostgreSQL cannot store in j
   for (const field of ["recipient", "detail", "district"] as const) {
     expect(hongKong.safeParse({ ...hongKongAddress, [field]: "x" + nul + "y" }).success, field).toBe(false);
   }
+});
+
+it("rejects Hong Kong districts outside the selected area", () => {
+  for (const district of ["中西區", "沙田區", "unknown"]) {
+    expect(hongKong.safeParse({ ...hongKongAddress, district }).success, district).toBe(false);
+  }
+  expect(hongKong.safeParse({ ...hongKongAddress, area: "new-territories", district: "沙田區" }).success).toBe(true);
 });
 
 it("still enforces the length limits and refuses empty text", () => {
