@@ -6,9 +6,11 @@ import { identityFromHeaders, parseIdentity, purgeRun, registerRun, requireRun, 
 import { orderStatus, regionKey } from "@/lib/contracts";
 import { withDatabase } from "@/lib/db/server";
 import { runJobs } from "@/lib/jobs/runner";
+import { adminFixtureOrder, adminFixturePreview, authorizeAdminFixtureOrder } from "./admin-fixture-order";
 import { fixtureConfig, fixtureSettings, lockFixture, readFixture } from "./fixture-config";
+import type { QuoteInput } from "./input";
 import { fixturePreview, insertOrder, mockLookupPath } from "./orders";
-import { available } from "./session";
+import { available, fixtureBuyerOwner } from "./session";
 import { shippingQuote } from "./shipping";
 import { buyerOrder, deadlineJobs, orderRow, system } from "./store";
 
@@ -16,7 +18,9 @@ const moduleId = "checkout";
 const namespace = { runId: z.string(), owner: z.string(), origin: z.url(), expiresAt: z.iso.datetime() };
 export const seedInput = z.strictObject({
   ...namespace, clock: z.iso.datetime(),
-  input: fixtureSettings.extend({ orderState: orderStatus.optional(), isTest: z.boolean().optional() }),
+  input: fixtureSettings.extend({
+    orderState: orderStatus.optional(), isTest: z.boolean().optional(), adminOrder: adminFixtureOrder.optional(),
+  }).refine(({ adminOrder, orderState }) => !adminOrder || Boolean(orderState), "The extended fixture requires an order state."),
 });
 export const controlsInput = z.strictObject({
   clock: z.iso.datetime().optional(),
@@ -32,8 +36,14 @@ export function activeRun(request: Request) {
   return requireRun(moduleId, identityFromHeaders(request.headers));
 }
 
-export async function seedRun(run: RunIdentity, data: z.infer<typeof seedInput>) {
-  await registerRun(moduleId, run, new Date(data.expiresAt));
+export async function seedRun(run: RunIdentity, data: z.infer<typeof seedInput>, request?: Request) {
+  const { adminOrder, orderState, isTest } = data.input;
+  if (adminOrder) {
+    if (!available() || !await authorizeAdminFixtureOrder(request, run, adminOrder)) return null;
+  } else {
+    await registerRun(moduleId, run, new Date(data.expiresAt));
+  }
+  const owner = fixtureBuyerOwner(run, adminOrder?.buyer ?? "buyer-a");
   return withDatabase(system, async (db) => {
     await lockFixture(db, run.runId);
     const now = new Date(data.clock);
@@ -42,29 +52,47 @@ export async function seedRun(run: RunIdentity, data: z.infer<typeof seedInput>)
       clock: data.clock, cart: randomUUID(), preview: randomUUID(),
     });
     const stored = await readFixture(db, run.runId);
+    const { cart, preview } = stored ?? config;
+    const media = adminOrder?.media;
+    const ids: Record<string, string> = { cart, preview: media?.preview ?? preview };
+    if (orderState) {
+      const existing = await db.query<{ id: string; preview_id: string }>(
+        "select id, preview_id from orders where acceptance_run = $1 and owner_key = $2 and cart_id = $3",
+        [run.runId, owner, cart],
+      );
+      if (existing.rows[0]) {
+        if (adminOrder && existing.rows[0].preview_id !== ids.preview) return null;
+        return seedResult({ ...ids, order: existing.rows[0].id });
+      }
+    }
+    const snapshot = media ? await adminFixturePreview(db, adminOrder.parent, media) : fixturePreview(preview, now);
+    if (!snapshot) return null;
     if (!stored) {
       await db.query("insert into order_events (acceptance_run, kind, at, detail) values ($1,'fixture',$2,$3)",
         [run.runId, now, config]);
     }
-    const { cart, preview } = stored ?? config;
-    const ids: Record<string, string> = { cart, preview };
-    if (data.input.orderState) {
-      const existing = await db.query<{ id: string }>("select id from orders where owner_key = $1 and cart_id = $2", [run.owner, cart]);
-      if (existing.rows[0]) {
-        ids.order = existing.rows[0].id;
-      } else {
-        const quote = await shippingQuote(db, { region: "us", country: "US", category: "scarf", quantity: 1 }, now, config.usRateCentsPerKg);
-        if (!quote) throw new Error("Synthetic US rate is unavailable.");
-        const order = await insertOrder(db, {
-          cartId: cart, owner: run.owner, run: run.runId, email: "buyer@example.invalid", quote, preview: fixturePreview(preview, now),
-          size: "standard", quantity: 1, price: { usd: 2500, cny: 16800 }, now,
-          seed: { id: randomUUID(), status: data.input.orderState, isTest: data.input.isTest ?? false },
-        });
-        ids.order = order.id;
-      }
+    if (orderState) {
+      const shipping = adminOrder?.shipping;
+      const destination = shipping?.destination;
+      const quoteInput: QuoteInput = destination
+        ? { region: "cn", country: destination === "mainland" ? "CN" : "HK", cnDestination: destination, category: "scarf", quantity: 1 }
+        : { region: "us", country: "US", category: "scarf", quantity: 1 };
+      const rate = destination ? undefined : (stored ?? config).usRateCentsPerKg;
+      const quote = await shippingQuote(db, quoteInput, now, rate);
+      if (!quote) throw new Error("Synthetic shipping rate is unavailable.");
+      const order = await insertOrder(db, {
+        cartId: cart, owner, run: run.runId, email: "buyer@example.invalid", quote, preview: snapshot, address: shipping?.address,
+        size: "standard", quantity: 1, price: { usd: 2500, cny: 16800 }, now,
+        seed: { id: randomUUID(), status: orderState, isTest: isTest ?? false },
+      });
+      ids.order = order.id;
     }
-    return { ids, resources: { database: "checkout-test-db", blob: "checkout-mock-media" } };
+    return seedResult(ids);
   });
+}
+
+function seedResult(ids: Record<string, string>) {
+  return { ids, resources: { database: "checkout-test-db", blob: "checkout-mock-media" } };
 }
 
 export async function runState(run: RunIdentity) {
@@ -129,7 +157,8 @@ export async function cleanupRun(data: z.infer<typeof cleanupInput>) {
     const expires = rows[0]?.expires_at;
     if (!expires || (data.expiredOnly && expires.getTime() > Date.now())) return "noop";
     if (expires.getTime() !== Date.parse(data.expiresAt)) return "invalid";
-    const ids = await db.query<{ id: string }>("select id from orders where acceptance_run = $1 and owner_key = $2", [run.runId, run.owner]);
+    const ids = await db.query<{ id: string }>("select id from orders where acceptance_run = $1 and owner_key = any($2::text[])",
+      [run.runId, [run.owner, fixtureBuyerOwner(run, "buyer-b")]]);
     const orderIds = ids.rows.map(({ id }) => id);
     await db.query("delete from notifications_outbox where order_id = any($1::text[])", [orderIds]);
     await db.query("delete from audit_log where subject_id = any($1::text[])", [orderIds]);
