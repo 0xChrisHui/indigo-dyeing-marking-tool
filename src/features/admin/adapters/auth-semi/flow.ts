@@ -9,12 +9,12 @@ import { withDatabase } from "@/lib/db/server";
 import { sameOrigin } from "@/features/customize/http";
 import { activity, findFixture, system } from "../../model";
 import { browserCookie, challenge, cookie, cookieOptions, hash, issueSession, localSession, mint, opaque } from "../../sessions";
+import { normalizeSubject } from "./subject";
 
 export const acceptancePath = "/api/admin/orders/acceptance";
 const callbackPath = "/auth/semi/callback";
 const scopedClient = "fixture-client";
 const lifetime = 600;
-const subjectSchema = z.string().min(1).max(512).regex(/^[^\u0000-\u001f\u007f]+$/);
 const role = z.object({ id: z.uuid(), role: z.enum(["admin", "maker"]) });
 const safeHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
@@ -143,13 +143,15 @@ async function subjectFromReal(real: NonNullable<ReturnType<typeof config>>, cod
     method: "POST", body: form, headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000),
   });
   if (!token.ok) throw new SemiRejection(400);
-  const bearer = z.object({ access_token: z.string().regex(/^[A-Za-z0-9._~+/-]+={0,2}$/).max(8192) }).parse(await token.json());
+  const bearer = z.object({ access_token: z.string().regex(/^[!-~]{1,8192}$/) }).parse(await token.json());
   const result = await externalFetch("admin-auth", new URL("/oauth/userinfo", real.issuer), real.issuer.origin, {
     method: "GET", headers: { Accept: "application/json", Authorization: "Bearer " + bearer.access_token },
     cache: "no-store", signal: AbortSignal.timeout(8000),
   });
   if (!result.ok) throw new SemiRejection(400);
-  return z.object({ sub: subjectSchema }).parse(await result.json()).sub;
+  const sub = normalizeSubject(z.object({ sub: z.unknown() }).parse(await result.json()).sub);
+  if (!sub) throw new SemiRejection(400);
+  return sub;
 }
 
 async function registered(provider: string, sub: string) {
@@ -205,7 +207,8 @@ export async function complete(request: Request): Promise<AdminIdentity> {
     throw new SemiRejection(400);
   }
   if (!identity) {
-    await withDatabase(system, (db) => activity(db, { run, kind: "semi_unregistered_subject", at: access.now }));
+    // Real logins keep the provider subject so the maintainer can register it by hand; fixture runs record nothing extra.
+    await withDatabase(system, (db) => activity(db, { run, kind: "semi_unregistered_subject", at: access.now, subject: isMock ? undefined : realSubject }));
     throw new SemiRejection(403);
   }
   await issueSession(identity, {
