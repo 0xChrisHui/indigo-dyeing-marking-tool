@@ -5,6 +5,7 @@ export const reconcileType = "rice.reconcile";
 export const minute = 60_000;
 export const system = { kind: "system" } as const;
 export const providerId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
+const checkoutToken = z.string().max(128).regex(/^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/);
 export const identifier = z.string().min(1).max(128).refine((value) => value.trim() === value && value.length > 0);
 export const positiveInteger = z.int().positive();
 export const amountString = z.string().regex(/^[1-9][0-9]{0,15}$/).refine((value) => positiveInteger.safeParse(Number(value)).success);
@@ -56,7 +57,7 @@ export function checkoutUrl(value: string | undefined, origin: string, path: str
   try {
     const url = new URL(value);
     return url.origin === origin && !url.username && !url.password && url.pathname.startsWith(path) &&
-      providerId.safeParse(url.pathname.slice(path.length)).success ? url.href : null;
+      checkoutToken.safeParse(url.pathname.slice(path.length)).success ? url.href : null;
   } catch {
     return null;
   }
