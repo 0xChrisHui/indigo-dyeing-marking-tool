@@ -8,7 +8,8 @@ export async function POST(request: Request) {
   if (!input.success || !sameOrigin(request, input.data.origin)) return invalid();
   const run = parseIdentity(input.data);
   if (!run) return invalid();
-  return privateJson(await seedRun(run, input.data), 201);
+  const seeded = await seedRun(run, input.data, request);
+  return seeded ? privateJson(seeded, 201) : missing();
 }
 
 export async function GET(request: Request) {

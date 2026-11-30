@@ -12,6 +12,10 @@ const sessionCookie = "indigo_checkout";
 const scope = "checkout.fixture";
 export type CheckoutSession = { owner?: string; run?: RunIdentity; actor?: z.infer<typeof fixtureActors>; synthetic?: boolean };
 
+export function fixtureBuyerOwner(run: RunIdentity, buyer: "buyer-a" | "buyer-b") {
+  return buyer === "buyer-a" ? run.owner : run.owner + ":buyer-b";
+}
+
 export function available() {
   return process.env.VERCEL_ENV !== "production" &&
     ["test", "manual-test"].includes(process.env.TARGET_KIND ?? "") &&
@@ -27,7 +31,7 @@ export async function currentSession(request?: Request): Promise<CheckoutSession
     const run = await requireRun("checkout", parseIdentity(fixture.data));
     if (run) {
       const actor = fixture.data.actor;
-      const owner = actor === "buyer-a" ? run.owner : actor === "buyer-b" ? run.owner + ":buyer-b" : undefined;
+      const owner = actor === "buyer-a" || actor === "buyer-b" ? fixtureBuyerOwner(run, actor) : undefined;
       return { run, actor, owner, synthetic: true };
     }
   }
