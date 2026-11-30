@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { igDraft, regionKey } from "@/lib/contracts";
+import { igDraft, locale, regionKey } from "@/lib/contracts";
 
 export const generationType = "instagram.generate";
 export const generationFault = "instagram_fixture_generation_failure";
@@ -12,6 +12,7 @@ export const draftRow = z.object({
   id: z.uuid(),
   status: draftStatus,
   caption: z.string(),
+  captionLanguage: locale,
   sampleId: igDraft.shape.sampleId,
   region: regionKey,
   week: z.iso.date(),
@@ -21,5 +22,5 @@ export const draftRow = z.object({
 export type Draft = z.infer<typeof draftRow>;
 
 export function canExport(status: Draft["status"]) {
-  return status === "approved";
+  return status === "approved" || status === "exported";
 }
