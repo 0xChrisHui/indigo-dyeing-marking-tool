@@ -36,15 +36,42 @@ test("buyer checkout remains usable in portrait and landscape RTL", async ({ pag
   await checkPage(page, info, errors);
 });
 
-test("only admins can view or change the refund ledger", async ({ page, seed }) => {
-  const fixture = await seed();
-  await fixture.signIn(page.request, "maker-a");
-  expect((await page.goto("/admin/payments"))?.status()).toBe(404);
-  expect((await page.request.get("/api/payments/crypto/assets/sepolia")).status()).toBe(404);
-  await fixture.signIn(page.request, "admin");
-  await open(page, "/admin/payments");
-  await expect(page.getByRole("heading", { name: "Payments", exact: true })).toBeVisible();
-});
+for (const actor of ["admin", "maker-a"] as const) {
+  test(`the ${actor} can approve and complete a refund that visitors cannot mutate`, async ({ page, request, seed }) => {
+    const fixture = await seed({ cryptoTransactions: ["short"], refundTransaction: true });
+    await fixture.signIn(page.request, "buyer-a");
+    const crypto = "/api/payments/crypto";
+    const quote = await json<{ id: string }>(await page.request.post(crypto + "/quotes", { data: {
+      orderId: fixture.id("order"), chain: "sepolia", asset: "USDC", method: "wallet", useSender: true,
+    } }), 201);
+    expect((await page.request.post(crypto + "/submissions", { data: { quoteId: quote.id, hash: fixture.id("short") } })).status()).toBe(422);
+    const { refunds: [original] } = await fixture.state<{ refunds: { id: string; status: string }[] }>();
+    expect(original?.status).toBe("pending_approval");
+    const refund = crypto + "/refunds/" + original?.id;
+    const data = { hash: fixture.id("refundHash") };
+    await fixture.signIn(page.request, "guest");
+    expect((await page.goto("/admin/payments"))?.status()).toBe(404);
+    expect((await page.request.get(crypto + "/assets/sepolia")).status()).toBe(404);
+    for (const visitor of [request, page.request]) {
+      expect((await visitor.post(refund + "/approve")).status()).toBe(404);
+      expect((await visitor.post(refund + "/complete", { data })).status()).toBe(404);
+    }
+    expect(await fixture.state()).toMatchObject({ refunds: [original] });
+
+    await fixture.signIn(page.request, actor);
+    await open(page, "/admin/payments");
+    await expect(page.getByRole("heading", { name: "Payments", exact: true })).toBeVisible();
+    expect(await json(await page.request.post(refund + "/approve"))).toMatchObject({ status: "awaiting_signature" });
+    await fixture.signIn(page.request, "guest");
+    for (const visitor of [request, page.request]) {
+      expect((await visitor.post(refund + "/complete", { data })).status()).toBe(404);
+    }
+    expect(await fixture.state()).toMatchObject({ refunds: [{ id: original?.id, status: "awaiting_signature", txHash: null }] });
+    await fixture.signIn(page.request, actor);
+    expect(await json(await page.request.post(refund + "/complete", { data }))).toMatchObject({ status: "refunded" });
+    expect(await fixture.state()).toMatchObject({ refunds: [{ id: original?.id, status: "refunded", txHash: data.hash }] });
+  });
+}
 
 test("unsupported tokens are announced in the payment form and do not create refunds", async ({ page, seed }) => {
   const variants = ["wrong-asset", "wrong-chain", "wrong-recipient", "low-confirmations"] as const;
