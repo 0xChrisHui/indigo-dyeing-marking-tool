@@ -11,7 +11,6 @@ vi.mock("./acceptance", () => ({ adminFixture }));
 vi.mock("./address", () => ({ normalizeAddress: vi.fn() }));
 vi.mock("./adapters/chain", () => ({ readTransfer: vi.fn() }));
 vi.mock("./crypto", () => ({ problem: vi.fn(), transactionHash: vi.fn() }));
-vi.mock("./model", () => ({ refundRow: { parse: vi.fn() } }));
 vi.mock("./store", () => ({ fixture: vi.fn(), system: { kind: "system" }, withDatabase: vi.fn() }));
 
 import { paymentsAdmin } from "./refunds";
@@ -41,11 +40,12 @@ describe("paymentsAdmin", () => {
     await expect(paymentsAdmin()).resolves.toEqual({ actor: "admin-1", run: null });
   });
 
-  it("refuses everyone who is not an admin", async () => {
+  it("scopes maker access and refuses anonymous or expired fixture sessions", async () => {
     vi.stubEnv("TARGET_KIND", "test");
     adminIdentity.mockResolvedValue({ id: "maker-1", role: "maker" });
-    adminFixture.mockResolvedValue(run);
     await expect(paymentsAdmin()).resolves.toBeNull();
+    adminFixture.mockResolvedValue(run);
+    await expect(paymentsAdmin()).resolves.toEqual({ actor: "maker-1", run: run.runId });
     adminIdentity.mockResolvedValue(null);
     await expect(paymentsAdmin()).resolves.toBeNull();
   });

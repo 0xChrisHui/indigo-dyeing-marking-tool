@@ -7,13 +7,13 @@ import { available, currentSession } from "@/features/checkout/session";
 import { system } from "@/features/checkout/store";
 import { withDatabase } from "@/lib/db/server";
 import { orderStatus } from "@/lib/contracts";
-import { currency, uuid } from "./model";
+import { atomic, chains, currency, uuid, type AttemptRow } from "./model";
 
 export { system, withDatabase };
 export const minute = 60_000;
 export const moduleId = "payments";
 export const orderRecord = z.object({
-  id: uuid, status: orderStatus, acceptance_run: z.string().nullable(), owner_key: z.string(),
+  id: uuid, status: orderStatus, acceptance_run: z.string().nullable(), owner_key: z.string(), paid_at: z.date().nullable(),
 });
 export type OrderRecord = z.infer<typeof orderRecord>;
 
@@ -23,8 +23,23 @@ export async function buyerOrder(value: unknown, request?: Request) {
 }
 
 export async function lockOrder(db: PoolClient, id: string) {
-  const { rows } = await db.query("select id, status, acceptance_run, owner_key from orders where id = $1 for update", [id]);
+  const { rows } = await db.query("select id, status, acceptance_run, owner_key, paid_at from orders where id = $1 for update", [id]);
   return rows[0] ? orderRecord.parse(rows[0]) : null;
+}
+
+export function expiredStripe(attempt: AttemptRow | null): attempt is AttemptRow & { method: "stripe"; status: "expired" } {
+  return attempt?.method === "stripe" && attempt.status === "expired";
+}
+
+// Call under the order lock before reusing its payment row for a different attempt.
+export async function archiveExpiredStripe(db: PoolClient, attempt: AttemptRow, now: Date) {
+  const result = await db.query(`
+    insert into stripe_attempt_history (reservation_id, order_id, provider_id, checkout_url, amount, currency,
+      status, exception_code, created_at, archived_at)
+    select reservation_id, order_id, provider_id, checkout_url, amount, currency, status, exception_code, created_at, $2
+    from payments where reservation_id = $1 and method = 'stripe' and status = 'expired'
+  `, [attempt.reservation_id, now]);
+  if (result.rowCount !== 1) throw new Error("Expired payment could not be archived.");
 }
 
 export async function notice(db: PoolClient, orderId: string, kind: string, now: Date) {
@@ -49,15 +64,23 @@ export async function settle(db: PoolClient, attempt: {
 }
 
 export const fixtureSamples = z.enum([
-  "exact", "short", "excess", "late", "wrong-contract", "wrong-asset", "wrong-chain", "wrong-recipient", "low-confirmations",
+  "exact", "short", "excess", "late", "wrong-contract", "wrong-asset", "wrong-chain", "wrong-recipient", "low-confirmations", "unmatched",
+  "unproven-overpay",
 ]);
+export const fixtureTransfer = z.object({
+  quoteId: uuid.nullable(), chain: chains, asset: z.enum(["USDC", "BTC"]), contract: z.string().nullable(),
+  address: z.string(), sender: z.string().nullable(), confirmations: z.int().nonnegative(),
+  blockTime: z.int().positive(), amountAtomic: atomic,
+});
 export const fixtureData = z.object({
   clock: z.iso.datetime(),
   signingValue: z.uuid().optional(),
-  stripeFault: z.enum(["paid-without-webhook", "unreachable"]).optional(),
+  stripeFault: z.enum(["paid-without-webhook", "unreachable", "expired"]).optional(),
   abortPayment: z.boolean().optional(),
   usdcUsdRate: z.number().positive().optional(),
+  usdcUsdRateMicros: z.int().positive().optional(),
   txs: z.record(z.string(), fixtureSamples),
+  transfers: z.record(z.string(), fixtureTransfer).optional(),
   refundHash: z.string().optional(),
 });
 

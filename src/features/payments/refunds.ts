@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { adminIdentity } from "@/lib/access";
 import { resolveAdapter } from "@/lib/adapters/resolver";
 import { testAssets } from "@/lib/crypto/addresses";
@@ -7,12 +8,12 @@ import { adminFixture } from "./acceptance";
 import { normalizeAddress } from "./address";
 import { readTransfer } from "./adapters/chain";
 import { problem, transactionHash } from "./crypto";
-import { refundRow } from "./model";
+import { atomic, attemptRow, chains, refundRow, uuid } from "./model";
 import { fixture, system, withDatabase } from "./store";
 
 export async function paymentsAdmin() {
   const identity = await adminIdentity();
-  if (identity?.role !== "admin") return null;
+  if (identity?.role !== "admin" && identity?.role !== "maker") return null;
   const run = await adminFixture();
   // On an automatic test target every admin is scoped to one registered, token-authorised run; a fixture admin whose run
   // cookie is missing or expired must not fall through to the unscoped ledger. Only manual-test (and regular sessions
@@ -28,18 +29,33 @@ const refundQuery = `
   join crypto_quotes q on q.id = s.quote_id join orders o on o.id = q.order_id
   where o.acceptance_run is not distinct from $1
 `;
+const unmatchedRow = z.object({
+  id: uuid, chain: chains, asset: z.enum(["BTC", "USDC"]), tx_hash: z.string(), amount_atomic: atomic, mined_at: z.date(),
+});
 
 export function adminLedger(admin: Admin) {
   return withDatabase(system, async (db) => {
-    const payments = await db.query<{
-      order_id: string; method: string; amount: number; currency: string; status: string; exception_code: string | null;
-    }>(`
-      select p.order_id, p.method, p.amount, p.currency, p.status, p.exception_code from payments p
-      join orders o on o.id = p.order_id where o.acceptance_run is not distinct from $1
-      order by p.created_at desc limit 100
+    const payments = await db.query(`
+      select p.reservation_id, p.order_id, p.provider_id, p.method, p.amount, p.currency, p.status, p.exception_code, p.created_at
+      from payments p join orders o on o.id = p.order_id where o.acceptance_run is not distinct from $1
+      union all
+      select p.reservation_id, p.order_id, p.provider_id, 'stripe', p.amount, p.currency, p.status, p.exception_code, p.created_at
+      from stripe_attempt_history p join orders o on o.id = p.order_id where o.acceptance_run is not distinct from $1
+      order by created_at desc limit 100
     `, [admin.run]);
+    const ledgerPayment = attemptRow.omit({ checkout_url: true, stripe_idempotency_key: true, paid_unconfirmed_since: true });
     const refunds = await db.query(refundQuery + " order by q.valid_from desc limit 100", [admin.run]);
-    return { payments: payments.rows, refunds: refunds.rows.map((row) => refundRow.parse(row)) };
+    const unmatched = await db.query(`
+      select u.id, u.chain, u.asset, u.tx_hash, u.amount_atomic, u.mined_at
+      from crypto_unmatched_transfers u
+      where u.acceptance_run is not distinct from $1
+        and not exists (select 1 from crypto_submissions s where s.tx_hash = u.tx_hash)
+      order by u.received_at desc limit 100
+    `, [admin.run]);
+    return {
+      payments: ledgerPayment.array().parse(payments.rows), refunds: refundRow.array().parse(refunds.rows),
+      unmatched: unmatchedRow.array().parse(unmatched.rows),
+    };
   });
 }
 
