@@ -63,3 +63,9 @@
 ## 返修 fix/checkout-1：订单页到支付页的入口
 
 - 待付款订单的订单页增加"立即支付"链接，指向同区域的 `/:region/pay?orderId=…`（名称取自锁定名称表"支付"的第四项）。其他状态不显示。`payments` 板块按计划 4.6 提供该页面；此前订单页没有任何支付入口，是 `payments` 交付说明列出的前置接线。
+
+## 返修 fix/checkout-2：订单信号（已付未确认）
+
+- 新增表 `order_signals`（订单编号、异常类型 `paid_unconfirmed`、起点；删订单时级联删除）和 `src/features/checkout/index.ts` 导出的 `recordOrderSignal`、`listOrderSignals`、`clearOrderSignal`。只有 `system` 能写和删，`system` 与 `admin` 能读；信号不含收件人、地址、手机号和支付明细。
+- 用途：`admin` 的提醒任务只读该信号，超过 30 分钟生成一条脱敏通知；`payments` 查到渠道已付而本地未确认时调用 `recordOrderSignal`，确认后调用 `clearOrderSignal`。`payments` 的接线在 `payments` 交付后另行补（F1 内 `payments` 不依赖它）。
+- 维护者 2026-11-30 决定（计划 4.7、6.8、第 9 节）：师傅与管理员权限相同，因此 `admin` 以管理员执行者读订单，不需要本板块再提供按角色裁剪的读取入口。
