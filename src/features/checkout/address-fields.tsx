@@ -1,23 +1,18 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { hongKongAreas, type HongKongArea } from "./hong-kong-areas";
 
 const provinces = [
   "北京市", "天津市", "上海市", "重庆市", "河北省", "山西省", "辽宁省", "吉林省", "黑龙江省", "江苏省", "浙江省",
   "安徽省", "福建省", "江西省", "山东省", "河南省", "湖北省", "湖南省", "广东省", "海南省", "四川省", "贵州省",
   "云南省", "陕西省", "甘肃省", "青海省", "内蒙古自治区", "广西壮族自治区", "西藏自治区", "宁夏回族自治区", "新疆维吾尔自治区",
 ];
-const areas = {
-  "hong-kong-island": { label: "港島", districts: ["中西區", "灣仔區", "東區", "南區"] },
-  kowloon: { label: "九龍", districts: ["油尖旺區", "深水埗區", "九龍城區", "黃大仙區", "觀塘區"] },
-  "new-territories": { label: "新界", districts: ["荃灣區", "屯門區", "元朗區", "北區", "大埔區", "西貢區", "沙田區", "葵青區", "離島區"] },
-};
-
 export const control = "min-h-11 w-full min-w-0 rounded border border-border bg-surface px-3";
 
 export function AddressFields({ destination }: { destination: "mainland" | "hong-kong" }) {
   const t = useTranslations("checkout");
-  const [area, setArea] = useState<keyof typeof areas>("hong-kong-island");
+  const [area, setArea] = useState<HongKongArea>("hong-kong-island");
   const mainland = destination === "mainland";
 
   return (
@@ -45,14 +40,14 @@ export function AddressFields({ destination }: { destination: "mainland" | "hong
       </> : <>
         <label>{t("area")}
           <select name="area" className={control} autoComplete="shipping address-level1" value={area}
-            onChange={(event) => setArea(event.target.value as keyof typeof areas)}>
-            {Object.entries(areas).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+            onChange={(event) => setArea(event.target.value as HongKongArea)}>
+            {Object.entries(hongKongAreas).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
         <label>{t("hkDistrict")}
           <select key={area} name="district" className={control} autoComplete="shipping address-level2" required defaultValue="">
             <option value="" disabled>—</option>
-            {areas[area].districts.map((district) => <option key={district}>{district}</option>)}
+            {hongKongAreas[area].districts.map((district) => <option key={district}>{district}</option>)}
           </select>
         </label>
       </>}

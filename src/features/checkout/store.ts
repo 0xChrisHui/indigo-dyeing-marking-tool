@@ -61,6 +61,6 @@ export async function scheduleDeadlines(db: PoolClient, row: OrderRow) {
     deadlineJobs[1], deadlineKey(row, deadlineJobs[1]), row.promised_ship_by, row.acceptance_run]);
 }
 
-export function deadlineKey(row: OrderRow, type: string) {
+export function deadlineKey(row: Pick<OrderRow, "id" | "acceptance_run">, type: string) {
   return (row.acceptance_run ? row.acceptance_run + ":" : "") + type + ":" + row.id;
 }

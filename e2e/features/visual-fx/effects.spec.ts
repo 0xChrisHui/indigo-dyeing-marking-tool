@@ -112,3 +112,66 @@ test("keeps the preview controls usable in both RTL orientations", async ({ page
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await checkPage(page, info, errors);
 });
+
+test("keeps the dye canvas behind the page so the hero and links stay usable", async ({ page, isMobile }) => {
+  const errors = pageErrors(page);
+  await open(page, "/eu?fx=on");
+  const canvas = page.getByRole("img", { name: "Interactive indigo dye", exact: true });
+  const hero = page.getByRole("img", { name: "Example indigo textile", exact: true });
+  await expect(canvas).toBeVisible();
+  await expect(hero).toBeVisible();
+  await expect(canvas).toHaveCSS("position", "fixed");
+  await expect(canvas).toHaveCSS("pointer-events", "none");
+  expect(await canvas.evaluate((node) => Number(getComputedStyle(node).zIndex))).toBeLessThan(0);
+  const [view, box] = [page.viewportSize(), await canvas.boundingBox()];
+  expect(box).toMatchObject({ x: 0, y: 0, width: view?.width, height: view?.height });
+
+  // A stroke across the hero image still leaves ink on the canvas, and the hero keeps receiving the pointer.
+  const target = await hero.boundingBox();
+  if (!target) throw new Error("Missing hero dimensions");
+  const center = { x: target.x + target.width / 2, y: target.y + Math.min(target.height / 2, 200) };
+  if (isMobile) {
+    await page.touchscreen.tap(center.x, center.y);
+  } else {
+    await page.mouse.move(center.x - 40, center.y);
+    await page.mouse.move(center.x + 40, center.y, { steps: 10 });
+  }
+  await expect.poll(() => canvas.evaluate((node) => {
+    const source = node as HTMLCanvasElement;
+    const context = source.getContext("2d");
+    if (!context) return 0;
+    const data = context.getImageData(0, 0, source.width, source.height).data;
+    let inked = 0;
+    for (let index = 3; index < data.length; index += 4) if ((data[index] ?? 0) > 10) inked++;
+    return inked;
+  })).toBeGreaterThan(0);
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x ?? 0, y ?? 0)?.tagName, [center.x, center.y])).toBe("IMG");
+  await expect(hero).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("shows the static linen below the dye canvas and drops it only for the explicit opt-out", async ({ page }) => {
+  const errors = pageErrors(page);
+  await open(page, "/eu?fx=on");
+  const cloth = page.locator(".fx-cloth");
+  await expect(cloth).toHaveCount(1);
+  await expect(cloth).toHaveCSS("pointer-events", "none");
+  await expect(page.getByRole("img", { name: "Interactive indigo dye", exact: true })).toBeVisible();
+  const layers = await page.evaluate(() => ({
+    cloth: Number(getComputedStyle(document.querySelector(".fx-cloth") as Element).zIndex),
+    dye: Number(getComputedStyle(document.querySelector("canvas.fx-dye") as Element).zIndex),
+  }));
+  expect(layers.cloth).toBeLessThan(layers.dye);
+  expect(layers.dye).toBeLessThan(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "/eu?fx=on");
+  await expect(page.getByRole("img", { name: "Example indigo textile", exact: true })).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(page.locator(".fx-cloth")).toHaveCount(1);
+
+  await open(page, "/eu?fx=off");
+  await expect(page.locator(".fx-cloth")).toHaveCount(0);
+  await expect(page.locator("canvas")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

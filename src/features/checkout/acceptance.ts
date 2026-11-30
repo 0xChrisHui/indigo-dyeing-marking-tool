@@ -10,7 +10,8 @@ import { runJobs } from "@/lib/jobs/runner";
 import { adminFixtureOrder, adminFixturePreview, authorizeAdminFixtureOrder } from "./admin-fixture-order";
 import { fixtureConfig, fixtureSettings, lockFixture, readFixture } from "./fixture-config";
 import type { QuoteInput } from "./input";
-import { fixturePreview, insertOrder, mockLookupPath } from "./orders";
+import { confirmationLookupPath } from "./lookup";
+import { fixturePreview, insertOrder } from "./orders";
 import { available, fixtureBuyerOwner } from "./session";
 import { shippingQuote } from "./shipping";
 import { buyerOrder, deadlineJobs, orderRow, system } from "./store";
@@ -125,7 +126,7 @@ export async function runState(run: RunIdentity) {
     return {
       orders,
       emails: emails.rows.map(({ kind, region_key, id, tracking_number }) => ({
-        kind, trackingNumber: kind === "order_shipped" ? tracking_number : undefined, lookupPath: kind === "order_confirmation" ? mockLookupPath(regionKey.parse(region_key), z.uuid().parse(id)) : undefined,
+        kind, trackingNumber: kind === "order_shipped" ? tracking_number : undefined, lookupPath: kind === "order_confirmation" ? confirmationLookupPath(regionKey.parse(region_key), z.uuid().parse(id)) : undefined,
       })),
       orderTokens: tokens.rows,
       audits: audits.rows,

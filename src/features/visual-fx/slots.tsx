@@ -42,7 +42,9 @@ function EligibleHero() {
 }
 
 function HeroGate() {
-  return useSearchParams().get("fx") === "off" ? null : <EligibleHero />;
+  if (useSearchParams().get("fx") === "off") return null;
+  // The linen is static, so it stays under data-saving and reduced-motion; only the dye canvas is gated.
+  return <><div className="fx-cloth" aria-hidden="true" /><EligibleHero /></>;
 }
 
 export function HeroFxSlot() {

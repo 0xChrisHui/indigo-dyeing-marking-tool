@@ -27,6 +27,12 @@ test("information metadata and sitemap share the same approved alternates", asyn
       ),
     }));
   }, await sitemap.text());
+  const robots = await request.get("/robots.txt");
+  expect(robots.ok()).toBe(true);
+  const declaration = (await robots.text()).match(/^Sitemap:\s*(\S+)$/m)?.[1];
+  expect(declaration).toBeDefined();
+  expect(new Set(entries.map(({ url }) => new URL("/sitemap.xml", url).href))).toEqual(new Set([declaration]));
+
   const infoEntries = entries.filter(({ url }) => new URL(url).pathname.endsWith("/about"));
   expect(infoEntries.map(({ url }) => new URL(url).pathname).sort()).toEqual(["/cn/about", "/eu/about", "/global/about", "/us/about"]);
 

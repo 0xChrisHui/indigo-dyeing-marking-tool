@@ -1,12 +1,19 @@
 import Link from "next/link";
 import { LegalLinks, legalDocuments } from "@/features/storefront/links";
+import { pageMetadata } from "@/features/storefront/page-metadata";
 import { storefrontRegion } from "@/features/storefront/presentation";
 
-export async function LegalPage({ region, slug }: { region: string; slug: (typeof legalDocuments)[number] }) {
-  const { context: { regionKey }, language, t } = await storefrontRegion(region);
+type LegalSlug = (typeof legalDocuments)[number];
+
+export function legalMetadata(region: string, slug: LegalSlug) {
+  return pageMetadata(region, { title: slug, description: slug === "report" ? "reportHelp" : "review" });
+}
+
+export async function LegalPage({ region, slug }: { region: string; slug: LegalSlug }) {
+  const { context: { regionKey }, attrs, t } = await storefrontRegion(region);
   return (
     <>
-      <article lang={language} className="card grid max-w-2xl gap-3 rounded-md">
+      <article {...attrs} className="card grid max-w-2xl gap-3 rounded-md">
         <h1>{t(slug)}</h1>
         <h2 className="text-2xl">{t("review")}</h2>
         {slug === "report" && <>

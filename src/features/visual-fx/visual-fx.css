@@ -1,19 +1,35 @@
-.hero-image:has(+ .fx-dye) {
-  display: none;
+/* Linen under everything, including the dye canvas. Opaque page surfaces (header, cards, images) still cover it. */
+.fx-cloth {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-color: var(--background);
+  background-image:
+    radial-gradient(120% 70% at 12% 0%, rgb(255 255 255 / 0.5), transparent 62%),
+    linear-gradient(180deg, transparent 60%, color-mix(in srgb, var(--accent) 38%, transparent)),
+    url("/fixtures/visual-fx/linen-tile.webp");
+  background-size: auto, auto, 384px 384px;
+  background-blend-mode: normal, normal, multiply;
 }
 
+/* Background layer: sits under every page element, never receives events and never hides content. */
 .fx-dye {
-  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
   inline-size: 100%;
-  block-size: auto;
-  aspect-ratio: 1672 / 941;
-  margin-block: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  background-color: var(--surface);
-  background-image:
-    repeating-linear-gradient(90deg, transparent 0 3px, color-mix(in srgb, var(--muted) 35%, transparent) 3px 4px),
-    repeating-linear-gradient(0deg, transparent 0 2px, color-mix(in srgb, var(--border) 12%, transparent) 2px 3px);
+  block-size: 100%;
+  pointer-events: none;
+  background: transparent;
+  opacity: 0.54;
+}
+
+@media print, (forced-colors: active) {
+  .fx-cloth,
+  .fx-dye {
+    display: none;
+  }
 }
 
 .fx-product-swatch,

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { regionKey, orderStatus } from "@/lib/contracts";
 import { checkoutCopy } from "@/features/checkout/copy";
+import { buyerConfirmationLookup } from "@/features/checkout/lookup";
 import { OrderStatus } from "@/features/checkout/order-actions";
 import { readBuyerOrder } from "@/features/checkout/orders";
 import { paymentHref } from "@/features/checkout/pay-link";
@@ -16,9 +17,11 @@ export default async function OrderPage({ params }: { params: Promise<{ region: 
   if (!parsed.success) notFound();
   const { id, region } = parsed.data;
   const { t, locale } = await checkoutCopy(region);
-  const order = available() ? await readBuyerOrder(id, await currentSession()) : null;
+  const session = await currentSession();
+  const order = available() ? await readBuyerOrder(id, session) : null;
   if (!order || order.region !== region) return <h1>{t("notFound")}</h1>;
 
+  const lookupPath = await buyerConfirmationLookup(region, id, session);
   const payHref = paymentHref(region, id, orderStatus.parse(order.state));
   return <>
     <h1>{t("orders")}</h1>
@@ -27,6 +30,7 @@ export default async function OrderPage({ params }: { params: Promise<{ region: 
       {order.isTest && <p>{t("testOrder")}</p>}
       <OrderStatus key={order.version} id={id} initialState={order.state} version={order.version}
         canCancel={buyerCanCancel(orderStatus.parse(order.state))} />
+      {lookupPath && <a className="w-fit underline" href={lookupPath} rel="noreferrer">{t("confirmationLookup")}</a>}
       {payHref && <Link className="w-fit underline" href={payHref}>{t("payNow")}</Link>}
       <dl className="grid gap-2">
         {order.expectedShipAt && <div>
