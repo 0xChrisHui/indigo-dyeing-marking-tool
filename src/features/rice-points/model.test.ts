@@ -4,8 +4,8 @@ import { calculatedPoints, checkoutUrl, confirmedTransaction, matchesIntent, typ
 describe("Rice provider records", () => {
   const expected = {
     provider_id: "example-intent", external_order_id: "example-order",
-    asset_id: "example-asset", payee_id: "example-payee", amount: "10",
-  } satisfies Pick<IntentRow, "provider_id" | "external_order_id" | "asset_id" | "payee_id" | "amount">;
+    asset_id: "example-asset", payee_id: "example-payee", amount: "10", mode: "mock" as const,
+  } satisfies Pick<IntentRow, "provider_id" | "external_order_id" | "asset_id" | "payee_id" | "amount" | "mode">;
   const record = {
     id: expected.provider_id, external_order_id: expected.external_order_id, point_id: expected.asset_id,
     amount: expected.amount, payee_account_id: expected.payee_id, status: "succeeded", transaction_id: "example-transaction",
@@ -25,7 +25,7 @@ describe("Rice provider records", () => {
     expect(matchesIntent({ ...record, payee_account_id: undefined }, sandbox)).toBe(true);
     expect(matchesIntent({ ...record, payee_account_id: null }, sandbox)).toBe(true);
     expect(matchesIntent({ ...record, payee_account_id: "other" }, sandbox)).toBe(false);
-    expect(matchesIntent({ ...record, payee_account_id: undefined }, { ...expected, mode: "mock" as const })).toBe(false);
+    expect(matchesIntent({ ...record, payee_account_id: undefined }, expected)).toBe(false);
   });
 
   it("accepts a checkout URL only at the configured origin and checkout path", () => {
