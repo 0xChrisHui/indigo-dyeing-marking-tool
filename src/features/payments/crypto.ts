@@ -9,6 +9,7 @@ import { normalizeAddress, validAddress } from "./address";
 import { placeholderAddress, readTransfer, rpcConfigured, type Transfer } from "./adapters/chain";
 import { attemptRow, chains, orderPrice, paymentMethod, presentQuote, quoteRow, uuid, type QuoteRow } from "./model";
 import { freezeMockTransfers } from "./mock-transfers";
+import { quoteAmounts, rateMicros } from "./quote-rate";
 import { archiveExpiredStripe, expiredStripe, fixture, lockOrder, minute, settle, system, withDatabase } from "./store";
 import { matchesQuotedTransfer } from "./transfer-match";
 
@@ -66,12 +67,11 @@ export async function createQuote(order: Order, input: z.infer<typeof quoteInput
     // BTC is quoted only with a configured test rate or an explicitly synthetic reference rate.
     const btcRate = !config && asset === "BTC" ?
       await db.query("select value from settings where setting_key = 'crypto_btc_usd_cents'") : null;
-    const centsPerCoin = asset === "USDC" ? Math.round((config?.usdcUsdRate ?? 1) * 100) :
-      config ? 10_000_000 : z.int().positive().safeParse(btcRate?.rows[0]?.value).data;
-    if (!centsPerCoin || order.totals.baseUSD <= 0) return problem("payment_unavailable", 503);
-    const cents = BigInt(centsPerCoin);
-    const base = (BigInt(order.totals.baseUSD) * units + cents - 1n) / cents;
-    const maxTail = 50n * units / cents;
+    const btcCents = config ? 10_000_000 : z.int().positive().safeParse(btcRate?.rows[0]?.value).data;
+    const micros = asset === "USDC" ? BigInt(config?.usdcUsdRateMicros ?? rateMicros(config?.usdcUsdRate ?? 1)) :
+      BigInt(btcCents ?? 0) * 10_000n;
+    if (!micros || order.totals.baseUSD <= 0) return problem("payment_unavailable", 503);
+    const { base, maxTail } = quoteAmounts(order.totals.baseUSD, units, micros);
     if (!maxTail) return problem("payment_unavailable", 503);
     await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["payments:quote:" + chain]);
     const used = await db.query<{ tail: string }>(`

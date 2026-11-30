@@ -78,6 +78,7 @@ export const fixtureData = z.object({
   stripeFault: z.enum(["paid-without-webhook", "unreachable", "expired"]).optional(),
   abortPayment: z.boolean().optional(),
   usdcUsdRate: z.number().positive().optional(),
+  usdcUsdRateMicros: z.int().positive().optional(),
   txs: z.record(z.string(), fixtureSamples),
   transfers: z.record(z.string(), fixtureTransfer).optional(),
   refundHash: z.string().optional(),

@@ -13,6 +13,7 @@ import { runJobs } from "@/lib/jobs/runner";
 import { regionKey } from "@/lib/contracts";
 import { reconcileType } from "./card";
 import { chains } from "./model";
+import { rateMicros } from "./quote-rate";
 import { fixture, fixtureData, fixtureSamples, minute, moduleId, system, withDatabase } from "./store";
 
 const namespace = { runId: z.string(), owner: z.string(), origin: z.url(), expiresAt: z.iso.datetime() };
@@ -47,7 +48,8 @@ export async function seed(run: RunIdentity, data: z.infer<typeof seedInput>) {
     if (!config) {
       const now = new Date(data.clock);
       config = fixtureData.parse({
-        clock: data.clock, signingValue: data.input.stripeSigningValue, usdcUsdRate: data.input.usdcUsdRate,
+        clock: data.clock, signingValue: data.input.stripeSigningValue,
+        usdcUsdRateMicros: data.input.usdcUsdRate === undefined ? undefined : rateMicros(data.input.usdcUsdRate),
         txs: Object.fromEntries(data.input.cryptoTransactions.map((sample) => [hash(data.input.cryptoChain), sample])),
         refundHash: data.input.refundTransaction ? hash(data.input.cryptoChain) : undefined,
       });
