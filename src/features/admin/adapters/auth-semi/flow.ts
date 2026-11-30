@@ -44,12 +44,17 @@ export function config() {
   return { issuer, provider, frontend, redirect, callback, client, secret };
 }
 
-async function mode(request?: Request) {
+async function mode(request?: Request, phase: "authorize" | "callback" = "authorize") {
   const jar = await cookies();
   if (process.env.TARGET_KIND === "test") {
     const fixture = await localSession(jar.get(cookie)?.value, request);
     const found = fixture?.run_id ? await findFixture(fixture.run_id) : null;
-    if (!found?.semi_subject || !fixture?.run_id || (request && !sameOrigin(request, found.origin))) throw new SemiRejection(404);
+    if (!found?.semi_subject || !fixture?.run_id) {
+      // The winning callback may already have revoked this browser's guest session.
+      const signedCallback = phase === "callback" && request && authorizeFixture(request, "admin");
+      throw new SemiRejection(signedCallback ? 400 : 404);
+    }
+    if (request && !sameOrigin(request, found.origin)) throw new SemiRejection(404);
     return { kind: "fixture", run: fixture.run_id, fixture: found, now: found.clock } as const;
   }
   const real = config();
@@ -158,7 +163,7 @@ async function registered(provider: string, sub: string) {
 export async function complete(request: Request): Promise<AdminIdentity> {
   const url = new URL(request.url);
   const { state, code } = callbackParameters(url.searchParams);
-  const access = await mode(request);
+  const access = await mode(request, "callback");
   const browser = opaque.safeParse((await cookies()).get(browserCookie)?.value).data;
   if (!browser) throw new SemiRejection(400);
   const isMock = access.kind === "fixture";

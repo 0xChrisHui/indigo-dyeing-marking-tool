@@ -29,3 +29,9 @@ checkout PR #79 已合入 `integration`（`cecbdac3c94468618ddc8bcf6ae714ecfea43
 隔离的 PGlite 数据库应用完整迁移并验证 RLS、合成种子和权限。用稳定构建在桌面和手机通过 54 项原锁定验收及 4 项板块用例后开启 admin 交付开关。板块用例覆盖内测订单直接发货拒绝、页面可访问性、控制台错误和视口溢出。
 
 真实 Semi 两类账号登录及 Telegram 发送留在 `manual-test` 人工窗口。Telegram 使用维护者配置的 `TELEGRAM_API_ORIGIN`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID` 和通知沙箱开关。缺配置时提醒仍写 outbox。
+
+## 重放竞态与额外返修
+
+- #86 的首个 PR 提交在 GitHub 实测为 `admin passed=54 skipped=0`。提交 `30a1c2dd0005aec92b9046622c66cc8dba0a3851` 的本地稳定构建通过 54 项锁定验收和 4 项板块回归。
+- 该提交在 GitHub 的 guard、verify、验收槽位均通过。E2E 运行 `46347926019` 的浏览器作业 `141614722776` 首次执行手机端 `admin:semi-replay` 时收到 `303, 404`，期望 `303, 400`。自动重试通过，`check-delivered` 仍拒绝该提交。
+- 获胜请求消费 state 后会撤销匿名会话。如果另一请求在撤销后才读取旧会话，测试模式在 state 消费前返回 404。维护者批准额外返修后，新增固定使用旧 Cookie 的回归，本地复现了这个 404。修复后，经过验收签名授权的回调在这一场景返回 400，原来的 state 消费条件和会话签发条件继续生效。
