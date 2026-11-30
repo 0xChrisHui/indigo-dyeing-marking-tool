@@ -37,10 +37,14 @@ export const intentRow = z.object({
 });
 export type IntentRow = z.infer<typeof intentRow>;
 
-export function matchesIntent(intent: ProviderIntent, row: Pick<IntentRow, "provider_id" | "external_order_id" | "asset_id" | "amount" | "payee_id">) {
+// The real DEMO service does not report the payee wallet on create or lookup (field-notes, 2026-11-30), so a
+// sandbox record that omits it is accepted; a record that names a different payee is still rejected. Mock stays strict.
+export function matchesIntent(intent: ProviderIntent, row: Pick<IntentRow, "provider_id" | "external_order_id" | "asset_id" | "amount" | "payee_id" | "mode">) {
+  const payeeMatches = row.payee_id === null || intent.payee_account_id === row.payee_id ||
+    (row.mode === "sandbox" && intent.payee_account_id == null);
   return (row.provider_id === null || intent.id === row.provider_id) &&
     intent.external_order_id === row.external_order_id && intent.point_id === row.asset_id &&
-    intent.amount === row.amount && (row.payee_id === null || intent.payee_account_id === row.payee_id);
+    intent.amount === row.amount && payeeMatches;
 }
 
 export function confirmedTransaction(intent: ProviderIntent) {
