@@ -8,8 +8,9 @@ import { resolveAdapter } from "@/lib/adapters/resolver";
 import { recordOrderSignal, transitionOrder } from "@/features/checkout";
 import { Conflict, isDemoAdapter } from "./adapters/sandbox";
 import { mockAsset, mockCreate, mockLookup, mockPath, mockPayee } from "./adapters/mock";
-import { calculatedPoints, checkoutUrl, confirmedTransaction, fixtureConfig, intentRow, matchesIntent, minute, positiveInteger, reconcileType, system,
+import { calculatedPoints, checkoutUrl, confirmedTransaction, fixtureConfig, intentRow, matchesIntent, minute, positiveInteger, system,
   type IntentRow, type ProviderIntent } from "./model";
+import { ensureSweep, queueReconciliation } from "./reconciliation-queue";
 
 const orderRow = z.object({
   status: orderStatus, region_key: z.string(), base_cny_cents: z.int().nonnegative().nullable(), acceptance_run: z.string().nullable(),
@@ -117,12 +118,6 @@ async function reserve(orderId: string, service: Provider) {
   });
 }
 
-async function queue(db: PoolClient, row: IntentRow, run: string | null, when: Date) {
-  const key = [reconcileType, run, when.getTime(), row.id].filter((part) => part !== null).join(":");
-  await db.query(`insert into tasks (task_type, idempotency_key, run_after, acceptance_run)
-    values ($1,$2,$3,$4) on conflict (idempotency_key) do nothing`, [reconcileType, key, when, run]);
-}
-
 function unavailable() {
   return riceJson({ code: "rice_unavailable" }, 502);
 }
@@ -199,7 +194,8 @@ async function submitIntent(row: IntentRow, fixture: Fixture, service: Provider,
       await db.query("update rice_intents set provider_id=$2, checkout_url=$3, status='pending' where id=$1",
         // A terminal replay can omit the cashier URL. The empty value is never used for a redirect.
         [row.id, record.id, location || ""]);
-      await queue(db, row, order.acceptance_run, row.created_at);
+      await queueReconciliation(db, row.id, order.acceptance_run, row.created_at);
+      if (!order.acceptance_run) await ensureSweep(db, now);
     }
     if (record.status !== "pending") return "reconcile" as const;
     if (order.status !== "pending_payment" || !location) return notPayable();
@@ -223,7 +219,7 @@ export function hasOpenIntent(orderId: string) {
   });
 }
 
-export async function reconcile(id: string, scheduled = false) {
+export async function reconcile(id: string) {
   const initial = await withDatabase(system, async (db) => {
     const { rows } = await db.query("select * from rice_intents where id = $1", [id]);
     if (!rows[0]) return null;
@@ -257,10 +253,7 @@ export async function reconcile(id: string, scheduled = false) {
     const order = await orderForRice(db, row.order_id, true);
     if (!order) return "missing";
     if (!result || !matchesIntent(result, current)) return "mismatch";
-    if (result.status === "pending") {
-      if (scheduled) await queue(db, row, order.acceptance_run, new Date(now.getTime() + 5 * minute));
-      return "pending";
-    }
+    if (result.status === "pending") return "pending";
     if (result.status !== "succeeded") {
       const terminal = result.status === "canceled" ? "canceled" : "expired";
       await db.query("update rice_intents set status=$2, provider_terminal_confirmed=true where id=$1", [id, terminal]);
@@ -285,7 +278,7 @@ export async function reconcile(id: string, scheduled = false) {
     if (refundStatus) {
       const updated = await db.query(`update rice_intents set refund_status=$2, refund_transaction_id=$3,
         refund_received_at=$4 where id=$1 returning *`, [id, refundStatus, transaction, now]);
-      await queue(db, row, order.acceptance_run, new Date(now.getTime() + 5 * minute));
+      await queueReconciliation(db, row.id, order.acceptance_run, new Date(now.getTime() + 5 * minute));
       return intentRow.parse(updated.rows[0]);
     }
     if (!settled.ok) return "mismatch";

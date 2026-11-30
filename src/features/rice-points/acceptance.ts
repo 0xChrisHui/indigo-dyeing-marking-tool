@@ -12,6 +12,7 @@ import { withDatabase } from "@/lib/db/server";
 import { runJobs } from "@/lib/jobs/runner";
 import { faults, fixtureConfig, intentRow, minute, moduleId, reconcileType, system } from "./model";
 import { lock } from "./store";
+import { scanReconciliation } from "./reconciliation-queue";
 import sampleAddress from "../../../e2e/features/rice-points/fixtures/mainland-address.json";
 
 const namespace = { runId: z.string(), owner: z.string(), origin: z.url(), expiresAt: z.iso.datetime() };
@@ -29,6 +30,14 @@ export const sessionInput = z.strictObject({ actor: fixtureActors });
 
 export const fixtureAccess = (request: Request) => available() && Boolean(authorizeFixture(request, moduleId));
 export const activeRun = (request: Request) => requireRun(moduleId, identityFromHeaders(request.headers));
+
+export async function activeCashierRun(orderId: string) {
+  const identity = await withDatabase(system, async (db) => {
+    const { rows } = await db.query("select acceptance_run as \"runId\", owner_key as owner from orders where id=$1", [orderId]);
+    return parseIdentity(rows[0] ?? {});
+  });
+  return requireRun(moduleId, identity);
+}
 
 export async function seed(run: RunIdentity, data: z.infer<typeof seedInput>) {
   await registerRun(moduleId, run, new Date(data.expiresAt));
@@ -100,6 +109,7 @@ export async function controls(run: RunIdentity, data: z.infer<typeof controlInp
   }
   if (data.runJobs) {
     const now = new Date(fixture.clock);
+    await scanReconciliation(now, run.runId);
     await runJobs(now, { types: [reconcileType], acceptanceRun: run.runId });
   }
 }
@@ -127,8 +137,10 @@ export async function state(run: RunIdentity) {
       reason: row.refund_status, transactionId: row.refund_transaction_id,
     }));
     const refundSignals = await db.query("select kind from order_signals where order_id=any($1::uuid[])", [ids]);
+    const reconcileJobs = await db.query(
+      "select status, attempts from tasks where task_type=$1 and acceptance_run=$2 order by run_after, id", [reconcileType, run.runId]);
     return { orders, intents, mockCalls, orderEvents: orderEvents.rows, outbox: outbox.rows, manualRefunds, refundSignals: refundSignals.rows,
-      productionQueue: production.rows.map(({ id }) => id) };
+      productionQueue: production.rows.map(({ id }) => id), reconcileJobs: reconcileJobs.rows };
   });
 }
 
