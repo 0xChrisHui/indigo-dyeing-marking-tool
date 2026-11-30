@@ -8,9 +8,10 @@ import { snapshotForOwner } from "@/features/customize/previews";
 import { lockFixture, readFixture } from "./fixture-config";
 import { hongKong, mainland, type OrderInput, type Quote, type QuoteInput } from "./input";
 import { itemPrice } from "./prices";
+import { confirmationToken } from "./lookup";
 import { readQuote, shippingQuote } from "./shipping";
 import { audit, buyerOrder, contractOrder, day, mockEmail, orderRow, system, type OrderRow } from "./store";
-import { hashToken, signedValue } from "./signing";
+import { hashToken } from "./signing";
 import { hasOrderAccess, type CheckoutSession } from "./session";
 
 export function fixturePreview(id: string, clock: Date) {
@@ -18,14 +19,6 @@ export function fixturePreview(id: string, clock: Date) {
     previewId: id, imageRoute: "/fixtures/content-library/rings-sample.jpg",
     source: "sample", seed: 0, disclaimerVersion: "illustration-v1", createdAt: clock.toISOString(),
   });
-}
-
-function confirmationToken(orderId: string) {
-  return signedValue("checkout.lookup", orderId);
-}
-
-export function mockLookupPath(region: string, orderId: string) {
-  return "/" + region + "/orders/lookup?token=" + confirmationToken(orderId);
 }
 
 type DraftOrder = {

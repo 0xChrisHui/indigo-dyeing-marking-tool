@@ -20,6 +20,7 @@
   "payNow": "立即支付",
   "cancel": "取消订单",
   "lookup": "查询订单",
+  "confirmationLookup": "一次性查单链接",
   "notFound": "订单不存在",
   "choosePreview": "选择图案预览",
   "pending": "计算中…",

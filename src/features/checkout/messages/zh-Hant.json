@@ -20,6 +20,7 @@
   "payNow": "立即支付",
   "cancel": "取消訂單",
   "lookup": "查詢訂單",
+  "confirmationLookup": "一次性查單鏈接",
   "notFound": "訂單不存在",
   "choosePreview": "選擇圖案預覽",
   "pending": "計算中…",

@@ -20,6 +20,7 @@
   "payNow": "Pay now",
   "cancel": "Cancel order",
   "lookup": "Look up order",
+  "confirmationLookup": "One-time order lookup link",
   "notFound": "Order not found",
   "choosePreview": "Choose a design preview",
   "pending": "Calculating…",
