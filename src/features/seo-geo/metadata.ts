@@ -10,6 +10,10 @@ const languages = {
 } satisfies Record<RegionKey, string>;
 
 export function siteOrigin() {
+  const configured = process.env.SEO_SITE_URL?.trim();
+  const site = configured && /^https?:\/\/[^/\\?#@\s]+\/?$/i.test(configured) ? URL.parse(configured) : null;
+  if (site) return site.origin;
+
   const deploymentHost = process.env.VERCEL_URL;
   return deploymentHost
     ? new URL(`https://${deploymentHost}`).origin
