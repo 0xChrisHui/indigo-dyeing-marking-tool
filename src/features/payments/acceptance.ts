@@ -12,6 +12,7 @@ import { issueMockSession, mockSessionCookie } from "@/lib/adapters/admin-auth/m
 import { runJobs } from "@/lib/jobs/runner";
 import { regionKey } from "@/lib/contracts";
 import { reconcileType } from "./card";
+import { chains } from "./model";
 import { fixture, fixtureData, fixtureSamples, minute, moduleId, system, withDatabase } from "./store";
 
 const namespace = { runId: z.string(), owner: z.string(), origin: z.url(), expiresAt: z.iso.datetime() };
@@ -19,7 +20,7 @@ export const seedInput = z.strictObject({ ...namespace, clock: z.iso.datetime(),
   region: regionKey.exclude(["cn"]).default("global"),
   orderAmount: z.int().min(1).max(1_000_000).default(2500), orderCount: z.int().min(1).max(2).default(1),
   stripeSigningValue: z.uuid().optional(), usdcUsdRate: z.number().min(0.1).max(10).optional(),
-  cryptoTransactions: z.array(fixtureSamples).max(fixtureSamples.options.length).default([]),
+  cryptoChain: chains.default("sepolia"), cryptoTransactions: z.array(fixtureSamples).max(fixtureSamples.options.length).default([]),
   refundTransaction: z.boolean().optional(),
 }) });
 export const cleanupInput = z.strictObject({ ...namespace, expiredOnly: z.boolean() });
@@ -32,7 +33,7 @@ const fixtureCookie = "indigo_payments_run";
 
 export const fixtureAccess = (request: Request) => available() && Boolean(authorizeFixture(request, moduleId));
 export const activeRun = (request: Request) => requireRun(moduleId, identityFromHeaders(request.headers));
-const hash = () => "0x" + randomBytes(32).toString("hex");
+const hash = (chain: z.infer<typeof chains>) => (chain === "sepolia" ? "0x" : "") + randomBytes(32).toString("hex");
 
 const lockRun = async (db: import("pg").PoolClient, id: string) => {
   await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["payments:run:" + id]);
@@ -47,8 +48,8 @@ export async function seed(run: RunIdentity, data: z.infer<typeof seedInput>) {
       const now = new Date(data.clock);
       config = fixtureData.parse({
         clock: data.clock, signingValue: data.input.stripeSigningValue, usdcUsdRate: data.input.usdcUsdRate,
-        txs: Object.fromEntries(data.input.cryptoTransactions.map((sample) => [hash(), sample])),
-        refundHash: data.input.refundTransaction ? hash() : undefined,
+        txs: Object.fromEntries(data.input.cryptoTransactions.map((sample) => [hash(data.input.cryptoChain), sample])),
+        refundHash: data.input.refundTransaction ? hash(data.input.cryptoChain) : undefined,
       });
       await db.query(`
         insert into payment_events (acceptance_run, provider_event_id, kind, received_at, fixture)

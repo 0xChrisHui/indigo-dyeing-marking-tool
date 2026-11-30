@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { json, moduleTest, open } from "../../support/acceptance";
 import { checkPage, pageErrors } from "../../support/assertions";
+import { testAssets } from "../../../src/lib/crypto/addresses";
 
 const test = moduleTest("payments");
 const crypto = "/api/payments/crypto";
@@ -65,4 +66,33 @@ test("a neighboring reserved amount does not authorize a buyer-selected refund a
   expect(await fixture.state()).toMatchObject({
     orders: [{ state: "pending_payment" }, { state: "cancelled" }], refunds: [], submissions: [], unmatched: [{ hash }],
   });
+});
+
+test("Bitcoin fixture hashes work for payment and refund recording", async ({ page, seed }) => {
+  for (const sample of ["exact", "short"] as const) {
+    const chain = "bitcoin-testnet3";
+    const fixture = await seed({ cryptoChain: chain, cryptoTransactions: [sample], refundTransaction: sample === "short" });
+    await fixture.signIn(page.request, "buyer-a");
+    const refundAddress = testAssets[chain].address;
+    const quote = await json<{ id: string }>(await page.request.post(crypto + "/quotes", { data: {
+      orderId: fixture.id("order"), chain, asset: "BTC", method: "wallet", refundAddress, confirmRefundAddress: refundAddress,
+    } }), 201);
+    const hash = fixture.id(sample);
+    expect(hash).toMatch(/^[a-f0-9]{64}$/);
+    const submitted = await page.request.post(crypto + "/submissions", { data: { quoteId: quote.id, hash } });
+    if (sample === "exact") {
+      expect(await json(submitted)).toMatchObject({ status: "paid" });
+      continue;
+    }
+    expect(await json(submitted, 422)).toMatchObject({ code: "underpaid" });
+    const { refunds: [refund] } = await fixture.state<{ refunds: { id: string }[] }>();
+    expect(refund?.id).toBeTruthy();
+    await fixture.signIn(page.request, "admin");
+    const path = crypto + "/refunds/" + refund?.id;
+    expect(await json(await page.request.post(path + "/approve"))).toMatchObject({ status: "awaiting_signature" });
+    const refundHash = fixture.id("refundHash");
+    expect(refundHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(await json(await page.request.post(path + "/complete", { data: { hash: refundHash } }))).toMatchObject({ status: "refunded" });
+    expect(await fixture.state()).toMatchObject({ refunds: [{ status: "refunded", txHash: refundHash }] });
+  }
 });
