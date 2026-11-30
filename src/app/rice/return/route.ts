@@ -16,6 +16,7 @@ export async function GET(request: Request) {
   if (!await rateLimit("rice-return", clientIp(request.headers) + ":" + intent.id, 20)) return statusPage("error", 429);
   const status = await reconcile(intent.id);
   if (status === "succeeded" || status === "pending") return statusPage(status, 200);
+  if (status === "duplicate_payment" || status === "payment_after_cancellation") return statusPage("refund", 200);
   if (status === "expired" || status === "canceled") {
     const order = await orderForPayment(intent.order_id, await currentSession(request));
     return statusPage(status, 200, order?.status === "pending_payment" ? order.orderId : undefined);
