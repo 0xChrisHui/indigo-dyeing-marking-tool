@@ -7,7 +7,7 @@ import simplified from "./messages/zh.json";
 import traditional from "./messages/zh-Hant.json";
 
 export function storefrontCopy(locale: Locale) {
-  const language = locale === "zh" || locale === "zh-Hant" ? locale : "en";
+  const language: "en" | "zh" | "zh-Hant" = locale === "zh" || locale === "zh-Hant" ? locale : "en";
   const messages = language === "zh" ? simplified : language === "zh-Hant" ? traditional : english;
   return { language, t: createTranslator({ locale: language, messages }) };
 }

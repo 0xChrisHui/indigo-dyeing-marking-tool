@@ -1,8 +1,48 @@
 {
   "galleryTitle": "Galería regional de índigo",
+  "gallerySubtitle": "Cinco motivos en índigo, con precios para tu región.",
   "galleryItem": "Índigo · {number}",
   "galleryImage": "Tela azul con un motivo de {motif}",
   "galleryCustomize": "Generar una vista previa personalizada",
+  "playground": {
+    "title": "Vista previa personalizada",
+    "lead": "Elige un diseño de muestra o sube tu propia imagen para verla teñida en índigo.",
+    "leadSamples": "Elige un diseño de muestra para verlo teñido en índigo.",
+    "full": "Abrir el personalizador completo",
+    "group": "Diseños de muestra y carga de imagen",
+    "upload": "Sube tu imagen",
+    "uploadSoon": "Próximamente",
+    "unavailable": "La carga de imágenes aún no está disponible en esta región. Elige un diseño de muestra o abre el personalizador completo.",
+    "another": "Subir otra imagen",
+    "yours": "Tu diseño",
+    "resultAlt": "Vista previa en índigo de tu imagen",
+    "disclaimer": "Ilustración del efecto. Cada pieza teñida a mano es única.",
+    "uploading": "Subiendo tu imagen…",
+    "generating": "Creando tu vista previa…",
+    "generatingHint": "Puede tardar unos minutos. Mientras tanto, puedes seguir viendo los diseños de muestra.",
+    "slow": "Sigue en proceso. Está tardando más de lo habitual.",
+    "cancel": "Cancelar",
+    "retry": "Intentar de nuevo",
+    "ready": "Tu vista previa está lista.",
+    "sourceAlt": "Imagen original: {motif}",
+    "indigoAlt": "Ilustración teñida en índigo: {motif}",
+    "sourceLine": "Imagen original: {credit} · {license}",
+    "licenseUnknown": "Licencia por verificar",
+    "licensePublic": "Dominio público",
+    "errors": {
+      "heic": "Sube una imagen JPEG o PNG.",
+      "format": "Elige una imagen JPEG, PNG o WebP válida.",
+      "size": "Elige una imagen de 15 MB como máximo.",
+      "limit": "Demasiadas solicitudes de carga. Inténtalo de nuevo en un minuto.",
+      "uploadError": "No pudimos subir tu imagen. Inténtalo de nuevo o elige un diseño de muestra.",
+      "dailyLimit": "Se alcanzó el límite de vistas previas de hoy.",
+      "previewError": "No pudimos crear tu vista previa. Inténtalo de nuevo o elige un diseño de muestra.",
+      "timeout": "Tu vista previa está tardando más de lo esperado. Inténtalo de nuevo o consulta el personalizador completo más tarde.",
+      "uncertain": "Esta imagen necesita una revisión manual. Responderemos en 24 horas.",
+      "rejected": "No pudimos aprobar esta imagen. Elige un diseño de muestra o sube otra imagen.",
+      "failedFinal": "No pudimos crear tu vista previa tras varios intentos. Sube otra imagen o elige un diseño de muestra."
+    }
+  },
   "galleryMotifs": {
     "cn-01": "cara de gato",
     "cn-02": "flor de loto",
@@ -53,6 +93,7 @@
     "me-07": "cruz con asa",
     "me-08": "farol",
     "me-09": "ave en vuelo",
-    "me-10": "cachemira"
+    "me-10": "cachemira",
+    "cn-naiwa": "rana Naiwa"
   }
 }

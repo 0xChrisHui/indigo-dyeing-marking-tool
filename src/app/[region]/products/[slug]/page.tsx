@@ -6,8 +6,10 @@ import { readApprovedSamples } from "@/features/content-library/read";
 import { ProductViewerSlot } from "@/features/foundation/slots";
 import { getProduct, productPrices } from "@/features/storefront/catalog";
 import { LegalLinks } from "@/features/storefront/links";
+import { pageMetadata } from "@/features/storefront/page-metadata";
+import { formatPrice } from "@/features/storefront/price";
 import { storefrontRegion } from "@/features/storefront/presentation";
-import { jsonLdText, productJsonLd, regionAlternates } from "@/features/storefront/seo";
+import { jsonLdText, productJsonLd } from "@/features/storefront/seo";
 
 type Props = { params: Promise<{ region: string; slug: string }> };
 
@@ -18,25 +20,22 @@ export async function generateMetadata({ params }: Props) {
   const { region, slug } = await params;
   const { t } = await storefrontRegion(region);
   const product = getProduct(slug);
-  return product
-    ? { title: t(product.name), description: t("description"), alternates: regionAlternates(`/products/${product.slug}`) }
-    : {};
+  return product ? pageMetadata(region, { title: { text: t(product.name) }, alternatesPath: `/products/${product.slug}` }) : {};
 }
 
 export default async function ProductPage({ params }: Props) {
   const { region, slug } = await params;
-  const { context, t, language } = await storefrontRegion(region);
+  const { context, t, language, attrs } = await storefrontRegion(region);
   const product = getProduct(slug);
   if (!product) notFound();
   const sample = (await readApprovedSamples(context.regionKey))
     .find((design) => design.status === "approved" && design.regionKeys.includes(context.regionKey));
   const { currency, tiers } = productPrices(product, context);
-  const format = new Intl.NumberFormat(language, { style: "currency", currency });
   const structuredData = productJsonLd({ name: t(product.name), description: t("description"), image: sample?.imageRoute ?? exampleImage });
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(structuredData) }} />
-      <article lang={language} className="grid items-start gap-8 md:grid-cols-2">
+      <article {...attrs} className="grid items-start gap-8 md:grid-cols-2">
         <section className="grid gap-3">
           <Link className="w-fit underline" href={`/${region}/products`}>{t("collection")}</Link>
           <h1>{t(product.name)}</h1>
@@ -51,7 +50,7 @@ export default async function ProductPage({ params }: Props) {
           {sample && (
             <figure className="mt-3">
               <div className="relative aspect-video overflow-hidden rounded-md bg-muted">
-                <Image fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" src={sample.imageRoute} alt={sample.title} />
+                <Image fill loading="eager" fetchPriority="high" sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" src={sample.imageRoute} alt={sample.title} />
               </div>
               <figcaption className="mt-2 text-muted-foreground">{t("illustration")}</figcaption>
             </figure>
@@ -66,7 +65,7 @@ export default async function ProductPage({ params }: Props) {
             <tbody>{tiers.map(({ sizes, amount }) => (
               <tr key={sizes.join(", ")} className="border-b border-border">
                 <td className="py-2"><bdi dir="ltr">{sizes.join(", ")}</bdi></td>
-                <td><bdi dir="ltr">{format.format(amount / 100)}</bdi></td>
+                <td><bdi dir="ltr">{formatPrice(language, currency, amount)}</bdi></td>
               </tr>
             ))}</tbody>
           </table>
