@@ -9,7 +9,7 @@ import { normalizeAddress, validAddress } from "./address";
 import { placeholderAddress, readTransfer, rpcConfigured, type Transfer } from "./adapters/chain";
 import { attemptRow, chains, orderPrice, paymentMethod, presentQuote, quoteRow, uuid, type QuoteRow } from "./model";
 import { freezeMockTransfers } from "./mock-transfers";
-import { fixture, lockOrder, minute, settle, system, withDatabase } from "./store";
+import { archiveExpiredStripe, expiredStripe, fixture, lockOrder, minute, settle, system, withDatabase } from "./store";
 import { matchesQuotedTransfer } from "./transfer-match";
 
 export const quoteInput = z.object({
@@ -47,7 +47,8 @@ export async function createQuote(order: Order, input: z.infer<typeof quoteInput
   return withDatabase(system, async (db) => {
     const row = await lockOrder(db, order.orderId);
     if (row?.status !== "pending_payment") return problem("order_not_payable", 409);
-    if ((await db.query("select 1 from payments where order_id = $1", [order.orderId])).rowCount) return problem("payment_already_started", 409);
+    if ((await db.query("select 1 from payments where order_id = $1 and not (method = 'stripe' and status = 'expired')",
+      [order.orderId])).rowCount) return problem("payment_already_started", 409);
     const config = await fixture(db, row.acceptance_run);
     if (placeholderAddress(chain) && !config) return problem("payment_unavailable", 503);
     const now = config ? new Date(config.clock) : new Date();
@@ -158,7 +159,7 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
     `, [quote.id, quote.chain, quote.receiving_address, transfer.amountAtomic.toString(), new Date(transfer.blockTime), row.acceptance_run]);
     const prior = await db.query("select * from payments where order_id = $1", [row.id]);
     const attempt = prior.rows[0] ? attemptRow.parse(prior.rows[0]) : null;
-    const outcome = code ?? (row.status !== "pending_payment" || attempt ? "payment_requires_review" : null);
+    const outcome = code ?? (row.status !== "pending_payment" || (attempt && !expiredStripe(attempt)) ? "payment_requires_review" : null);
     const matched = !otherQuote.rowCount && matchesQuotedTransfer(threshold, transfer);
     // A public hash and invoice amount can match a quote without verifying who made the transfer.
     // Real exceptions therefore cannot authorize a refund to an address chosen on that quote.
@@ -186,9 +187,14 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
     }
 
     const price = orderPrice(order);
+    if (attempt) await archiveExpiredStripe(db, attempt, now);
     const inserted = await db.query(`
       insert into payments (order_id, method, provider_id, amount, currency, status, created_at)
-      values ($1,'crypto',$2,$3,$4,'pending',$5) returning *
+      values ($1,'crypto',$2,$3,$4,'pending',$5)
+      on conflict (order_id) do update set method = excluded.method, amount = excluded.amount, currency = excluded.currency,
+        status = excluded.status, created_at = excluded.created_at, reservation_id = excluded.reservation_id,
+        provider_id = excluded.provider_id, stripe_idempotency_key = null, checkout_url = null, exception_code = null
+      returning *
     `, [row.id, hash, price.amount, price.currency, now]);
     await db.query(`
       insert into payment_events (order_id, acceptance_run, provider_event_id, kind, received_at)

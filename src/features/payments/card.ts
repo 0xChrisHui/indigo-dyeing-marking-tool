@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { PoolClient } from "pg";
 import { authorizeFixture } from "@/lib/acceptance/authorize";
@@ -7,7 +8,7 @@ import { resolveAdapter } from "@/lib/adapters/resolver";
 import type { Order } from "@/lib/contracts";
 import { privateJson, readBytes } from "@/features/customize/http";
 import { attemptRow, orderPrice, uuid } from "./model";
-import { fixture, lockOrder, minute, moduleId, notice, settle, system, withDatabase } from "./store";
+import { archiveExpiredStripe, expiredStripe, fixture, lockOrder, minute, moduleId, notice, settle, system, withDatabase } from "./store";
 
 import { verifyStripe } from "./stripe-signature";
 
@@ -52,17 +53,23 @@ export async function startCard(order: Order) {
     const config = await fixture(db, row.acceptance_run);
     const now = config ? new Date(config.clock) : new Date();
     const previous = await attemptFor(db, row.id);
-    if (previous) {
+    if (previous && !expiredStripe(previous)) {
       return previous.method === "stripe" && openStatuses.some((status) => previous.status === status) &&
-        now.getTime() < previous.created_at.getTime() + 23 * 60 * minute ? previous : null;
+        (previous.provider_id || now.getTime() < previous.created_at.getTime() + 23 * 60 * minute) ? previous : null;
     }
 
     const quote = await db.query("select 1 from crypto_quotes where order_id = $1 and expires_at >= $2 limit 1", [row.id, now]);
     if (quote.rowCount) return null;
+    if (previous) await archiveExpiredStripe(db, previous, now);
+    const reservationId = randomUUID();
     const { rows } = await db.query(`
-      insert into payments (order_id, method, amount, currency, status, created_at)
-      values ($1,'stripe',$2,$3,'creating',$4) returning *
-    `, [row.id, price.amount, price.currency, now]);
+      insert into payments (order_id, method, amount, currency, status, created_at, reservation_id, stripe_idempotency_key)
+      values ($1,'stripe',$2,$3,'creating',$4,$5,$6)
+      on conflict (order_id) do update set method = excluded.method, amount = excluded.amount, currency = excluded.currency,
+        status = excluded.status, created_at = excluded.created_at, reservation_id = excluded.reservation_id,
+        stripe_idempotency_key = excluded.stripe_idempotency_key, provider_id = null, checkout_url = null, exception_code = null
+      returning *
+    `, [row.id, price.amount, price.currency, now, reservationId, "stripe:" + reservationId]);
     return attemptRow.parse(rows[0]);
   });
   if (!reserved) return conflict();
@@ -72,7 +79,8 @@ export async function startCard(order: Order) {
   let checkoutUrl: string | null = null;
   try {
     const input = { orderId: reserved.order_id, amount: reserved.amount, currency: reserved.currency,
-      region: order.shipping.region, reservationId: reserved.reservation_id, idempotencyKey: "stripe:" + reserved.order_id };
+      region: order.shipping.region, reservationId: reserved.reservation_id,
+      idempotencyKey: reserved.stripe_idempotency_key ?? "stripe:" + reserved.order_id };
     result = await implementation.createIntent(input);
     if (mode === "sandbox") {
       const session = sandboxResult.parse(result);
@@ -87,11 +95,13 @@ export async function startCard(order: Order) {
   return withDatabase(system, async (db) => {
     const row = await lockOrder(db, reserved.order_id);
     const previous = await attemptFor(db, reserved.order_id);
-    if (!row || !previous || (previous.provider_id && previous.provider_id !== result.id)) return unavailable();
+    if (!row || previous?.reservation_id !== reserved.reservation_id ||
+        (previous.provider_id && previous.provider_id !== result.id)) return unavailable();
     if (previous.status === "creating") {
       await db.query("update payments set provider_id = $2, checkout_url = $3, status = 'pending' where order_id = $1",
         [row.id, result.id, checkoutUrl]);
-      await scheduleReconciliation(db, previous, row.acceptance_run, 0, previous.created_at);
+      const config = await fixture(db, row.acceptance_run);
+      await scheduleReconciliation(db, previous, row.acceptance_run, 0, config ? new Date(config.clock) : new Date());
     }
     const attempt = await attemptFor(db, row.id);
     return row.status === "pending_payment" && attempt?.status === "pending" ? paymentView(attempt) : conflict();
@@ -151,6 +161,7 @@ export async function stripeWebhook(request: Request) {
       if (config) return unavailable();
       // The signed reservation lets the callback recover a session created before a lost intent response.
       await db.query("update payments set provider_id = $2, status = 'pending' where order_id = $1", [row.id, object.id]);
+      await scheduleReconciliation(db, attempt, row.acceptance_run, 0, now);
     }
 
     const control = await fixture(db, row.acceptance_run, true);
@@ -167,8 +178,8 @@ export async function stripeWebhook(request: Request) {
         [recorded.rows[0].id, now]);
       if (type !== "checkout.session.expired" && object.payment_status === "paid") {
         if (attempt.status !== "succeeded" && attempt.exception_code !== "payment_after_cancellation") await settle(db, attempt, "stripe:" + object.id, now);
-      } else if (type === "checkout.session.expired" && (attempt.status === "creating" || attempt.status === "pending")) {
-        await db.query("update payments set status = 'expired' where order_id = $1", [row.id]);
+      } else if (type === "checkout.session.expired" && object.payment_status === "unpaid" && (attempt.status === "creating" || attempt.status === "pending")) {
+        await db.query("update payments set status = 'expired', exception_code = null where order_id = $1", [row.id]);
       }
     }
     if (control?.abortPayment) {
@@ -187,7 +198,7 @@ export async function reconcileCard(key: string) {
   const pending = await withDatabase(system, async (db) => {
     const attempt = await attemptFor(db, orderId);
     if (attempt?.method !== "stripe" || attempt.status !== "pending" || !attempt.provider_id ||
-        (reservationId && reservationId !== attempt.reservation_id)) return null;
+        (reservationId && reservationId !== attempt.reservation_id) || (!reservationId && attempt.stripe_idempotency_key)) return null;
     const result = await db.query<{ acceptance_run: string | null }>("select acceptance_run from orders where id = $1", [orderId]);
     return { attempt, config: await fixture(db, result.rows[0]?.acceptance_run ?? null) };
   });
@@ -198,7 +209,7 @@ export async function reconcileCard(key: string) {
   try {
     if (pending.config) {
       status = pending.config.stripeFault === "paid-without-webhook" ? "paid" :
-        pending.config.stripeFault === "unreachable" ? "unreachable" : "pending";
+        pending.config.stripeFault ?? "pending";
     } else if (mode === "sandbox") {
       const session = await implementation.lookupIntent(pending.attempt.provider_id);
       const validated = sandboxResult.parse(session);
@@ -218,7 +229,7 @@ export async function reconcileCard(key: string) {
     if (status === "paid") {
       await settle(db, attempt, "stripe:" + attempt.provider_id, now);
     } else if (status === "expired") {
-      await db.query("update payments set status = 'expired' where order_id = $1", [orderId]);
+      await db.query("update payments set status = 'expired', exception_code = null where order_id = $1", [orderId]);
     } else if (status === "unreachable") {
       await db.query("update payments set exception_code = 'paid_unconfirmed' where order_id = $1", [orderId]);
       await notice(db, orderId, "paid_unconfirmed", now);

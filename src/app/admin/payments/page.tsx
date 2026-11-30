@@ -16,7 +16,7 @@ export default async function AdminPayments() {
     <section className="grid gap-3">
       <h2>{copy.paymentDetails}</h2>
       {payments.length === 0 ? <p>{copy.noPayments}</p> : <ul className="grid gap-3">
-        {payments.map((item) => <li key={item.order_id} className="card rounded-md">
+        {payments.map((item) => <li key={item.reservation_id} className="card rounded-md">
           <p><bdi className="break-all">{item.order_id}</bdi></p>
           <p>{item.method === "stripe" ? "Stripe" : copy.crypto} · <bdi>
             {new Intl.NumberFormat("en", { style: "currency", currency: item.currency }).format(item.amount / 100)}

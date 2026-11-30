@@ -8,7 +8,7 @@ import { adminFixture } from "./acceptance";
 import { normalizeAddress } from "./address";
 import { readTransfer } from "./adapters/chain";
 import { problem, transactionHash } from "./crypto";
-import { atomic, chains, refundRow, uuid } from "./model";
+import { atomic, attemptRow, chains, refundRow, uuid } from "./model";
 import { fixture, system, withDatabase } from "./store";
 
 export async function paymentsAdmin() {
@@ -35,13 +35,15 @@ const unmatchedRow = z.object({
 
 export function adminLedger(admin: Admin) {
   return withDatabase(system, async (db) => {
-    const payments = await db.query<{
-      order_id: string; method: string; amount: number; currency: string; status: string; exception_code: string | null;
-    }>(`
-      select p.order_id, p.method, p.amount, p.currency, p.status, p.exception_code from payments p
-      join orders o on o.id = p.order_id where o.acceptance_run is not distinct from $1
-      order by p.created_at desc limit 100
+    const payments = await db.query(`
+      select p.reservation_id, p.order_id, p.provider_id, p.method, p.amount, p.currency, p.status, p.exception_code, p.created_at
+      from payments p join orders o on o.id = p.order_id where o.acceptance_run is not distinct from $1
+      union all
+      select p.reservation_id, p.order_id, p.provider_id, 'stripe', p.amount, p.currency, p.status, p.exception_code, p.created_at
+      from stripe_attempt_history p join orders o on o.id = p.order_id where o.acceptance_run is not distinct from $1
+      order by created_at desc limit 100
     `, [admin.run]);
+    const ledgerPayment = attemptRow.omit({ checkout_url: true, stripe_idempotency_key: true });
     const refunds = await db.query(refundQuery + " order by q.valid_from desc limit 100", [admin.run]);
     const unmatched = await db.query(`
       select u.id, u.chain, u.asset, u.tx_hash, u.amount_atomic, u.mined_at
@@ -51,7 +53,7 @@ export function adminLedger(admin: Admin) {
       order by u.received_at desc limit 100
     `, [admin.run]);
     return {
-      payments: payments.rows, refunds: refundRow.array().parse(refunds.rows),
+      payments: ledgerPayment.array().parse(payments.rows), refunds: refundRow.array().parse(refunds.rows),
       unmatched: unmatchedRow.array().parse(unmatched.rows),
     };
   });

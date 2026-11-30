@@ -25,7 +25,7 @@ export const seedInput = z.strictObject({ ...namespace, clock: z.iso.datetime(),
 export const cleanupInput = z.strictObject({ ...namespace, expiredOnly: z.boolean() });
 export const controlInput = z.strictObject({ clock: z.iso.datetime().optional(), runJobs: z.literal(reconcileType).optional(),
   fault: z.discriminatedUnion("adapter", [
-    z.object({ adapter: z.literal("stripe"), mode: z.enum(["paid-without-webhook", "unreachable"]) }),
+    z.object({ adapter: z.literal("stripe"), mode: z.enum(["paid-without-webhook", "unreachable", "expired"]) }),
     z.object({ adapter: z.literal("payment-transaction"), mode: z.literal("abort-once-before-commit") }),
   ]).optional() });
 const fixtureCookie = "indigo_payments_run";
@@ -122,6 +122,9 @@ export async function state(run: RunIdentity) {
     const payments = await db.query(`
       select order_id as "orderId", status, amount, currency from payments where order_id = any($1::uuid[])
     `, [claimed]);
+    const archived = await db.query(`
+      select provider_id as "attemptId", status from stripe_attempt_history where order_id = any($1::uuid[]) order by archived_at
+    `, [claimed]);
     const events = await db.query<{ id: string }>(`
       select provider_event_id as "eventId", id from payment_events where acceptance_run = $1 and kind <> 'fixture' order by received_at
     `, [run.runId]);
@@ -145,7 +148,7 @@ export async function state(run: RunIdentity) {
       join crypto_quotes q on q.id = s.quote_id where q.order_id = any($1::uuid[])
     `, [claimed]);
     const unmatched = await db.query("select tx_hash as hash from crypto_unmatched_transfers where acceptance_run = $1", [run.runId]);
-    return Object.fromEntries(Object.entries({ orders, payments, events, audits, outbox, orderEvents, exceptions, quotes, submissions, refunds, unmatched })
+    return Object.fromEntries(Object.entries({ orders, payments, archived, events, audits, outbox, orderEvents, exceptions, quotes, submissions, refunds, unmatched })
       .map(([key, result]) => [key, result.rows]));
   });
 }

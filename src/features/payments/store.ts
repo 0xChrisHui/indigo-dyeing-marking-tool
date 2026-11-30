@@ -7,7 +7,7 @@ import { available, currentSession } from "@/features/checkout/session";
 import { system } from "@/features/checkout/store";
 import { withDatabase } from "@/lib/db/server";
 import { orderStatus } from "@/lib/contracts";
-import { atomic, chains, currency, uuid } from "./model";
+import { atomic, chains, currency, uuid, type AttemptRow } from "./model";
 
 export { system, withDatabase };
 export const minute = 60_000;
@@ -25,6 +25,21 @@ export async function buyerOrder(value: unknown, request?: Request) {
 export async function lockOrder(db: PoolClient, id: string) {
   const { rows } = await db.query("select id, status, acceptance_run, owner_key from orders where id = $1 for update", [id]);
   return rows[0] ? orderRecord.parse(rows[0]) : null;
+}
+
+export function expiredStripe(attempt: AttemptRow | null): attempt is AttemptRow & { method: "stripe"; status: "expired" } {
+  return attempt?.method === "stripe" && attempt.status === "expired";
+}
+
+// Call under the order lock before reusing its payment row for a different attempt.
+export async function archiveExpiredStripe(db: PoolClient, attempt: AttemptRow, now: Date) {
+  const result = await db.query(`
+    insert into stripe_attempt_history (reservation_id, order_id, provider_id, checkout_url, amount, currency,
+      status, exception_code, created_at, archived_at)
+    select reservation_id, order_id, provider_id, checkout_url, amount, currency, status, exception_code, created_at, $2
+    from payments where reservation_id = $1 and method = 'stripe' and status = 'expired'
+  `, [attempt.reservation_id, now]);
+  if (result.rowCount !== 1) throw new Error("Expired payment could not be archived.");
 }
 
 export async function notice(db: PoolClient, orderId: string, kind: string, now: Date) {
@@ -60,7 +75,7 @@ export const fixtureTransfer = z.object({
 export const fixtureData = z.object({
   clock: z.iso.datetime(),
   signingValue: z.uuid().optional(),
-  stripeFault: z.enum(["paid-without-webhook", "unreachable"]).optional(),
+  stripeFault: z.enum(["paid-without-webhook", "unreachable", "expired"]).optional(),
   abortPayment: z.boolean().optional(),
   usdcUsdRate: z.number().positive().optional(),
   txs: z.record(z.string(), fixtureSamples),
