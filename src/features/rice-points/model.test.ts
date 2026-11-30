@@ -39,6 +39,16 @@ describe("Rice provider records", () => {
     ]) expect(checkoutUrl(value, origin, path)).toBeNull();
   });
 
+  it("accepts the signed checkout token as one path segment", () => {
+    const origin = "https://cashier.example.invalid";
+    const path = "/point-checkout/";
+    const token = "fixture-id.fixture-expiry.fixture-signature";
+    expect(checkoutUrl(origin + path + token, origin, path)).toBe(origin + path + token);
+    for (const bad of ["fixture..signature", "fixture.%2fsignature", "fixture.signature/extra"]) {
+      expect(checkoutUrl(origin + path + bad, origin, path)).toBeNull();
+    }
+  });
+
   it("requires succeeded status and a non-blank transaction identifier", () => {
     expect(confirmedTransaction(record)).toBe(record.transaction_id);
     for (const status of ["pending", "expired", "canceled"] as const) {

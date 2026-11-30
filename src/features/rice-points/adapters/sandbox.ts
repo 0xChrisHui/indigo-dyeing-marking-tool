@@ -1,7 +1,10 @@
 import "server-only";
+import { z } from "zod";
 import { externalFetch } from "@/lib/adapters/resolver";
 import type { RicePoints, Intent } from "@/lib/adapters/types";
 import { identifier, providerId, providerIntent, type ProviderIntent } from "../model";
+
+const providerResponse = z.object({ data: providerIntent });
 
 function httpsUrl(value: string | undefined) {
   try {
@@ -43,7 +46,7 @@ function demoAdapter(config: NonNullable<ReturnType<typeof configuration>>) {
     if (body && response.status === 409) throw new Conflict();
     if (!body && response.status === 404) return null;
     if (!response.ok) throw new Error("Rice provider unavailable.");
-    return providerIntent.parse(await response.json());
+    return providerResponse.parse(await response.json()).data;
   }
   return {
     asset: config.asset, payee: config.payee, origin: config.origin,

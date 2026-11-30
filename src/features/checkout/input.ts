@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { orderStatus, productCategory, regionKey, shippingQuote } from "@/lib/contracts";
+import { hongKongAreas, type HongKongArea } from "./hong-kong-areas";
 
 export const cnDestination = z.enum(["mainland", "hong-kong"]);
 export const version = z.int().positive();
@@ -28,7 +29,9 @@ export const mainland = z.strictObject({
   province: freeText(80), city: freeText(80),
 });
 export const hongKong = z.strictObject({
-  ...address, phone: z.string().regex(/^\+852[0-9]{8}$/), area: z.enum(["hong-kong-island", "kowloon", "new-territories"]),
+  ...address, phone: z.string().regex(/^\+852[0-9]{8}$/), area: z.enum(Object.keys(hongKongAreas) as HongKongArea[]),
+}).refine(({ area, district }) => hongKongAreas[area].districts.includes(district), {
+  path: ["district"], message: "Choose a district within the selected area.",
 });
 export const transitionInput = z.strictObject({ state: orderStatus, expectedVersion: version });
 export const lookupToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);

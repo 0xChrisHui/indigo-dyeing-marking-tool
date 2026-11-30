@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { regionKey, type RegionKey } from "@/lib/contracts";
@@ -28,7 +27,6 @@ export default async function CheckoutPage({ params, searchParams }: {
   })) : { fixture: null, countries: [], prices: priceOptions() };
   const preview = z.uuid().safeParse((await searchParams).previewId).data;
   const previewId = session.run && session.owner === session.run.owner ? data.fixture?.preview : session.owner ? preview : undefined;
-  const cart = data.fixture?.cart ?? randomUUID();
   const defaultCountry = defaultDestinations[region.data] ?? "US";
   const countryNames = new Intl.DisplayNames(locale, { type: "region" });
   const destinations = Array.from(new Set([defaultCountry, ...data.countries, "AQ", "MO", "TW"]),
@@ -36,7 +34,7 @@ export default async function CheckoutPage({ params, searchParams }: {
 
   return <>
     <h1>{t("title")}</h1>
-    <CheckoutForm region={region.data} canOrder={canOrder} cart={cart} previewId={previewId}
+    <CheckoutForm region={region.data} canOrder={canOrder} fixtureCart={data.fixture?.cart} previewId={previewId}
       defaultCountry={defaultCountry} destinations={destinations} prices={data.prices} />
   </>;
 }
