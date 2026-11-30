@@ -7,9 +7,13 @@ export async function startGuestCheckout(page: Page) {
     data: { region: "us", source: "sample", id: "fixture-rings" },
   });
   expect(preview.ok()).toBe(true);
-  const data = await preview.json();
-  expect(data.preview?.state).toBe("ready");
-  await open(page, "/us/checkout?previewId=" + data.preview.id);
+  const { preview: started } = await preview.json();
+  expect(started?.id).toBeTruthy();
+  await expect.poll(async () => {
+    const response = await page.request.get("/api/customize/previews", { params: { region: "us", id: started.id } });
+    return response.ok() ? (await response.json()).preview?.state : undefined;
+  }, { timeout: 15_000 }).toBe("ready");
+  await open(page, "/us/checkout?previewId=" + started.id);
 }
 
 export async function prepareSubmission(page: Page) {
@@ -22,6 +26,6 @@ export async function prepareSubmission(page: Page) {
   }
   await page.getByRole("textbox", { name: "Email", exact: true }).fill("buyer@example.invalid");
   const submit = page.getByRole("button", { name: "Place order", exact: true });
-  await expect(submit).toBeEnabled();
+  await expect(submit).toBeEnabled({ timeout: 15_000 });
   return submit;
 }

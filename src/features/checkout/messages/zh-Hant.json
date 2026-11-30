@@ -26,6 +26,7 @@
   "pending": "計算中…",
   "quoteExpired": "運費報價已過期，請刷新報價後繼續。",
   "refreshQuote": "刷新報價",
+  "reloadQuote": "請重新加載下單頁面，確認商品價格。",
   "error": "請求未完成，請重試。",
   "invalidAddress": "請檢查收貨地址和手機號。",
   "unavailable": "暫不能下單。",

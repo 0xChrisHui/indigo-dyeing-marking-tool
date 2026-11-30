@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     const price = size.data && await itemPrice(db, { product: input.data.category, size: size.data }, quote.fx);
     if (size.data && !price) return privateJson({ code: "price_unavailable" }, 422);
     const item = size.data && price ? { size: size.data, ...price } : undefined;
-    return privateJson({ ...quote, item, quoteToken: lockQuote(input.data, quote, run?.runId, item) });
+    const quoteToken = item || fixture ? lockQuote(input.data, quote, run?.runId, item) : undefined;
+    return privateJson({ ...quote, item, quoteToken });
   });
 }

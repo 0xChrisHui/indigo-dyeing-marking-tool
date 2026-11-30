@@ -26,6 +26,7 @@
   "pending": "Calculating…",
   "quoteExpired": "The shipping quote expired. Refresh the quote to continue.",
   "refreshQuote": "Refresh quote",
+  "reloadQuote": "Reload checkout to confirm the item price.",
   "error": "The request could not be completed. Please try again.",
   "invalidAddress": "Check the recipient's address and phone number.",
   "unavailable": "Checkout is unavailable.",

@@ -1,9 +1,10 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import { previewSnapshot, type Order, type PreviewSnapshot } from "@/lib/contracts";
+import { previewSnapshot, regionKey, type Order, type PreviewSnapshot } from "@/lib/contracts";
 import { withDatabase } from "@/lib/db/server";
 import { getRegionContext } from "@/lib/regions";
+import { z } from "zod";
 import { snapshotForOwner } from "@/features/customize/previews";
 import { lockFixture, readFixture } from "./fixture-config";
 import { hongKong, mainland, type OrderInput, type Quote, type QuoteInput } from "./input";
@@ -61,6 +62,17 @@ export async function insertOrder(db: PoolClient, draft: DraftOrder) {
   return row;
 }
 
+const cartScope = "owner_key = $1 and cart_id = $2 and acceptance_run is not distinct from $3";
+const cartOrder = z.object({ id: z.uuid(), region: regionKey });
+
+export function findCartOrder(session: CheckoutSession & { owner: string }, cartId: string) {
+  return withDatabase({ kind: "guest", id: session.owner }, async (db) => {
+    const { rows } = await db.query(`select id, region_key as region from orders where ${cartScope}`,
+      [session.owner, cartId, session.run?.runId ?? null]);
+    return rows[0] ? cartOrder.parse(rows[0]) : null;
+  });
+}
+
 export async function placeOrder(session: CheckoutSession & { owner: string }, input: OrderInput) {
   const shippingInput: QuoteInput = {
     region: input.region, country: input.country, cnDestination: input.cnDestination, category: input.product, quantity: input.quantity,
@@ -72,16 +84,17 @@ export async function placeOrder(session: CheckoutSession & { owner: string }, i
   return withDatabase(system, async (db) => {
     if (run) await lockFixture(db, run);
     await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["checkout:cart:" + owner + ":" + input.cartId]);
-    const existing = await db.query("select * from orders where owner_key = $1 and cart_id = $2 and acceptance_run is not distinct from $3",
+    const existing = await db.query(`select * from orders where ${cartScope}`,
       [owner, input.cartId, run ?? null]);
     if (existing.rows[0]) return { order: buyerOrder(orderRow.parse(existing.rows[0])), status: 200 } as const;
     const fixture = await readFixture(db, run);
     if (run && !fixture) return { code: "preview_unavailable" } as const;
     const now = fixture ? new Date(fixture.clock) : new Date();
     const locked = input.quoteToken ? readQuote(input.quoteToken, shippingInput, now, run) : null;
-    if ((input.quoteToken && !locked) || (locked?.item && locked.item.size !== input.size) || (!locked?.item && !fixture)) {
+    if ((input.quoteToken && !locked) || (locked?.item && locked.item.size !== input.size)) {
       return { code: "quote_invalid_or_expired" } as const;
     }
+    if (!locked?.item && !fixture) return { code: "quote_item_required" } as const;
     // Signed acceptance fixtures also exercise the original shipping-only API.
     const quote = locked?.quote ?? await shippingQuote(db, shippingInput, now, fixture?.usRateCentsPerKg);
     if (!quote) return { code: "destination_unsupported" } as const;

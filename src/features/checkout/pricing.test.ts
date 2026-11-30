@@ -68,6 +68,7 @@ it("rejects a signed price when the submitted size differs", async () => {
 
 it("requires a priced quote for an ordinary guest", async () => {
   prepareOrder();
-  const quoteToken = lockQuote(shipping, quote);
-  await expect(placeOrder(session, { ...input, quoteToken })).resolves.toEqual({ code: "quote_invalid_or_expired" });
+  for (const quoteToken of [undefined, lockQuote(shipping, quote)]) {
+    await expect(placeOrder(session, { ...input, quoteToken })).resolves.toEqual({ code: "quote_item_required" });
+  }
 });

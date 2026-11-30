@@ -19,10 +19,15 @@ type Props = {
 const confirmationKeys = ["illustration", "rights", "taxes"] as const;
 const cartIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 
-function cartForEntry(previewId: string) {
-  // Persist before sending the request. Reload keeps the cart, while a new checkout entry gets a new one.
-  const pending = window.history.state?.indigoCheckoutCart;
+function pendingCartForEntry(previewId: string) {
+  const pending: { previewId?: unknown; id?: unknown } | undefined = window.history.state?.indigoCheckoutCart;
   if (pending?.previewId === previewId && typeof pending.id === "string" && cartIdPattern.test(pending.id)) return pending.id;
+}
+
+function cartForEntry(previewId: string) {
+  const pending = pendingCartForEntry(previewId);
+  if (pending) return pending;
+  // Persist before sending the request. Reload keeps the cart, while a new checkout entry gets a new one.
   const id = window.crypto.randomUUID();
   window.history.replaceState({ ...window.history.state, indigoCheckoutCart: { previewId, id } }, "");
   return id;
@@ -53,13 +58,27 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
   const expired = expiredKey === quoteKey;
 
   useEffect(() => {
-    if (!canOrder || !size || !/^[1-9]\d*$/.test(quantity) || Number(quantity) > 100) return;
+    if (!canOrder) return;
     const controller = new AbortController();
     const update = (value: QuoteState) => {
       if (!controller.signal.aborted) setState({ key: quoteKey, result: value });
     };
     async function fetchQuote() {
       try {
+        const pending = previewId && !fixtureCart ? pendingCartForEntry(previewId) : undefined;
+        if (pending) {
+          const response = await fetch("/api/orders?cartId=" + pending, { signal: controller.signal });
+          if (response.ok) {
+            const order: { id: string; region: RegionKey } = await response.json();
+            if (!controller.signal.aborted) router.replace("/" + order.region + "/orders/" + order.id);
+            return;
+          }
+          if (response.status !== 404) {
+            update({ status: "error" });
+            return;
+          }
+        }
+        if (!size || !/^[1-9]\d*$/.test(quantity) || Number(quantity) > 100) return;
         const response = await fetch("/api/shipping/quote?" + queryString, { signal: controller.signal });
         if (response.ok) update({ status: "ready", quote: await response.json(), received: Date.now() });
         else {
@@ -72,7 +91,7 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
     }
     void fetchQuote();
     return () => controller.abort();
-  }, [canOrder, size, quantity, queryString, quoteKey]);
+  }, [canOrder, fixtureCart, previewId, size, quantity, queryString, quoteKey, router]);
 
   useEffect(() => {
     if (result?.status !== "ready") return;
@@ -102,6 +121,7 @@ export function CheckoutForm({ region, canOrder, fixtureCart, previewId, default
       const data = await response.json();
       if (!response.ok) {
         if (data.code === "quote_invalid_or_expired") setExpiredKey(quoteKey);
+        else if (data.code === "quote_item_required") setSubmitError(t("reloadQuote"));
         else setSubmitError(data.code === "invalid_address" ? t("invalidAddress") : t("error"));
         return;
       }
