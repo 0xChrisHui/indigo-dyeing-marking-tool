@@ -19,7 +19,8 @@ export const seedInput = z.strictObject({ ...namespace, clock: z.iso.datetime(),
   region: regionKey.exclude(["cn"]).default("global"),
   orderAmount: z.int().min(1).max(1_000_000).default(2500), orderCount: z.int().min(1).max(2).default(1),
   stripeSigningValue: z.uuid().optional(), usdcUsdRate: z.number().min(0.1).max(10).optional(),
-  cryptoTransactions: z.array(fixtureSamples).max(9).default([]), refundTransaction: z.boolean().optional(),
+  cryptoTransactions: z.array(fixtureSamples).max(fixtureSamples.options.length).default([]),
+  refundTransaction: z.boolean().optional(),
 }) });
 export const cleanupInput = z.strictObject({ ...namespace, expiredOnly: z.boolean() });
 export const controlInput = z.strictObject({ clock: z.iso.datetime().optional(), runJobs: z.literal(reconcileType).optional(),
@@ -143,7 +144,8 @@ export async function state(run: RunIdentity) {
       join crypto_submissions s on s.tx_hash = r.submission_hash
       join crypto_quotes q on q.id = s.quote_id where q.order_id = any($1::uuid[])
     `, [claimed]);
-    return Object.fromEntries(Object.entries({ orders, payments, events, audits, outbox, orderEvents, exceptions, quotes, submissions, refunds })
+    const unmatched = await db.query("select tx_hash as hash from crypto_unmatched_transfers where acceptance_run = $1", [run.runId]);
+    return Object.fromEntries(Object.entries({ orders, payments, events, audits, outbox, orderEvents, exceptions, quotes, submissions, refunds, unmatched })
       .map(([key, result]) => [key, result.rows]));
   });
 }

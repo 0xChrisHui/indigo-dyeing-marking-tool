@@ -8,6 +8,7 @@ import { missing, privateJson } from "@/features/customize/http";
 import { normalizeAddress, validAddress } from "./address";
 import { placeholderAddress, readTransfer, rpcConfigured, type Transfer } from "./adapters/chain";
 import { attemptRow, chains, orderPrice, paymentMethod, presentQuote, quoteRow, uuid, type QuoteRow } from "./model";
+import { freezeMockTransfers } from "./mock-transfers";
 import { fixture, lockOrder, minute, settle, system, withDatabase } from "./store";
 import { matchesQuotedTransfer } from "./transfer-match";
 
@@ -53,8 +54,11 @@ export async function createQuote(order: Order, input: z.infer<typeof quoteInput
     const previous = await db.query("select * from crypto_quotes where order_id = $1 and expires_at >= $2 limit 1", [row.id, now]);
     if (previous.rows[0]) {
       const existing = quoteRow.parse(previous.rows[0]);
-      return existing.chain === chain && existing.refund_address === refund && existing.refund_method === input.method
-        ? privateJson(presentQuote(existing, now), 201) : problem("quote_already_active", 409);
+      if (existing.chain !== chain || existing.refund_address !== refund || existing.refund_method !== input.method) {
+        return problem("quote_already_active", 409);
+      }
+      if (config && row.acceptance_run) await freezeMockTransfers(db, row.acceptance_run, existing);
+      return privateJson(presentQuote(existing, now), 201);
     }
     const { asset, address } = testAssets[chain];
     const units = asset === "USDC" ? 1_000_000n : 100_000_000n;
@@ -90,7 +94,9 @@ export async function createQuote(order: Order, input: z.infer<typeof quoteInput
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *
     `, [row.id, chain, asset, address, refund, input.method, (base + tail).toString(), tail.toString(),
       now, expires, new Date(expires.getTime() + 7 * 24 * 60 * minute)]);
-    return privateJson(presentQuote(quoteRow.parse(result.rows[0]), now), 201);
+    const quote = quoteRow.parse(result.rows[0]);
+    if (config && row.acceptance_run) await freezeMockTransfers(db, row.acceptance_run, quote);
+    return privateJson(presentQuote(quote, now), 201);
   });
 }
 
@@ -121,22 +127,14 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
     validFrom: quote.valid_from.getTime(), expiresAt: quote.expires_at.getTime(), amountAtomic: amount, confirmations: spec.confirmations,
   };
   let transfer: Transfer | null;
-  const sample = config && Object.hasOwn(config.txs, hash) ? config.txs[hash] : undefined;
-  if (sample) {
-    const sender = "0x" + "1".padStart(40, "0");
-    transfer = { ...threshold, sender,
-      chain: sample === "wrong-chain" ? "bitcoin-testnet3" : quote.chain,
-      asset: sample === "wrong-asset" ? "BTC" : quote.asset,
-      contract: sample === "wrong-contract" ? sender : spec.contract,
-      address: sample === "wrong-recipient" ? sender : quote.receiving_address,
-      confirmations: sample === "low-confirmations" ? 0 : spec.confirmations,
-      blockTime: sample === "late" ? threshold.expiresAt + minute : threshold.validFrom,
-      amountAtomic: amount + (sample === "short" ? -1n : sample === "excess" ? 1n : 0n),
-    };
+  const mock = config?.transfers?.[hash];
+  if (config) {
+    if (!mock || (mock.quoteId && mock.quoteId !== quote.id)) return problem("unsupported_transaction");
+    transfer = { ...mock, amountAtomic: BigInt(mock.amountAtomic) };
   } else {
     const { mode } = await resolveAdapter("chain-verifier");
     try {
-      transfer = mode === "sandbox" && !config ? await readTransfer(quote.chain, hash, quote.receiving_address) : null;
+      transfer = mode === "sandbox" ? await readTransfer(quote.chain, hash, quote.receiving_address) : null;
     } catch {
       return problem("chain_unavailable", 503);
     }
@@ -164,7 +162,7 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
     const matched = !otherQuote.rowCount && matchesQuotedTransfer(threshold, transfer);
     // A public hash and invoice amount can match a quote without verifying who made the transfer.
     // Real exceptions therefore cannot authorize a refund to an address chosen on that quote.
-    if (!config && (!matched || outcome)) {
+    if (!mock?.quoteId && (!matched || outcome)) {
       await db.query(`
         insert into crypto_unmatched_transfers (chain, asset, tx_hash, amount_atomic, mined_at, received_at, acceptance_run)
         values ($1,$2,$3,$4,$5,$6,$7) on conflict (chain, tx_hash) do nothing

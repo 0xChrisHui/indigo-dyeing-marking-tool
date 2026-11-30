@@ -7,7 +7,7 @@ import { available, currentSession } from "@/features/checkout/session";
 import { system } from "@/features/checkout/store";
 import { withDatabase } from "@/lib/db/server";
 import { orderStatus } from "@/lib/contracts";
-import { currency, uuid } from "./model";
+import { atomic, chains, currency, uuid } from "./model";
 
 export { system, withDatabase };
 export const minute = 60_000;
@@ -49,8 +49,14 @@ export async function settle(db: PoolClient, attempt: {
 }
 
 export const fixtureSamples = z.enum([
-  "exact", "short", "excess", "late", "wrong-contract", "wrong-asset", "wrong-chain", "wrong-recipient", "low-confirmations",
+  "exact", "short", "excess", "late", "wrong-contract", "wrong-asset", "wrong-chain", "wrong-recipient", "low-confirmations", "unmatched",
+  "unproven-overpay",
 ]);
+export const fixtureTransfer = z.object({
+  quoteId: uuid.nullable(), chain: chains, asset: z.enum(["USDC", "BTC"]), contract: z.string().nullable(),
+  address: z.string(), sender: z.string().nullable(), confirmations: z.int().nonnegative(),
+  blockTime: z.int().positive(), amountAtomic: atomic,
+});
 export const fixtureData = z.object({
   clock: z.iso.datetime(),
   signingValue: z.uuid().optional(),
@@ -58,6 +64,7 @@ export const fixtureData = z.object({
   abortPayment: z.boolean().optional(),
   usdcUsdRate: z.number().positive().optional(),
   txs: z.record(z.string(), fixtureSamples),
+  transfers: z.record(z.string(), fixtureTransfer).optional(),
   refundHash: z.string().optional(),
 });
 
