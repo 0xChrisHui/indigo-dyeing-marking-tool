@@ -34,3 +34,11 @@
 - **原因：** 计划 4.8 要求区域页面 `hreflang` 互指、商品页有 Product JSON-LD，两个页面归 storefront，`seo-geo` 按规则不能改。`seo-geo` 板块因此无法让锁定用例 `reciprocal-alternates`、`product-jsonld` 通过，被判 needs-human。
 - **改动：** `src/features/storefront/seo.ts` 提供 `regionAlternates`（六区域互指，`x-default` 指向 Global 同路径）与 `productJsonLd`；区域首页和商品页输出对应的 `alternates` 与 JSON-LD 脚本。JSON-LD 转义 `<`，不含评分或评价。
 - **边界：** 图片用已批准样图，没有时回退到随仓库的示例图（相对路径）；站点正式域名确定后再换成绝对地址。`seo-geo` 的 sitemap 自己生成各区域备选，与这里的映射一致但各自维护。
+
+## 地区蓝染图库
+
+- 地区首页和商品列表页共用 `src/features/storefront/gallery.ts` 的十件展示品。素材组 `cn`、`us`、`ukeu`、`latam`、`me` 分别对应站点地区 `cn`、`us`、`eu`、`latam`、`me`。暂定 `global` 沿用 `us`。
+- 展示价暂定为人民币 100 元和 15 美元的基准价（按计划汇率约等于人民币 100 元）。图库和示例商品共用地区价格计算。
+- 50 张图片以 Sharp 转成 1200×675、质量 80 的 WebP，存放在 `public/gallery/`，共 3.88 MB。页面保留原尺寸比例，按列宽选择图片尺寸并懒加载。
+- 首页从首图下方通往现有定制预览入口。图库卡片只展示图片、编号和价格，下单接线及详情页留到 F2。
+- 图库功能用例在桌面和手机竖屏检查繁体切换，并在阿语首页和商品列表页补测手机横屏。

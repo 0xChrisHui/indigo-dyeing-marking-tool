@@ -1,6 +1,7 @@
 import type { RegionContext } from "@/lib/contracts";
 
-type PriceTier = { sizes: readonly string[]; usdCents: number; cnyCents?: number };
+type Price = { usdCents: number; cnyCents?: number };
+type PriceTier = Price & { sizes: readonly string[] };
 type Product = { slug: string; name: "scarf" | "shirt" | "bag"; tiers: readonly PriceTier[] };
 
 export const products: readonly Product[] = [
@@ -25,18 +26,20 @@ export function getProduct(slug: string) {
   return products.find((product) => product.slug === slug);
 }
 
-export function productPrices(product: Product, { regionKey, displayCurrency: currency, fx }: RegionContext) {
+export function priceForRegion({ usdCents, cnyCents }: Price, { regionKey, displayCurrency, fx }: RegionContext) {
+  if (regionKey === "cn" && cnyCents !== undefined) {
+    return { usdCents, source: "configured", amount: cnyCents } as const;
+  }
+  if (displayCurrency === "USD") return { usdCents, source: "base", amount: usdCents } as const;
+  const converted = usdCents * fx;
+  const amount = regionKey === "cn" ? Math.round(converted / 100) * 100 : Math.round(converted);
+  return { usdCents, source: "fx", amount } as const;
+}
+
+export function productPrices(product: Product, context: RegionContext) {
   return {
-    currency,
-    fx,
-    tiers: product.tiers.map(({ sizes, usdCents, cnyCents }) => {
-      if (regionKey === "cn" && cnyCents !== undefined) {
-        return { sizes, usdCents, source: "configured", amount: cnyCents } as const;
-      }
-      if (currency === "USD") return { sizes, usdCents, source: "base", amount: usdCents } as const;
-      const converted = usdCents * fx;
-      const amount = regionKey === "cn" ? Math.round(converted / 100) * 100 : Math.round(converted);
-      return { sizes, usdCents, source: "fx", amount } as const;
-    }),
+    currency: context.displayCurrency,
+    fx: context.fx,
+    tiers: product.tiers.map(({ sizes, ...price }) => ({ sizes, ...priceForRegion(price, context) })),
   };
 }
