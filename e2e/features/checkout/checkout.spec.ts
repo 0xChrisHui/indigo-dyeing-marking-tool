@@ -4,6 +4,26 @@ import { checkPage, pageErrors } from "../../support/assertions";
 
 const test = moduleTest("checkout");
 
+test("repeated checkout keeps one Mock confirmation and performs no external delivery", async ({ page, seed }) => {
+  const fixture = await seed();
+  await fixture.signIn(page.request, "buyer-a");
+  const data = {
+    cartId: fixture.id("cart"), previewId: fixture.id("preview"), country: "US", product: "scarf", size: "standard", quantity: 1,
+    confirmations: [true, true, true], email: "buyer@example.invalid",
+  };
+  const created = await page.request.post("/api/orders", { data });
+  expect(created.status()).toBe(201);
+  const repeated = await page.request.post("/api/orders", { data });
+  expect(repeated.status()).toBe(200);
+  expect(await repeated.json()).toEqual(await created.json());
+  const { emails } = await fixture.state<{ emails: { kind: string; lookupPath: string }[] }>();
+  expect(emails.map(({ kind }) => kind)).toEqual(["order_confirmation"]);
+  expect(emails[0]?.lookupPath.startsWith("/us/orders/lookup?token=")).toBe(true);
+  const health = await page.request.get("/api/health");
+  expect(health.ok()).toBe(true);
+  expect(await health.json()).toMatchObject({ modes: { email: "mock" }, realCalls: 0 });
+});
+
 test("locked shipping quote is bound to cart inputs, fixture ownership and time", async ({ page, seed }) => {
   const fixture = await seed();
   await fixture.signIn(page.request, "buyer-a");
