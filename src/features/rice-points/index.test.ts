@@ -1,6 +1,8 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { RiceMethod } from "./index";
 import { RiceOption } from "./method";
+
+vi.mock("./return-notice", () => ({}));
 
 it("offers Rice only in China, including when the payment page has no order", () => {
   const id = "11111111-1111-4111-8111-111111111111";

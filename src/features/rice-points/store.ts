@@ -178,6 +178,15 @@ export async function intentByProvider(id: string) {
   });
 }
 
+export function hasOpenIntent(orderId: string) {
+  return withDatabase(system, async (db) => {
+    const result = await db.query(
+      "select 1 from rice_intents where order_id=$1 and amount is not null and status in ('creating','pending') limit 1",
+      [orderId]);
+    return Boolean(result.rowCount);
+  });
+}
+
 export async function reconcile(id: string, scheduled = false) {
   const initial = await withDatabase(system, async (db) => {
     const { rows } = await db.query("select * from rice_intents where id = $1", [id]);
