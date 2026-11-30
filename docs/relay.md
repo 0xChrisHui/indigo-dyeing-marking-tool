@@ -55,4 +55,4 @@ acme.sh --config-home /etc/relay/acme --install-cert --ecc -d '<域名>' \
 
 - 主域健康端点实测 204 → 503 → 204。大陆 DNS 从香港中转回落到 Vercel，随后切回中转。境外解析一直指向 Vercel，恢复后 16 个健康探针均返回 204。
 - 中转请求头已按 `env.manifest.json` 核对。人工预览经中转的 `/api/ping` 返回 HTTP 200 和 `source=edge`。Semi 启动和回调接受通过校验的中转请求，首位管理员复登后进入后台。
-- 经香港中转打开 `/global/customize`，应用成功完成 10.28 MB 合成图上传，浏览器直传 Blob。大陆网络的大图上传仍待实测。`/cn` 阶段 A 仅开放样图。
+- 经香港中转打开 `/global/customize`，应用成功完成 10.28 MB 合成图上传，浏览器直传 Blob。维护者决定暂按 8～12 MB 上传可用推进，大陆网络实测留待后续。`/cn` 阶段 A 仅开放样图。

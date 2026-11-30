@@ -1329,10 +1329,10 @@
       "evidence": {
         "conclusion": "pending",
         "checked_at": "2026-11-29T07:47:53Z",
-        "summary": "Resend 发信子域已登记，四条 Route 53 记录公开可查，服务回读 verified 并已启用发送。"
+        "summary": "Resend 发信子域及四条 Route 53 记录已验证。CLI 测试邮件状态为 delivered，维护者确认收件。"
       },
-      "notes": "发信域已验证。首期邮件走 Mock，应用发信凭据与实际投递在邮件联调时验证，Vercel 凭据仅限 manual-test。",
-      "waiting_for": "应用发信凭据和实际投递。"
+      "notes": "发信域及 CLI 投递已验证。首期应用邮件走 Mock，发信凭据仅限 manual-test。",
+      "waiting_for": "应用发信链路联调。"
     },
     {
       "id": "s-08",
