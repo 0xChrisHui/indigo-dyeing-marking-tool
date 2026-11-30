@@ -55,3 +55,9 @@
 - **后续事项（不阻塞本次交付，需维护者决定）：**
   1. `/:region/how-it-works` 仍是地基占用的示例页（样图和商品查看器），"怎么定制"的说明内容尚未放进去。该入口同时被 content-library 使用，归属需要维护者定；锁定验收只要求页面能打开且有一级标题。
   2. sitemap 和 robots 的主机地址在构建时确定：Vercel 上取部署地址，本地取构建时的端口；正式域名确定后应改为受信任的站点地址配置，并在测试里单独断言。
+
+## S4 返修
+
+- `SEO_SITE_URL` 是供维护者决定启用的可选服务端配置。填写绝对 HTTP(S) 站点 origin，允许端口和末尾根斜杠。sitemap 的条目与语言备选、robots 的 sitemap 地址及说明页的 canonical 共用该值。
+- 缺失或格式无效时，沿用 Vercel 部署地址，再回退到本地端口。sitemap 和 robots 可继续在构建时缓存。启用时请在构建和运行环境中提供同一值。正式值和 `env.manifest.json` 的登记由维护者决定。
+- `/:region/how-it-works` 由地基示例页提供，content-library 的验收借该入口读取样图。入口归属待维护者决定。

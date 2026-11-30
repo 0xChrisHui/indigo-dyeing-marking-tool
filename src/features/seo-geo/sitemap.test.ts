@@ -1,8 +1,50 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 
 const entries = sitemap();
 const pathOf = (url: string) => new URL(url).pathname;
+
+afterEach(() => vi.unstubAllEnvs());
+
+it("uses the configured site address for sitemap entries, alternates and robots", () => {
+  const origin = "https://canonical.example.test:8443";
+  vi.stubEnv("SEO_SITE_URL", origin + "/");
+  vi.stubEnv("VERCEL_URL", "preview.example.test");
+
+  const urls = sitemap().flatMap(({ url, alternates }) => [url, ...Object.values(alternates?.languages ?? {})]);
+  expect(new Set(urls.map((url) => url && new URL(url).origin))).toEqual(new Set([origin]));
+  expect(robots().sitemap).toBe(origin + "/sitemap.xml");
+});
+
+it.each([
+  undefined,
+  "  ",
+  "canonical.example.test",
+  "https://user@canonical.example.test",
+  "https://@canonical.example.test",
+  "https://:@canonical.example.test",
+  "https://canonical.example.test/about",
+  "https://canonical.example.test/?source=preview",
+  "https://canonical.example.test/#home",
+  "https://canonical.example.test:invalid",
+  "ftp://canonical.example.test",
+])("uses the deployment fallback when the configured site is missing or invalid (%s)", (value) => {
+  vi.stubEnv("SEO_SITE_URL", value);
+  vi.stubEnv("VERCEL_URL", "preview.example.test");
+
+  expect(sitemap()[0]?.url).toBe("https://preview.example.test/eu");
+  expect(robots().sitemap).toBe("https://preview.example.test/sitemap.xml");
+});
+
+it("uses the local port when the site and deployment addresses are unset", () => {
+  vi.stubEnv("SEO_SITE_URL", undefined);
+  vi.stubEnv("VERCEL_URL", undefined);
+  vi.stubEnv("PORT", "4312");
+
+  expect(sitemap()[0]?.url).toBe("http://localhost:4312/eu");
+  expect(robots().sitemap).toBe("http://localhost:4312/sitemap.xml");
+});
 
 it("lists no Spanish or Arabic region page until their back translations are approved", () => {
   const paths = entries.map(({ url }) => pathOf(url));
