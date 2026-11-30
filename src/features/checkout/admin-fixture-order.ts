@@ -11,12 +11,13 @@ import { hongKong, mainland } from "./input";
 export const adminFixtureOrder = z.strictObject({
   parent: z.strictObject({ runId: z.string(), owner: z.string() }).refine((value) => Boolean(parseIdentity(value))),
   buyer: z.literal("buyer-b").optional(),
+  slot: z.literal(2).optional(),
   shipping: z.discriminatedUnion("destination", [
     z.strictObject({ destination: z.literal("mainland"), address: mainland }),
     z.strictObject({ destination: z.literal("hong-kong"), address: hongKong }),
   ]).optional(),
   media: z.strictObject({ upload: z.uuid(), preview: z.uuid() }).optional(),
-}).refine(({ buyer, media }) => !buyer || !media, "Only buyer A owns the derived customize upload.");
+}).refine(({ buyer, media, slot }) => !buyer || (!media && !slot), "Buyer B has one separate order without buyer A's media.");
 
 type Extension = z.infer<typeof adminFixtureOrder>;
 

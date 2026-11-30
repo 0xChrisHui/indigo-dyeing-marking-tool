@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { authorizeFixture } from "@/lib/acceptance/authorize";
+import { deriveRun } from "@/lib/acceptance/derive";
 import { identityFromHeaders, parseIdentity, purgeRun, registerRun, requireRun, type RunIdentity } from "@/lib/acceptance/runs";
 import { orderStatus, regionKey } from "@/lib/contracts";
 import { withDatabase } from "@/lib/db/server";
@@ -52,9 +53,12 @@ export async function seedRun(run: RunIdentity, data: z.infer<typeof seedInput>,
       clock: data.clock, cart: randomUUID(), preview: randomUUID(),
     });
     const stored = await readFixture(db, run.runId);
-    const { cart, preview } = stored ?? config;
+    const { cart: primaryCart, preview } = stored ?? config;
+    const cart = adminOrder?.slot ? deriveRun(run, "checkout-order-two").runId.slice(4) : primaryCart;
     const media = adminOrder?.media;
-    const ids: Record<string, string> = { cart, preview: media?.preview ?? preview };
+    const snapshot = media ? await adminFixturePreview(db, adminOrder.parent, media) : fixturePreview(preview, now);
+    if (!snapshot) return null;
+    const ids: Record<string, string> = { cart, preview: snapshot.previewId };
     if (orderState) {
       const existing = await db.query<{ id: string; preview_id: string }>(
         "select id, preview_id from orders where acceptance_run = $1 and owner_key = $2 and cart_id = $3",
@@ -65,8 +69,6 @@ export async function seedRun(run: RunIdentity, data: z.infer<typeof seedInput>,
         return seedResult({ ...ids, order: existing.rows[0].id });
       }
     }
-    const snapshot = media ? await adminFixturePreview(db, adminOrder.parent, media) : fixturePreview(preview, now);
-    if (!snapshot) return null;
     if (!stored) {
       await db.query("insert into order_events (acceptance_run, kind, at, detail) values ($1,'fixture',$2,$3)",
         [run.runId, now, config]);
@@ -77,7 +79,7 @@ export async function seedRun(run: RunIdentity, data: z.infer<typeof seedInput>,
       const quoteInput: QuoteInput = destination
         ? { region: "cn", country: destination === "mainland" ? "CN" : "HK", cnDestination: destination, category: "scarf", quantity: 1 }
         : { region: "us", country: "US", category: "scarf", quantity: 1 };
-      const rate = destination ? undefined : (stored ?? config).usRateCentsPerKg;
+      const rate = destination ? undefined : config.usRateCentsPerKg;
       const quote = await shippingQuote(db, quoteInput, now, rate);
       if (!quote) throw new Error("Synthetic shipping rate is unavailable.");
       const order = await insertOrder(db, {

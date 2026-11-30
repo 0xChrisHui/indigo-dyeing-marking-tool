@@ -127,6 +127,32 @@ describe("admin checkout seeds", () => {
     }));
   });
 
+  test("supports two independently seeded orders for the same buyer", async () => {
+    const saved = { cart: upload, preview, clock };
+    const original = mocks.query.getMockImplementation()!;
+    mocks.query.mockImplementation((sql, params) => sql.includes("select detail from order_events")
+      ? { rows: [{ detail: saved }] } : original(sql, params));
+    await seedRun(checkout, seedInput.parse(input()), request);
+    await seedRun(checkout, seedInput.parse(input({ ...extension, slot: 2 })), request);
+    await seedRun(checkout, seedInput.parse(input({ ...extension, slot: 2 })), request);
+    const carts = mocks.insertOrder.mock.calls.map(([, draft]) => draft.cartId);
+    expect(carts).toHaveLength(3);
+    expect(carts[0]).toBe(upload);
+    expect(carts[1]).not.toBe(carts[0]);
+    expect(carts[2]).toBe(carts[1]);
+  });
+
+  test("checks media ownership and pairing even when retrying a saved order", async () => {
+    const original = mocks.query.getMockImplementation()!;
+    mocks.query.mockImplementation((sql, params) => {
+      if (sql.includes("select id, preview_id from orders")) return { rows: [{ id: "order", preview_id: preview }] };
+      if (sql.includes("from previews")) return { rows: [] };
+      return original(sql, params);
+    });
+    expect(await seedRun(checkout, seedInput.parse(input()), request)).toBeNull();
+    expect(mocks.insertOrder).not.toHaveBeenCalled();
+  });
+
   test("preserves the default US quote and static sample", async () => {
     const data = { ...input(), input: { orderState: "paid", usRateCentsPerKg: 1800 } };
     await seedRun(checkout, seedInput.parse(data));
