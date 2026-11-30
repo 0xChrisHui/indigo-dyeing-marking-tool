@@ -8,9 +8,10 @@ import type { RegionKey } from "@/lib/contracts";
 import { AddressFields, control } from "./address-fields";
 import type { Quote } from "./input";
 import type { PriceOptions } from "./prices";
+import type { QuotedItem } from "./shipping";
 
 type Product = "scarf" | "t-shirt" | "tote";
-type QuoteState = { status: "unsupported" | "error" } | { status: "ready"; quote: Quote & { quoteToken: string }; received: number };
+type QuoteState = { status: "unsupported" | "error" } | { status: "ready"; quote: Quote & { item: QuotedItem; quoteToken: string }; received: number };
 type Props = {
   region: RegionKey; canOrder: boolean; cart: string; previewId?: string;
   defaultCountry: string; destinations: { code: string; label: string }[]; prices: PriceOptions;
@@ -32,7 +33,7 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const domestic = region === "cn";
-  const query = new URLSearchParams({ region, category: product, quantity, country: domestic ? cnDestination === "mainland" ? "CN" : "HK" : country });
+  const query = new URLSearchParams({ region, category: product, size, quantity, country: domestic ? cnDestination === "mainland" ? "CN" : "HK" : country });
   if (domestic) query.set("cnDestination", cnDestination);
   const queryString = query.toString();
   const quoteKey = queryString + ":" + refresh;
@@ -42,7 +43,7 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
   const expired = expiredKey === quoteKey;
 
   useEffect(() => {
-    if (!canOrder || !/^[1-9]\d*$/.test(quantity) || Number(quantity) > 100) return;
+    if (!canOrder || !size || !/^[1-9]\d*$/.test(quantity) || Number(quantity) > 100) return;
     const controller = new AbortController();
     const update = (value: QuoteState) => {
       if (!controller.signal.aborted) setState({ key: quoteKey, result: value });
@@ -51,14 +52,17 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
       try {
         const response = await fetch("/api/shipping/quote?" + queryString, { signal: controller.signal });
         if (response.ok) update({ status: "ready", quote: await response.json(), received: Date.now() });
-        else update({ status: response.status === 422 ? "unsupported" : "error" });
+        else {
+          const unsupported = response.status === 422 && (await response.json()).code === "destination_unsupported";
+          update({ status: unsupported ? "unsupported" : "error" });
+        }
       } catch {
         update({ status: "error" });
       }
     }
     void fetchQuote();
     return () => controller.abort();
-  }, [canOrder, quantity, queryString, quoteKey]);
+  }, [canOrder, size, quantity, queryString, quoteKey]);
 
   useEffect(() => {
     if (result?.status !== "ready") return;
@@ -98,11 +102,8 @@ export function CheckoutForm({ region, canOrder, cart, previewId, defaultCountry
     }
   }
 
-  const price = prices[product].find((item) => item.size === size);
   const formatPrice = new Intl.NumberFormat(locale, { style: "currency", currency: quote?.currency ?? "USD" });
-  const itemTotal = quote && price
-    ? Number(quantity) * (domestic ? price.cny ?? Math.round(price.usd * quote.fx / 100) * 100 : price.usd)
-    : undefined;
+  const itemTotal = quote ? Number(quantity) * (domestic ? quote.item.cny : quote.item.usd) : undefined;
   return (
     <form onSubmit={submit} className="card grid max-w-3xl gap-5 rounded-md">
       <p className="text-muted-foreground">{t("prices")}</p>

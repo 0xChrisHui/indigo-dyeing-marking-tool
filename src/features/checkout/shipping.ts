@@ -50,9 +50,12 @@ export async function shippingQuote(db: PoolClient, input: QuoteInput, now: Date
   });
 }
 
-const locked = z.object({ input: quoteInput, quote: quoteDetails, run: z.string().nullable() });
-export function lockQuote(input: QuoteInput, quote: Quote, run?: string) {
-  return signPayload("checkout.quote", { input, quote, run: run ?? null });
+const quotedItem = z.object({ size: z.string(), usd: z.int().nonnegative(), cny: z.int().nonnegative() });
+export type QuotedItem = z.infer<typeof quotedItem>;
+
+const locked = z.object({ input: quoteInput, quote: quoteDetails, run: z.string().nullable(), item: quotedItem.optional() });
+export function lockQuote(input: QuoteInput, quote: Quote, run?: string, item?: QuotedItem) {
+  return signPayload("checkout.quote", { input, quote, run: run ?? null, item });
 }
 
 export function readQuote(token: string, input: QuoteInput, now: Date, run?: string) {
@@ -61,7 +64,7 @@ export function readQuote(token: string, input: QuoteInput, now: Date, run?: str
   const saved = result.data;
   const keys = Object.keys(input) as (keyof QuoteInput)[];
   return saved.run === (run ?? null) && keys.every((key) => input[key] === saved.input[key]) &&
-    Date.parse(saved.quote.quotedAt) <= now.getTime() && Date.parse(saved.quote.expiresAt) > now.getTime() ? saved.quote : null;
+    Date.parse(saved.quote.quotedAt) <= now.getTime() && Date.parse(saved.quote.expiresAt) > now.getTime() ? { quote: saved.quote, item: saved.item } : null;
 }
 
 export async function destinationCountries(db: PoolClient) {

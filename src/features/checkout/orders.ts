@@ -85,10 +85,13 @@ export async function placeOrder(session: CheckoutSession & { owner: string }, i
     const fixture = await readFixture(db, run);
     if (run && !fixture) return { code: "preview_unavailable" } as const;
     const now = fixture ? new Date(fixture.clock) : new Date();
-    const quote = input.quoteToken
-      ? readQuote(input.quoteToken, shippingInput, now, run)
-      : await shippingQuote(db, shippingInput, now, fixture?.usRateCentsPerKg);
-    if (!quote) return { code: input.quoteToken ? "quote_invalid_or_expired" : "destination_unsupported" } as const;
+    const locked = input.quoteToken ? readQuote(input.quoteToken, shippingInput, now, run) : null;
+    if ((input.quoteToken && !locked) || (locked?.item && locked.item.size !== input.size) || (!locked?.item && !fixture)) {
+      return { code: "quote_invalid_or_expired" } as const;
+    }
+    // Signed acceptance fixtures also exercise the original shipping-only API.
+    const quote = locked?.quote ?? await shippingQuote(db, shippingInput, now, fixture?.usRateCentsPerKg);
+    if (!quote) return { code: "destination_unsupported" } as const;
 
     let address: object | undefined;
     if (quote.cnDestination) {
@@ -99,7 +102,7 @@ export async function placeOrder(session: CheckoutSession & { owner: string }, i
     const preview = fixture && owner === session.run?.owner && input.previewId === fixture.preview
       ? fixturePreview(fixture.preview, now) : actualPreview;
     if (!preview || (quote.region === "cn" && preview.source !== "sample")) return { code: "preview_unavailable" } as const;
-    const price = await itemPrice(db, input, quote.fx);
+    const price = locked?.item ?? await itemPrice(db, input, quote.fx);
     if (!price) return { code: "price_unavailable" } as const;
     const order = await insertOrder(db, {
       cartId: input.cartId, owner, run, email: input.email,
