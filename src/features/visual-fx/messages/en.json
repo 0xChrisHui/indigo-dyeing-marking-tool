@@ -1,1 +1,13 @@
-{}
+{
+  "dye": "Interactive indigo dye",
+  "view": "View in 3D",
+  "viewer": "3D product viewer",
+  "staticProduct": "Static product image",
+  "sample": "Example cloth and patterns",
+  "loading": "Loading the 3D preview…",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "pattern": "Pattern",
+  "plain": "Solid indigo",
+  "waves": "Waves"
+}

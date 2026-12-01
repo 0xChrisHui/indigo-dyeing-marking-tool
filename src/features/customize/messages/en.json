@@ -1,1 +1,27 @@
-{}
+{
+  "heading": "Customize your piece",
+  "intro": "See how your design could look in indigo.",
+  "source": "Your design",
+  "pick": "Pick a sample",
+  "upload": "Upload your image",
+  "guidance": "JPEG, PNG or WebP. Up to 15 MB.",
+  "create": "Create preview",
+  "result": "Indigo preview",
+  "empty": "Choose a design and create a preview to see it here.",
+  "description": "Preview (illustration only; every hand-dyed piece is unique)",
+  "order": "Continue to order",
+  "previewError": "We couldn't create your preview. Try again or pick a sample.",
+  "retry": "Try again",
+  "dailyLimit": "You've reached today's preview limit.",
+  "uncertain": "This image needs a manual check. We'll reply within 24 hours.",
+  "rejected": "This image couldn't be approved. Choose a sample or upload a different image.",
+  "heic": "Please upload a JPEG or PNG.",
+  "format": "Choose a valid JPEG, PNG or WebP image.",
+  "size": "Choose an image no larger than 15 MB.",
+  "limit": "Too many upload requests. Try again in a minute.",
+  "uploadError": "We couldn't upload your image. Try again or pick a sample.",
+  "uploading": "Uploading your image…",
+  "generating": "Creating your preview…",
+  "selected": "Image selected",
+  "samplesUnavailable": "No samples are available right now."
+}
