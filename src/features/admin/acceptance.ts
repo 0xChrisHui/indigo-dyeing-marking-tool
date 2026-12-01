@@ -59,10 +59,11 @@ export async function seedRun(request: Request, run: RunIdentity, data: z.infer<
   if (!fixtureAccess(request) || !derivedAccess(request)) return null;
   const expiry = new Date(data.expiresAt);
   await registerRun(moduleId, run, expiry);
+  const settings = input.matrix ? { "shipping:US": 1000 } : {};
   await withDatabase(system, (db) => db.query(`
-    insert into admin_fixture_runs (run_id, owner_key, origin, actor_id, clock, semi_subject)
-    values ($1,$2,$3,$4,$5,$6) on conflict (run_id) do nothing
-  `, [run.runId, run.owner, data.origin, actorId(run, "admin-actor"), data.clock, input.semiSubject ?? null]));
+    insert into admin_fixture_runs (run_id, owner_key, origin, actor_id, clock, semi_subject, settings)
+    values ($1,$2,$3,$4,$5,$6,$7) on conflict (run_id) do nothing
+  `, [run.runId, run.owner, data.origin, actorId(run, "admin-actor"), data.clock, input.semiSubject ?? null, settings]));
 
   const ids: Record<string, string> = { admin: actorId(run, "admin-actor") };
   if (input.lead || input.matrix) {
