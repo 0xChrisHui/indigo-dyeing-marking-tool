@@ -7,9 +7,9 @@ import { HeroFxSlot } from "@/features/visual-fx/slots";
 import { ConsultEntrySlot } from "@/features/storefront/slots";
 import type { RegionKey } from "@/lib/contracts";
 
-export function FoundationHome({ region }: { region: RegionKey }) {
+export function FoundationHome({ region }: { region?: RegionKey } = {}) {
   const t = useTranslations("foundation");
-  const copy = getLandingCopy(region);
+  const copy = region ? getLandingCopy(region) : undefined;
   return (
     <>
       <h1>{copy?.title ?? t("title")}</h1>

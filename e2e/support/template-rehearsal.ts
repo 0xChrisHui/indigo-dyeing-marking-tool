@@ -96,7 +96,7 @@ async function prepareDatabase(root: string, work: string, env: NodeJS.ProcessEn
     const migrations = (await readdir(join(root, "supabase/migrations"))).filter((name) => name.endsWith(".sql")).sort();
     expect(migrations.length).toBeGreaterThan(0);
     const files = [...migrations.map((name) => join(root, "supabase/migrations", name)), join(root, "supabase/seed.sql"),
-      join(root, "config/seed-shipping.sql")];
+      join(root, "config/seed-shipping.sql"), join(root, "config/seed-fixture-cleanup.sql")];
     await run(join(bin, "psql"), [...args, "--single-transaction", "--set=web_role=test_web", "--set=worker_role=test_worker",
       "--set=template_shipping_rates=" + shippingRates,
       "-c", "set role test_migrator; set search_path to business_test, pg_catalog",
