@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { useTranslations } from "next-intl";
+import { getRegionLabel } from "../../../config/site";
 import { Button } from "@/components/ui/button";
 import { regionKey, type Locale, type RegionContext } from "@/lib/contracts";
 
@@ -81,7 +82,7 @@ export function Navigation({ context }: { context: RegionContext }) {
             <label className="region-field">
               <span className="region-field-label">{t("regionField")}</span>
               <select name="region" aria-label={t("region")} value={region} onChange={(event) => setRegion(regionKey.parse(event.target.value))}>
-                {regionKey.options.map((key) => <option key={key} value={key}>{key.toUpperCase() + " · " + t("regions." + key)}</option>)}
+                {regionKey.options.map((key) => <option key={key} value={key}>{getRegionLabel(key, context.locale) ?? key.toUpperCase() + " · " + t("regions." + key)}</option>)}
               </select>
             </label>
             <label className="region-field">
