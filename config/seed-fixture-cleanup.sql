@@ -3,7 +3,7 @@ do $$
 declare
   table_name text;
 begin
-  if current_user <> 'test_migrator' or current_schema() <> 'business_test' or inet_server_addr() is not null then
+  if current_user <> 'test_migrator' or current_schema() is distinct from 'business_test' or inet_server_addr() is not null then
     raise exception 'Fixture cleanup requires the isolated local rehearsal schema and migrator';
   end if;
 

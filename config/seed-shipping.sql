@@ -5,6 +5,10 @@ do $$
 declare
   rate record;
 begin
+  if current_user <> 'test_migrator' or current_schema() is distinct from 'business_test' or inet_server_addr() is not null then
+    raise exception 'Shipping seed requires the isolated local rehearsal schema and migrator';
+  end if;
+
   for rate in
     select key as country, value::integer as cents
     from jsonb_each_text(current_setting('indigo.template_shipping_rates')::jsonb)
