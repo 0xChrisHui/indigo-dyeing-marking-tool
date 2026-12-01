@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { copyFile, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { maxTokenSeconds, mintToken } from "../../src/lib/acceptance/token";
 import { assertMockApplication } from "./assert-target";
 import { labels } from "./labels";
 
@@ -16,6 +17,24 @@ const product = "Synthetic Indigo Scarf";
 const regionLabel = "Synthetic Global";
 const sellingPoint = "Made in a synthetic workshop";
 const heroCopy = "Synthetic copy for template rehearsal";
+
+export function createRehearsalAuthorization(revision: string) {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519", {
+    publicKeyEncoding: { format: "der", type: "spki" },
+    privateKeyEncoding: { format: "der", type: "pkcs8" },
+  });
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    return {
+      verificationKey: publicKey.toString("base64"),
+      token: mintToken(privateKey.toString("base64"), {
+        modules: "*", sha: revision, iat: now, exp: now + maxTokenSeconds,
+      }),
+    };
+  } finally {
+    privateKey.fill(0);
+  }
+}
 
 async function availablePort() {
   const listener = createServer();
@@ -141,9 +160,11 @@ export async function rehearseTemplate(page: Page, info: TestInfo) {
     const databasePort = await availablePort();
     const databaseValue = randomUUID();
     stopDatabase = await prepareDatabase(copy, work, env, databasePort, databaseValue);
+    const { stdout: revision } = await run("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, env, timeout: 10_000 });
+    const authorization = createRehearsalAuthorization(revision.trim());
     const origin = "http://127.0.0.1:" + await availablePort();
     const appEnv = { ...env, NODE_ENV: "development" as const, DATABASE_URL: "postgresql://test_web:" + databaseValue + "@127.0.0.1:" +
-      databasePort + "/postgres", JOBS_SHARED_SECRET: randomUUID() };
+      databasePort + "/postgres", JOBS_SHARED_SECRET: randomUUID(), ACCEPTANCE_VERIFY_KEY: authorization.verificationKey };
     const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1",
       "--port", new URL(origin).port, "--webpack"], { cwd: copy, env: appEnv, stdio: "ignore" });
     const stopped = new Promise<void>((resolve) => {
@@ -171,7 +192,8 @@ export async function rehearseTemplate(page: Page, info: TestInfo) {
     const tiers = page.getByRole("table", { name: "Price tiers", exact: true });
     await expect(tiers.getByRole("cell", { name: "$37.00", exact: true })).toBeVisible();
     const result = await run("corepack", ["pnpm", "e2e", "--project", info.project.name, "--grep-invert", "template-final:config-copy"], {
-      cwd: copy, env: { ...env, BASE_URL: origin }, timeout: 720_000, maxBuffer: 4_000_000,
+      cwd: copy, env: { ...env, BASE_URL: origin, ACCEPTANCE_TOKEN: authorization.token, TMPDIR: work, TMP: work, TEMP: work },
+      timeout: 720_000, maxBuffer: 4_000_000,
     });
     const report = JSON.parse(await readFile(join(copy, "test-results/report.json"), "utf8"));
     expect(report.config.metadata.adapterMode).toBe("mock");
