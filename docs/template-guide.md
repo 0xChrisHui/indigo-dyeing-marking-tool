@@ -11,12 +11,21 @@
 
 ## 从空库启动本地 Mock 预览
 
-在有 Unix 套接字和 PostgreSQL 工具 `initdb`、`pg_ctl`、`psql` 的开发环境，从副本根目录打开 Bash。用同一个终端初始化空库和启动预览。
+在有 Unix 套接字和 PostgreSQL 工具 `initdb`、`pg_ctl`、`psql` 的开发环境，从副本根目录打开 Bash，执行下面整段命令。按 Ctrl+C 退出预览时会停止这次新建的数据库。
 
 ```bash
+(
 set -e
 umask 077
 MOCK_PG_SOCKET_DIR=$(mktemp -d)
+stop_mock() {
+  rm -f -- "$MOCK_PG_SOCKET_DIR/pg-auth"
+  if pg_ctl -D "$MOCK_PG_SOCKET_DIR/data" status >/dev/null 2>&1; then
+    pg_ctl -D "$MOCK_PG_SOCKET_DIR/data" -w stop -m fast
+  fi
+}
+trap stop_mock EXIT
+trap 'exit 130' INT
 MOCK_PG_PORT=$(node --input-type=module -e '
   import { createServer } from "node:net";
   const server = createServer().listen(0, "localhost", () => {
@@ -59,6 +68,5 @@ DATABASE_URL=$(MOCK_DB_PASSWORD="$mock_password" MOCK_DB_PORT="$MOCK_PG_PORT" no
 export DATABASE_URL
 unset mock_password
 TARGET_KIND=test corepack pnpm dev --hostname localhost
+)
 ```
-
-关闭预览后，用 `pg_ctl -D "$MOCK_PG_SOCKET_DIR/data" -w stop -m fast` 停止这次新建的数据库，并用 `unset DATABASE_URL` 清理终端变量。
