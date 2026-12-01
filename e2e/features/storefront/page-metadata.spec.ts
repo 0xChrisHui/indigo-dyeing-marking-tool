@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { getCatalogTiers } from "../../../config/site";
 import { open } from "../../support/acceptance";
 import { pageErrors } from "../../support/assertions";
 
@@ -42,6 +43,11 @@ test("keeps English fallback copy left to right on Arabic pages", async ({ page 
   const viewport = page.viewportSize();
   if (!viewport) throw new Error("Expected a configured viewport");
   const viewports = info.project.name === "mobile" ? [viewport, { width: 844, height: 390 }] : [viewport];
+  const [standard] = getCatalogTiers("scarf", "me");
+  const amount = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }).format(standard.usdCents / 100);
+  const priceName = new RegExp(`^\\p{Cf}*${amount.replace(".", "\\.")}\\s+US\\$\\p{Cf}*$`, "u");
   for (const size of viewports) {
     await page.setViewportSize(size);
     await open(page, "/me");
@@ -52,6 +58,9 @@ test("keeps English fallback copy left to right on Arabic pages", async ({ page 
     await expect(page.getByText("Explore made-to-order pieces", { exact: false }).locator("xpath=..")).toHaveAttribute("dir", "ltr");
     await open(page, "/me/products/sample-scarf");
     await expect(page.getByRole("article")).toHaveAttribute("dir", "ltr");
+    const price = page.getByRole("table", { name: "Price tiers" }).getByRole("cell", { name: priceName });
+    await expect(price).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await open(page, "/me/contact");
     await expect(page.getByRole("heading", { name: "Contact", level: 1 }).locator("xpath=..")).toHaveAttribute("dir", "ltr");
     await open(page, "/me/terms");
