@@ -7,5 +7,14 @@
   "apply": "Aplicar",
   "description": "Textiles teñidos a mano por encargo.",
   "hero": "Ejemplo de tela índigo",
-  "language": "Idioma"
+  "language": "Idioma",
+  "regionField": "Región",
+  "regions": {
+    "eu": "Europa",
+    "us": "Estados Unidos",
+    "latam": "Latinoamérica",
+    "me": "Oriente Medio",
+    "cn": "China",
+    "global": "Global"
+  }
 }

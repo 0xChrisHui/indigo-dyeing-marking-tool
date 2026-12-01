@@ -7,5 +7,14 @@
   "apply": "應用",
   "description": "手工染制，按需定製。",
   "hero": "示例藍染織物",
-  "language": "語言"
+  "language": "語言",
+  "regionField": "地區",
+  "regions": {
+    "eu": "歐洲",
+    "us": "美國",
+    "latam": "拉丁美洲",
+    "me": "中東",
+    "cn": "中國",
+    "global": "全球"
+  }
 }

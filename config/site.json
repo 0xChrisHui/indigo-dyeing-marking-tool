@@ -1,0 +1,29 @@
+{
+  "merchantName": "Indigo workshop",
+  "categories": [
+    { "id": "scarf", "label": "Indigo scarf" },
+    { "id": "shirt", "label": "Indigo T-shirt" },
+    { "id": "bag", "label": "Indigo canvas tote" }
+  ],
+  "prices": {
+    "scarf": {
+      "standard": { "sizes": ["55 × 55 cm"], "usdCents": 4000 },
+      "large": { "sizes": ["70 × 70 cm"], "usdCents": 4500, "cnyCents": 29900 }
+    },
+    "shirt": {
+      "standard": { "sizes": ["S", "M"], "usdCents": 4800 },
+      "large": { "sizes": ["L", "XL"], "usdCents": 5200 }
+    },
+    "bag": {
+      "standard": { "sizes": ["35 × 40 cm"], "usdCents": 3500 },
+      "large": { "sizes": ["40 × 45 cm"], "usdCents": 4000 }
+    }
+  },
+  "regions": {
+    "cn": { "prices": { "scarf": { "standard": { "usdCents": 4000 } } } },
+    "global": { "label": "GLOBAL · Global", "useMerchantCategoryLabels": true }
+  },
+  "sellingPoints": { "global": [] },
+  "shippingRates": { "US": 1000 },
+  "copy": { "global": { "heroDescription": "Hand-dyed textiles made to order." } }
+}
