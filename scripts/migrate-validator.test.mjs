@@ -10,6 +10,38 @@ describe("safeMigration", () => {
     expect(() => safeMigration("alter table orders add column note text;\n", later, "test")).not.toThrow();
   });
 
+  it.each(["test", "prod"])("accepts table SELECT revocations on orders for each business role in %s", (scope) => {
+    const source = 'REVOKE SELECT ON orders FROM :"web_role";\n' +
+      '-- the order worker keeps only the columns needed by its jobs;\n' +
+      'revoke select on orders from :"worker_role";\n' +
+      'grant select (id, status, is_test, acceptance_run) on orders to :"worker_role";\n';
+    expect(safeMigration(source, later, scope)).toBe(
+      `REVOKE SELECT ON orders FROM ${scope}_web;\n` +
+      '-- the order worker keeps only the columns needed by its jobs;\n' +
+      `revoke select on orders from ${scope}_worker;\n` +
+      `grant select (id, status, is_test, acceptance_run) on orders to ${scope}_worker;\n`,
+    );
+  });
+
+  it.each([
+    'revoke all on orders from :"worker_role";',
+    'revoke insert on orders from :"worker_role";',
+    'revoke update on orders from :"worker_role";',
+    'revoke delete on orders from :"worker_role";',
+    'revoke select (id) on orders from :"worker_role";',
+    'revoke select on orders from public;',
+    'revoke select on orders from :"other_role";',
+    'revoke select on orders from test_worker;',
+    'revoke select on order_items from :"worker_role";',
+    'revoke select on business_test.orders from :"worker_role";',
+    'revoke select on orders, order_items from :"worker_role";',
+    'revoke select on orders from :"worker_role", :"web_role";',
+    'revoke select on orders from :"worker_role" cascade;',
+    'revoke grant option for select on orders from :"worker_role";',
+  ])("rejects revocation outside the orders table SELECT contract: %s", (source) => {
+    expect(() => safeMigration(source, later, "test")).toThrow();
+  });
+
   it("refuses a bare carriage return, which PostgreSQL treats as the end of a line comment", () => {
     // The stripping regex sees one long comment; PostgreSQL would run the second statement.
     expect(() => safeMigration("create table a (id integer); --\rdrop table b;", later, "test")).toThrow(/LF line endings/);
