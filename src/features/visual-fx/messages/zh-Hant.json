@@ -1,1 +1,13 @@
-{}
+{
+  "dye": "互動藍染",
+  "view": "查看 3D",
+  "viewer": "商品 3D 查看器",
+  "staticProduct": "商品靜態圖片",
+  "sample": "示例布料與花色",
+  "loading": "正在加載 3D 預覽…",
+  "zoomIn": "放大",
+  "zoomOut": "縮小",
+  "pattern": "花色",
+  "plain": "純靛藍",
+  "waves": "波紋"
+}
