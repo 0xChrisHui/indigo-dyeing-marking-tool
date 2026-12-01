@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { readApprovedSamples } from "@/features/content-library/read";
 import { ProductViewerSlot } from "@/features/foundation/slots";
-import { getProduct, productPrices } from "@/features/storefront/catalog";
+import { getProduct, productLabel, productPrices } from "@/features/storefront/catalog";
 import { LegalLinks } from "@/features/storefront/links";
 import { pageMetadata } from "@/features/storefront/page-metadata";
 import { formatPrice } from "@/features/storefront/price";
@@ -18,9 +18,11 @@ const exampleImage = "/fixtures/content-library/rings-sample.jpg";
 
 export async function generateMetadata({ params }: Props) {
   const { region, slug } = await params;
-  const { t } = await storefrontRegion(region);
+  const { context, t } = await storefrontRegion(region);
   const product = getProduct(slug);
-  return product ? pageMetadata(region, { title: { text: t(product.name) }, alternatesPath: `/products/${product.slug}` }) : {};
+  return product ? pageMetadata(region, {
+    title: { text: productLabel(product.name, context.regionKey, t(product.name)) }, alternatesPath: `/products/${product.slug}`,
+  }) : {};
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -32,14 +34,15 @@ export default async function ProductPage({ params }: Props) {
     .find((design) => design.status === "approved" && design.regionKeys.includes(context.regionKey));
   const { currency, tiers } = productPrices(product, context);
   const priceLocale = context.locale === "ar" ? context.locale : language;
-  const structuredData = productJsonLd({ name: t(product.name), description: t("description"), image: sample?.imageRoute ?? exampleImage });
+  const name = productLabel(product.name, context.regionKey, t(product.name));
+  const structuredData = productJsonLd({ name, description: t("description"), image: sample?.imageRoute ?? exampleImage });
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(structuredData) }} />
       <article {...attrs} className="grid items-start gap-8 md:grid-cols-2">
         <section className="grid gap-3">
           <Link className="w-fit underline" href={`/${region}/products`}>{t("collection")}</Link>
-          <h1>{t(product.name)}</h1>
+          <h1>{name}</h1>
           <p>{t("concept")}</p>
           <p>{t("leadTime")}</p>
           <p>{t("duties")}</p>

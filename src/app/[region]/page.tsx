@@ -16,7 +16,7 @@ export default async function RegionHome({ params }: { params: Promise<{ region:
   const { regionKey } = context;
   return (
     <>
-      <FoundationHome />
+      <FoundationHome region={regionKey} />
       <Playground context={context} />
       <RegionGallery context={context} variant="showcase" />
       <section aria-labelledby="collection-title" {...attrs} className="showcase showcase-collection">
