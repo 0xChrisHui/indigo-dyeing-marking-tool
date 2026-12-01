@@ -166,10 +166,14 @@ export async function rehearseTemplate(page: Page, info: TestInfo) {
     const { stdout: revision } = await run("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, env, timeout: 10_000 });
     const authorization = createRehearsalAuthorization(revision.trim());
     const origin = "http://127.0.0.1:" + await availablePort();
-    const appEnv = { ...env, NODE_ENV: "development" as const, DATABASE_URL: "postgresql://test_web:" + databaseValue + "@127.0.0.1:" +
-      databasePort + "/postgres", JOBS_SHARED_SECRET: randomUUID(), ACCEPTANCE_VERIFY_KEY: authorization.verificationKey };
-    const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1",
-      "--port", new URL(origin).port, "--webpack"], { cwd: copy, env: appEnv, stdio: "ignore" });
+    const address = new URL(origin);
+    const appEnv = { ...env, NODE_ENV: "production" as const, PORT: address.port,
+      DATABASE_URL: `postgresql://test_web:${databaseValue}@${address.hostname}:${databasePort}/postgres`,
+      JOBS_SHARED_SECRET: randomUUID(), ACCEPTANCE_VERIFY_KEY: authorization.verificationKey };
+    const next = "node_modules/next/dist/bin/next";
+    await run(process.execPath, [next, "build", "--webpack"], { cwd: copy, env: appEnv, timeout: 240_000, maxBuffer: 4_000_000 });
+    const app = spawn(process.execPath, [next, "start", "--hostname", address.hostname, "--port", address.port],
+      { cwd: copy, env: appEnv, stdio: "ignore" });
     const stopped = new Promise<void>((resolve) => {
       app.on("error", () => resolve());
       app.on("close", () => resolve());
@@ -194,11 +198,15 @@ export async function rehearseTemplate(page: Page, info: TestInfo) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(product);
     const tiers = page.getByRole("table", { name: "Price tiers", exact: true });
     await expect(tiers.getByRole("cell", { name: "$37.00", exact: true })).toBeVisible();
-    const result = await run("corepack", ["pnpm", "e2e", "--project", info.project.name, "--grep-invert", "template-final:config-copy"], {
-      cwd: copy, env: { ...env, BASE_URL: origin, ACCEPTANCE_TOKEN: authorization.token, TMPDIR: work, TMP: work, TEMP: work },
+    const reportPath = join(work, "report.json");
+    const result = await run(process.execPath, ["node_modules/@playwright/test/cli.js", "test",
+      "--project", info.project.name, "--grep-invert", "template-final:config-copy", "--reporter=list,json",
+      "--output", join(work, "browser-artifacts")], {
+      cwd: copy, env: { ...env, BASE_URL: origin, ACCEPTANCE_TOKEN: authorization.token, PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
+        TMPDIR: work, TMP: work, TEMP: work },
       timeout: 720_000, maxBuffer: 4_000_000,
     });
-    const report = JSON.parse(await readFile(join(copy, "test-results/report.json"), "utf8"));
+    const report = JSON.parse(await readFile(reportPath, "utf8"));
     expect(report.config.metadata.adapterMode).toBe("mock");
     expect(report.stats).toMatchObject({ unexpected: 0, skipped: 0 });
     expect(report.stats.expected).toBeGreaterThan(2);
@@ -210,7 +218,7 @@ export async function rehearseTemplate(page: Page, info: TestInfo) {
       try {
         if (stopDatabase) await stopDatabase();
       } finally {
-        await rm(work, { recursive: true, force: true });
+        await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       }
     }
   }
