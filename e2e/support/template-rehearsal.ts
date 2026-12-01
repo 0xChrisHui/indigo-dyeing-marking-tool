@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { shippingRatesSeedInput } from "../../config/shipping-seed";
 import { maxTokenSeconds, mintToken } from "../../src/lib/acceptance/token";
 import { assertMockApplication } from "./assert-target";
 import { labels } from "./labels";
@@ -65,7 +66,7 @@ async function copySource(root: string, copy: string) {
   await symlink(join(root, "node_modules"), join(copy, "node_modules"), "dir");
 }
 
-async function prepareDatabase(root: string, work: string, env: NodeJS.ProcessEnv, port: number, databaseValue: string) {
+async function prepareDatabase(root: string, work: string, env: NodeJS.ProcessEnv, port: number, databaseValue: string, shippingRates: string) {
   const { stdout } = await run("pg_config", ["--bindir"], { timeout: 10_000 });
   const bin = stdout.trim();
   const data = join(work, "pg");
@@ -94,8 +95,10 @@ async function prepareDatabase(root: string, work: string, env: NodeJS.ProcessEn
     const { readdir } = await import("node:fs/promises");
     const migrations = (await readdir(join(root, "supabase/migrations"))).filter((name) => name.endsWith(".sql")).sort();
     expect(migrations.length).toBeGreaterThan(0);
-    const files = [...migrations.map((name) => join(root, "supabase/migrations", name)), join(root, "supabase/seed.sql")];
+    const files = [...migrations.map((name) => join(root, "supabase/migrations", name)), join(root, "supabase/seed.sql"),
+      join(root, "config/seed-shipping.sql")];
     await run(join(bin, "psql"), [...args, "--single-transaction", "--set=web_role=test_web", "--set=worker_role=test_worker",
+      "--set=template_shipping_rates=" + shippingRates,
       "-c", "set role test_migrator; set search_path to business_test, pg_catalog",
       ...files.flatMap((file) => ["-f", file])], { env: dbEnv, timeout: 90_000 });
     return stop;
@@ -159,7 +162,7 @@ export async function rehearseTemplate(page: Page, info: TestInfo) {
 
     const databasePort = await availablePort();
     const databaseValue = randomUUID();
-    stopDatabase = await prepareDatabase(copy, work, env, databasePort, databaseValue);
+    stopDatabase = await prepareDatabase(copy, work, env, databasePort, databaseValue, shippingRatesSeedInput(settings.shippingRates));
     const { stdout: revision } = await run("git", ["rev-parse", "--verify", "HEAD"], { cwd: root, env, timeout: 10_000 });
     const authorization = createRehearsalAuthorization(revision.trim());
     const origin = "http://127.0.0.1:" + await availablePort();
