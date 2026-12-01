@@ -1,5 +1,5 @@
 import type { Locale, RegionKey } from "../src/lib/contracts";
-import defaults from "./site.json";
+import defaults from "./site.json" with { type: "json" };
 
 type CategoryName = "scarf" | "shirt" | "bag";
 type TierName = "standard" | "large";
@@ -33,7 +33,7 @@ export function getCategoryLabel(category: CategoryName, region: RegionKey) {
   if (site.regions[region]?.useMerchantCategoryLabels) return site.categories.find(({ id }) => id === category)?.label;
 }
 
-export function getCatalogTiers(category: CategoryName, region?: RegionKey): readonly Tier[] {
+export function getCatalogTiers(category: CategoryName, region?: RegionKey): readonly [Tier, Tier] {
   const overrides = region === undefined ? undefined : site.regions[region]?.prices?.[category];
   const tiers = site.prices[category];
   return [{ ...tiers.standard, ...overrides?.standard }, { ...tiers.large, ...overrides?.large }];
