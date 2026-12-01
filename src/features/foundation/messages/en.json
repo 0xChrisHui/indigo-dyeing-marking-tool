@@ -7,5 +7,14 @@
   "apply": "Apply",
   "description": "Hand-dyed textiles made to order.",
   "hero": "Example indigo textile",
-  "language": "Language"
+  "language": "Language",
+  "regionField": "Region",
+  "regions": {
+    "eu": "Europe",
+    "us": "United States",
+    "latam": "Latin America",
+    "me": "Middle East",
+    "cn": "China",
+    "global": "Global"
+  }
 }

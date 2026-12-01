@@ -42,11 +42,29 @@ a { text-underline-offset: 0.2em; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
 header { border-block-end: 1px solid var(--border); background: var(--surface); }
-.navigation { max-inline-size: 72rem; margin-inline: auto; padding: 1rem; display: flex; flex-wrap: wrap; gap: 0.7rem 1.5rem; align-items: center; }
-.region-menu, .region-menu form { display: grid; gap: 0.5rem; }
-.region-menu summary { cursor: pointer; }
-.region-menu select, .button { min-block-size: 44px; padding-inline: 0.8rem; border: 1px solid var(--border); border-radius: 0.3rem; }
-.button { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.navigation { position: relative; max-inline-size: 72rem; margin-inline: auto; padding: 0.5rem 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; align-items: center; }
+.navigation > a { display: inline-flex; align-items: center; min-block-size: 44px; }
+.region-menu { position: relative; }
+.region-menu summary { display: inline-flex; align-items: center; gap: 0.6rem; min-block-size: 44px; padding-inline: 0.9rem; border: 1px solid var(--border); border-radius: 9999px; background: var(--surface); color: var(--foreground); cursor: pointer; list-style: none; user-select: none; }
+.region-menu summary::-webkit-details-marker { display: none; }
+.region-menu summary:hover, .region-menu[open] summary { background: var(--muted); }
+.region-menu-text { display: grid; line-height: 1.2; }
+.region-menu-caption { font-size: 0.75rem; color: var(--muted-foreground); }
+.region-menu-value { font-size: 0.9rem; font-weight: 600; }
+.region-menu-icon { flex: none; inline-size: 1.15rem; block-size: 1.15rem; }
+.region-menu-chevron { flex: none; inline-size: 0.75rem; block-size: 0.5rem; transition: transform 0.2s ease; }
+.region-menu[open] .region-menu-chevron { transform: rotate(180deg); }
+.region-panel { position: absolute; inset-block-start: calc(100% + 0.9rem); inset-inline-start: 0; z-index: 50; box-sizing: border-box; inline-size: 19rem; max-inline-size: calc(100vw - 2rem); display: grid; gap: 0.9rem; padding: 1rem; background: var(--surface); border: 1px solid color-mix(in srgb, var(--border) 55%, transparent); border-radius: 0.9rem; box-shadow: 0 0.75rem 2rem -0.5rem color-mix(in srgb, var(--foreground) 28%, transparent); animation: region-panel-in 0.16s ease-out; }
+.region-panel .button { inline-size: 100%; }
+.region-field { position: relative; display: grid; gap: 0.35rem; }
+.region-field-label { font-size: 0.8rem; color: var(--muted-foreground); }
+.region-field select { appearance: none; inline-size: 100%; min-block-size: 44px; padding-block: 0; padding-inline: 0.8rem 2.4rem; border: 1px solid var(--border); border-radius: 0.6rem; background: var(--surface); color: var(--foreground); font: inherit; cursor: pointer; text-overflow: ellipsis; }
+.region-field select:hover { background: var(--muted); }
+.region-field::after { content: ""; position: absolute; inset-inline-end: 0.9rem; inset-block-end: calc(22px - 0.25rem); inline-size: 0.75rem; block-size: 0.5rem; background: var(--muted-foreground); pointer-events: none; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+@keyframes region-panel-in { from { opacity: 0; transform: translateY(-0.25rem); } }
+@media (prefers-reduced-motion: reduce) { .region-panel { animation: none; } .region-menu-chevron { transition: none; } }
+@media (max-width: 48rem) { .region-menu { position: static; } .region-panel { inset-block-start: calc(100% + 0.4rem); inset-inline: 1rem; inline-size: auto; max-inline-size: none; } }
+.button { min-block-size: 44px; padding-inline: 0.8rem; border: 1px solid var(--border); border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .button-primary { background: var(--primary); color: var(--primary-foreground); }
 .button-outline { background: var(--surface); color: var(--foreground); }
 .hero-image { inline-size: 100%; block-size: auto; margin-block: 1.5rem; border-radius: 0.4rem; }
