@@ -39,7 +39,7 @@ checkout PR #79 已合入 `integration`（`cecbdac3c94468618ddc8bcf6ae714ecfea43
 
 ## 登记第一个管理员（2026-11-30）
 
-- 未登记的真实 Semi 登录被拒绝时，审计 `admin_activity` 的 `subject_id` 记下该次登录的提供方 `sub`，维护者据此手动登记（`profiles` 加一行、`profile_identities` 加一行，`auth_provider` 取 `SEMI_ISSUER` 的值）。仍然不按邮箱、手机号自动合并，也不存在邀请或自动认领。
+- 未登记的真实 Semi 登录被拒绝时，审计 `admin_activity` 的 `subject_id` 记下该次登录的提供方 `sub`，维护者据此手动登记（`profiles` 加一行、`profile_identities` 加一行，`auth_provider` 取 `SEMI_ISSUER` 的值）。普通登录仍按发行者和主体匹配身份。
 - 假 Semi（验收）路径不记录该字段，锁定用例不变。`sub` 是标识符，不是密钥或令牌。
 - Semi 文档说明 `sub` 可能是字符串或安全整数，身份以 `(issuer, sub)` 的字符串形式为准。之前的实现只接受字符串，整数 `sub` 会让所有真实登录都按交换失败被拒；现在字符串去首尾空白、安全整数转字符串，其余拒绝（`subject.ts`，带单元测试）。访问令牌的格式检查放宽为可打印 ASCII，不再限制字符集。
 - 文档要求授权跳转用 303，我们的 `/auth/semi/start` 仍返回 302，因为锁定用例断言 302；对 GET 到 GET 的跳转两者效果相同。
@@ -56,3 +56,9 @@ node --env-file /private/test-admin.env src/features/admin/tools/bootstrap-first
 ```
 
 - 工具在同一事务中检查现有管理员和身份、写入绑定并记录 `semi_first_admin_bound`。完成后用该 Semi 账号重新登录，在后台核对角色。发现过期事件时重新登录生成新证据。已有管理员或相同身份时交由维护者核查。
+
+## Semi 邀请
+
+- 已登录的管理员可在后台选择管理员或师傅，连续生成独立邀请，也可按编号撤销有效邀请。链接生成时展示一次，有效期 48 小时。后台保留状态和操作审计。
+- 邀请令牌放在链接片段中，由受邀页提交到同源服务器。数据库保存哈希，授权状态保存邀请编号。回调验证现有的浏览器绑定、一次性 state 和 PKCE，再在同一事务兑换邀请、建立身份和轮换会话。已登记或已停用的身份保留原有绑定。
+- 使用由可信迁移流程生成的数据库类型。接入真实 Semi 需要先应用该迁移，再由维护者在 `manual-test` 窗口验证。

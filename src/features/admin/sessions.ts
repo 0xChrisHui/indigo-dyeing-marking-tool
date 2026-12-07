@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { authorizeFixture } from "@/lib/acceptance/authorize";
 import type { AdminIdentity } from "@/lib/adapters/admin-auth";
@@ -62,7 +63,7 @@ export function cookieOptions(maxAge: number) {
   return { path: "/", httpOnly: true, secure: secureCookies, sameSite: "lax" as const, maxAge };
 }
 
-export async function issueSession(identity: AdminIdentity | null, options: {
+export async function issueSession<T extends AdminIdentity | null>(identity: T | ((db: PoolClient) => Promise<T>), options: {
   run?: string; provider?: string; subject?: string; browser?: string;
 }) {
   const jar = await cookies();
@@ -71,8 +72,9 @@ export async function issueSession(identity: AdminIdentity | null, options: {
   const browser = options.browser ? hash(options.browser) : null;
   const maxAge = options.run ? 3600 : lifetime;
   if (!options.run && !options.browser) throw new Error("A real session requires a bound browser.");
-  await withDatabase(system, async (db) => {
+  const signedIn = await withDatabase(system, async (db) => {
     if (browser) await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["admin:browser:" + browser]);
+    const staff = typeof identity === "function" ? await identity(db) : identity;
     await db.query(`
       update sessions set revoked_at = now()
       where revoked_at is null and (token_hash = $1 or browser_hash = $2)
@@ -80,9 +82,11 @@ export async function issueSession(identity: AdminIdentity | null, options: {
     await db.query(`
       insert into sessions (token_hash, actor_id, access_kind, provider, subject, run_id, browser_hash, expires_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8)
-    `, [hash(token), identity?.id ?? null, identity?.role ?? null, options.provider ?? null,
+    `, [hash(token), staff?.id ?? null, staff?.role ?? null, options.provider ?? null,
       options.subject ?? null, options.run ?? null, browser, new Date(Date.now() + maxAge * 1000)]);
+    return staff;
   });
   if (!options.run && options.browser) jar.set(browserCookie, options.browser, cookieOptions(maxAge));
   jar.set(cookie, token, cookieOptions(maxAge));
+  return signedIn;
 }
