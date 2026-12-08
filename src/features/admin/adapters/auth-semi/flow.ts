@@ -8,6 +8,8 @@ import type { AdminIdentity } from "@/lib/adapters/admin-auth";
 import { withDatabase } from "@/lib/db/server";
 import { trustedRelay } from "@/lib/routing";
 import { sameOrigin } from "@/features/customize/http";
+import type { Staff } from "../../access";
+import { findInvitation, InvitationUnavailable, redeemInvitation } from "../../invitations";
 import { activity, findFixture, system } from "../../model";
 import { browserCookie, challenge, cookie, cookieOptions, hash, issueSession, localSession, mint, opaque } from "../../sessions";
 import { normalizeSubject } from "./subject";
@@ -43,6 +45,11 @@ export function config() {
   const secret = process.env.SEMI_CLIENT_SECRET;
   if (!issuer || !provider || !frontend || !callback || callback.pathname !== callbackPath || !redirect || !client || !secret) return null;
   return { issuer, provider, frontend, redirect, callback, client, secret };
+}
+
+export function invitationOrigin(staff: Staff) {
+  if (staff.fixture) return staff.fixture.semi_subject ? staff.fixture.origin : undefined;
+  return config()?.callback.origin;
 }
 
 function matchesRealOrigin(request: Request, publicOrigin: string) {
@@ -92,7 +99,7 @@ export function callbackParameters(params: URLSearchParams) {
 
 function callbackUri(origin: string) { return new URL(callbackPath, origin).href; }
 
-export async function begin(request?: Request) {
+export async function begin(request?: Request, inviteToken?: string) {
   const access = await mode(request);
   const jar = await cookies();
   const previous = opaque.safeParse(jar.get(browserCookie)?.value).data;
@@ -102,6 +109,9 @@ export async function begin(request?: Request) {
   const expiry = new Date(access.now.getTime() + lifetime * 1000);
   const isMock = access.kind === "fixture";
   if (isMock && !request) throw new SemiRejection(404);
+  const inviteId = inviteToken
+    ? await findInvitation(inviteToken, isMock ? access.run : null, isMock ? access.now : null)
+    : null;
   const origin = isMock ? access.fixture.origin : "";
   const authorize = isMock ? new URL(acceptancePath + "/semi/authorize", origin) : new URL("/oauth/authorize", access.real.frontend);
   authorize.search = new URLSearchParams({
@@ -110,9 +120,9 @@ export async function begin(request?: Request) {
     scope: "openid profile", state, code_challenge: challenge(verifier), code_challenge_method: "S256",
   }).toString();
   await withDatabase(system, (db) => db.query(`
-    insert into auth_login_states (state_hash, browser_hash, verifier, run_id, expires_at)
-    values ($1,$2,$3,$4,$5)
-  `, [hash(state), hash(bound), verifier, isMock ? access.run : null, expiry]));
+    insert into auth_login_states (state_hash, browser_hash, verifier, run_id, expires_at, semi_invite_id)
+    values ($1,$2,$3,$4,$5,$6)
+  `, [hash(state), hash(bound), verifier, isMock ? access.run : null, expiry, inviteId]));
   const signedIn = !isMock && previous && await localSession(jar.get(cookie)?.value, request);
   if (!signedIn) jar.set(browserCookie, bound, cookieOptions(lifetime));
   return authorize;
@@ -186,10 +196,11 @@ export async function complete(request: Request): Promise<AdminIdentity> {
     update auth_login_states set consumed_at = $4
     where state_hash = $1 and browser_hash = $2 and run_id is not distinct from $3::text
       and consumed_at is null and expires_at > $4
-    returning verifier
+    returning verifier, semi_invite_id
   `, [hash(state), hash(browser), run ?? null, access.now]));
   const verifier = opaque.safeParse(consumed.rows[0]?.verifier).data;
   if (!verifier) throw new SemiRejection(400);
+  const inviteId = z.uuid().nullable().parse(consumed.rows[0]?.semi_invite_id);
 
   let identity: AdminIdentity | null = null;
   let realSubject: string | undefined;
@@ -208,13 +219,24 @@ export async function complete(request: Request): Promise<AdminIdentity> {
       if (access.fixture.semi_subject === "registered") identity = { id: access.fixture.actor_id, role: "admin" };
     } else {
       realSubject = await subjectFromReal(access.real, code, verifier);
-      identity = await registered(access.real.provider, realSubject);
+      if (!inviteId) identity = await registered(access.real.provider, realSubject);
     }
   } catch {
     await withDatabase(system, (db) => activity(db, {
       run, kind: "semi_exchange_rejected", at: access.now, reason: isMock ? access.fixture.semi_fault ?? "invalid-code" : "exchange-failed",
     }));
     throw new SemiRejection(400);
+  }
+  if (inviteId) {
+    if (isMock) {
+      if (identity) throw new InvitationUnavailable();
+      return issueSession((db) => redeemInvitation(db, inviteId, { run: access.run, time: access.now }), {
+        run, browser, provider: "fixture-semi", subject: "unregistered",
+      });
+    }
+    if (!realSubject) throw new SemiRejection(400);
+    const proof = { provider: access.real.provider, subject: realSubject };
+    return issueSession((db) => redeemInvitation(db, inviteId, proof), { ...proof, browser });
   }
   if (!identity) {
     // Real logins keep the provider subject so the maintainer can register it by hand; fixture runs record nothing extra.
@@ -233,6 +255,11 @@ export function semiRedirect(location: URL | string, status: 302 | 303) {
 }
 
 export function semiError(error: unknown) {
+  if (error instanceof InvitationUnavailable) {
+    return new Response(error.message, {
+      status: 403, headers: { ...safeHeaders, "Content-Type": "text/plain; charset=utf-8" },
+    });
+  }
   const status = error instanceof SemiRejection ? error.status : 400;
   const text = status === 403 ? "This account is not allowed." : "Semi login could not be completed.";
   return new Response(text, { status, headers: { ...safeHeaders, "Content-Type": "text/plain; charset=utf-8" } });
