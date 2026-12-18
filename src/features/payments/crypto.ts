@@ -195,7 +195,7 @@ export async function submitCrypto(order: Order, data: NonNullable<Awaited<Retur
       values ($1,'crypto',$2,$3,$4,'pending',$5)
       on conflict (order_id) do update set method = excluded.method, amount = excluded.amount, currency = excluded.currency,
         status = excluded.status, created_at = excluded.created_at, reservation_id = excluded.reservation_id,
-        provider_id = excluded.provider_id, stripe_idempotency_key = null, checkout_url = null, exception_code = null
+        provider_id = excluded.provider_id, stripe_idempotency_key = null, stripe_return_origin = null, checkout_url = null, exception_code = null
       returning *
     `, [row.id, hash, price.amount, price.currency, now]);
     await db.query(`

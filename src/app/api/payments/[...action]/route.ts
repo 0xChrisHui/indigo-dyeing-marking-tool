@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: Context) {
       if (!target.success) return invalid();
       const order = await buyerOrder(target.data.orderId, request);
       if (!order) return missing();
-      if (action === "stripe/intents") return await startCard(order);
+      if (action === "stripe/intents") return await startCard(order, request);
       const input = quoteInput.safeParse(body);
       return input.success ? await createQuote(order, input.data) : invalid();
     }
