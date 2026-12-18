@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { requireStaff } from "@/features/admin/access";
 import { alertsFor } from "@/features/admin/alerts";
+import { invitationOrigin } from "@/features/admin/adapters/auth-semi/flow";
 import { Workspace } from "@/features/admin/components/layout";
+import { SemiInvitations } from "@/features/admin/components/semi-invitations";
+import { listInvitations } from "@/features/admin/invitations";
 import { AdminHomeBlocksSlot } from "@/features/foundation/slots";
 
 export default async function AdminHome() {
-  const alerts = await alertsFor(await requireStaff());
+  const staff = await requireStaff();
+  const [alerts, invitations] = await Promise.all([
+    alertsFor(staff),
+    staff.role === "admin" && invitationOrigin(staff) ? listInvitations(staff) : null,
+  ]);
   return <Workspace title="Administration">
     <AdminHomeBlocksSlot />
     <section aria-label="Order alerts" className="space-y-2">
@@ -15,5 +22,6 @@ export default async function AdminHome() {
           <Link href={"/admin/orders/" + orderId} className="underline">{orderId}</Link> · Payment awaits confirmation
         </li>)}</ul>}
     </section>
+    {invitations && <SemiInvitations invitations={invitations} />}
   </Workspace>;
 }
