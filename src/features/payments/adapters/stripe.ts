@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import type { Adapters, Intent } from "@/lib/adapters/types";
 import { regionKey, type RegionKey } from "@/lib/contracts";
 import { trackExternalCall } from "@/lib/adapters/resolver";
+import { stripeReturnUrl } from "../return-origin";
 
 type IntentInput = Parameters<Adapters["payments-intl"]["createIntent"]>[0];
 type SandboxIntent = Intent & {
@@ -39,16 +40,11 @@ function intent(session: Stripe.Checkout.Session): SandboxIntent {
 }
 
 export const stripeSandbox = {
-  async createIntent(input: IntentInput & { region?: RegionKey; reservationId?: string }): Promise<SandboxIntent> {
-    const hostname = process.env.VERCEL_URL;
+  async createIntent(input: IntentInput & { region?: RegionKey; reservationId?: string; returnOrigin?: string | null }): Promise<SandboxIntent> {
     const reservationId = input.reservationId;
     if (!reservationId) throw new Error("Reserve the local attempt before creating checkout.");
-    if (!hostname || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.vercel\.app$/.test(hostname)) {
-      throw new Error("Stripe Checkout requires the manual test deployment hostname.");
-    }
     const region = regionKey.safeParse(input.region).data ?? (input.currency === "CNY" ? "cn" : "global");
-    const returnUrl = new URL("/" + region + "/pay", "https://" + hostname);
-    returnUrl.searchParams.set("orderId", input.orderId);
+    const returnUrl = stripeReturnUrl(region, input.orderId, input.returnOrigin);
     const session = await trackExternalCall(() => client().checkout.sessions.create({
       mode: "payment",
       allowed_payment_method_types: ["card"],
