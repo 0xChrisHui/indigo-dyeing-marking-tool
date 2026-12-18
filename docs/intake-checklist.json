@@ -409,14 +409,13 @@
         "expect": "页面可打开且上传结果已记录"
       },
       "verify_step": "E3",
-      "status": "pending",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-29T07:19:21Z",
-        "summary": "用户确认大陆 /cn 经中转可用。实付 1 DEMO 后浏览器携订单号返回已登录的占位应用，匿名访问遇到部署保护。"
+        "conclusion": "pass",
+        "checked_at": "2026-12-18T11:22:19Z",
+        "summary": "维护者确认大陆大图上传通过。师傅 Semi 登录通过。稻米 DEMO 回跳验收取消。"
       },
-      "notes": "/cn 联调前",
-      "waiting_for": "应用的 8～12 MB 上传、匿名稻米回跳和 Semi 登录实测。"
+      "notes": "2026-12-18 收到维护者回报。实际测试时间和修订号未随回报提供。"
     },
     {
       "id": "w-14",
@@ -1488,7 +1487,7 @@
         "checked_at": "2026-11-30T06:43:28Z",
         "summary": "10 DEMO 建单和查单已通过。按维护者决定以 1 DEMO 完成支付和回跳，稻米查单与应用订单状态、交易编号一致，应用订单标为已付款的内测订单。建单与查单均缺可选的 payee_account_id。"
       },
-      "notes": "测试配置仅用于本机和 manual-test。返回地址保持主域 HTTPS 的 /rice/return。自动预览使用 Mock。"
+      "notes": "测试配置仅用于本机和 manual-test。返回地址保持主域 HTTPS 的 /rice/return。自动预览使用 Mock。 2026-12-18 维护者决定无需接入 DEMO，本次人工复验取消。既往验收结果保留。"
     },
     {
       "id": "s-12",
@@ -1527,13 +1526,13 @@
         "expect": "两人都能进入后台且未登记账号被拒绝"
       },
       "verify_step": "E3",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-30T06:43:28Z",
-        "summary": "通过香港中转完成真实 Semi 授权、首位管理员绑定和后台登录，回读真实管理员会话。师傅账号登录待验证。"
+        "conclusion": "pass",
+        "checked_at": "2026-12-18T11:22:19Z",
+        "summary": "维护者确认师傅 Semi 登录通过。管理员此前已验收。未登记主体拒绝由锁定用例覆盖。"
       },
-      "notes": "仅 manual-test Preview。首位管理员通过受保护的一次性工具绑定，并记录审计。"
+      "notes": "仅 manual-test Preview。首位管理员通过受保护的一次性工具绑定，并记录审计。 2026-12-18 收到师傅登录通过回报。实际测试时间和修订号未随回报提供。"
     },
     {
       "id": "m-01",

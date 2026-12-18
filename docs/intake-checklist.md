@@ -26,7 +26,7 @@
 | W-10 | 商品 3D 模型（可选） | 有方巾/T 恤/帆布袋的 GLB 或多角度实拍就提供；没有则用 CC0 通用模型做原型 | — | — | — | — | — | `manual-check`；`visual-fx` 之前 | 未开始 |
 | W-11 | 生图厂商对比（人工窗口） | 同样 10 个提示词（含 meme 衍生类）在 2～3 家各出一轮，你选一家 | — | — | — | — | 各家测试额度 | `manual-check`；`content-library` 之前 | 未开始 |
 | W-12 | `/cn` 国内运费：**每单一口价 20 元**（你已确认，与重量无关，全国统一，**含香港，费用不变**）；快递公司与实际承运 | 确认实际发货用的快递公司，用于后台"快递公司"选项 | — | — | — | — | — | `manual-check`；E2 前 | 已发起 |
-| W-13 | 国内访问实测（经中转） | 在中转搭好后，让大陆朋友经中转域名实测：打开 `/cn`、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 plan 14.6 降级 | — | — | — | — | — | `http-status`（朋友实测）；`/cn` 联调前 | 用户确认大陆经中转打开 /cn。实付 1 DEMO 后在 Vercel 登录态返回占位应用，匿名访问遇到部署保护。待验实际上传、匿名回跳及 Semi 登录 |
+| W-13 | 国内访问实测（经中转） | 在中转搭好后，让大陆朋友经中转域名实测：打开 `/cn`、8～12 MB 上传、稻米跳转与跳回、Semi 登录；上传不通就按 plan 14.6 降级 | — | — | — | — | — | `http-status`（朋友实测）；`/cn` 联调前 | 用户确认大陆经中转打开 /cn。实付 1 DEMO 后在 Vercel 登录态返回占位应用，匿名访问遇到部署保护。待验实际上传、匿名回跳及 Semi 登录 2026-12-18 维护者确认大陆大图上传和师傅 Semi 登录通过。稻米 DEMO 回跳取消。实测时间及修订号未回传。 |
 | W-14 | **工程素材入库**（首页大图、预览测试用 10 张图、样图库占位图、CC0 3D 模型与纹理、阿拉伯语 RTL 规则） | 选素材放进仓库并逐个核对许可证。**`reference/` 只在你本机，服务器上的 worker 看不到**；`prompts/P-hero-image.md` 使用 Codex 内置生图制作示例图；**meme 素材不进仓库** | — | — | — | — | — | `manual-check`；E1 之前 | 素材和许可证已随 PR #3 合入。已用 ChatGPT 登录的 Codex CLI 生成并读取 1254 × 1254 的 PNG。应用内构图和效果待部署后目检 |
 
 ---
@@ -71,8 +71,8 @@
 | S-08 | PayPal 沙箱（**可选，仅接口**） | 不要求；想验证时在开发者后台建沙箱买卖双方 | 沙箱 client id/secret | — | 仅 `manual-test` 分支 | — | — | `api-auth`；可选 | 未开始 |
 | S-09 | Instagram 官方接口（**首期不放令牌**） | 首期走草稿包；等 W-08 完成后再评估官方接口 | — | — | — | — | — | `login`；非本期 | 未开始 |
 | S-10 | 任务路由与样板签名密钥 | 自己生成随机值：`JOBS_SHARED_SECRET`（保护 `/api/jobs/run`）、样板 HMAC 密钥；`CRON_SECRET` 本期不配（无 Production 部署） | 有 | — | 所有 Preview 分支 | — | — | `http-status`（无密钥返回 401）；E2 | 已配置，等待应用路由验证 |
-| S-11 | **稻米支付应用（DEMO 资产，阶段 A）** | 核对收款账号的 DEMO 默认个人钱包已启用，用收款账号登记应用，HTTPS 返回地址为主域下的 `/rice/return`；付款使用另一账号；**没有回调**，我们靠跳回查询加定时对账 | `RICE_API_BASE_URL`、`RICE_CHECKOUT_ORIGIN`、`RICE_POINT_ID`、`RICE_PAYMENT_KEY`、`RICE_PAYEE_ACCOUNT_ID`、`RICE_RETURN_URL`、`RICE_ASSET_KIND=demo` | — | 仅 `manual-test` 分支 | — | DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效 | `api-auth`（用配置的 DEMO 金额建单、查单；响应提供收款钱包字段时核对）；`rice-points` 人工实测 | 10 DEMO 建单和查单均通过。按维护者决定以 1 DEMO 实付并点击「返回应用」，稻米查单成功，应用订单标记为已付款的内测订单，交易编号一致。沙箱建单和查单均缺可选的 `payee_account_id` |
-| S-12 | **Semi OAuth 应用（后台登录：管理员、师傅）** | 在 Semi 的应用注册页创建应用，填完整回调地址（联调 HTTPS 主机名 + `/auth/semi/callback`，注册、授权、换令牌三处必须完全一致）、scope（`openid profile`）；取 `client_id`、`client_secret`；把管理员和两位师傅的 `(issuer, sub)` 登记进后台名单 | `SEMI_FRONTEND_URL`、`SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI` | — | 仅 `manual-test` 分支 | — | — | `login`（管理员与一位师傅各登录一次）；`admin` 人工实测 | 已经香港中转完成真实授权和首位管理员绑定。复登签发管理员会话，维护者确认进入后台。师傅账号登录待实测 |
+| S-11 | **稻米支付应用（DEMO 资产，阶段 A）** | 核对收款账号的 DEMO 默认个人钱包已启用，用收款账号登记应用，HTTPS 返回地址为主域下的 `/rice/return`；付款使用另一账号；**没有回调**，我们靠跳回查询加定时对账 | `RICE_API_BASE_URL`、`RICE_CHECKOUT_ORIGIN`、`RICE_POINT_ID`、`RICE_PAYMENT_KEY`、`RICE_PAYEE_ACCOUNT_ID`、`RICE_RETURN_URL`、`RICE_ASSET_KIND=demo` | — | 仅 `manual-test` 分支 | — | DEMO 无真实价值；仍设调用配额；重置密钥会让旧密钥立即失效 | `api-auth`（用配置的 DEMO 金额建单、查单；响应提供收款钱包字段时核对）；`rice-points` 人工实测 | 10 DEMO 建单和查单均通过。按维护者决定以 1 DEMO 实付并点击「返回应用」，稻米查单成功，应用订单标记为已付款的内测订单，交易编号一致。沙箱建单和查单均缺可选的 `payee_account_id` 2026-12-18 维护者决定无需接入 DEMO，本次人工复验取消。 |
+| S-12 | **Semi OAuth 应用（后台登录：管理员、师傅）** | 在 Semi 的应用注册页创建应用，填完整回调地址（联调 HTTPS 主机名 + `/auth/semi/callback`，注册、授权、换令牌三处必须完全一致）、scope（`openid profile`）；取 `client_id`、`client_secret`；把管理员和两位师傅的 `(issuer, sub)` 登记进后台名单 | `SEMI_FRONTEND_URL`、`SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI` | — | 仅 `manual-test` 分支 | — | — | `login`（管理员与一位师傅各登录一次）；`admin` 人工实测 | 已经香港中转完成真实授权和首位管理员绑定。复登签发管理员会话，维护者确认进入后台。师傅账号登录待实测 2026-12-18 维护者确认师傅 Semi 登录通过。管理员此前已经人工验收，未登记主体拒绝由锁定用例覆盖。实测时间及修订号未回传。 |
 
 ---
 
