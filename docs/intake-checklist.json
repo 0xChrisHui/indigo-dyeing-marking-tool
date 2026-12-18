@@ -1106,13 +1106,13 @@
         "expect": "Checkout Session 创建及过期成功，测试支付回调通过验签且错误签名被拒"
       },
       "verify_step": "E3",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-30T06:43:28Z",
-        "summary": "沙箱 PaymentIntent 创建与取消均为 HTTP 200。固定端点收到实际签名测试事件，穿过部署保护后应用返回 HTTP 200。"
+        "conclusion": "pass",
+        "checked_at": "2026-12-18T23:02:00+08:00",
+        "summary": "0395151 Stripe 过期重测通过 30bf。20:14 测试卡付款 0241 通过。金额3149美分。回调重放与重复支付防护通过。"
       },
-      "notes": "沙箱固定端点已启用 checkout.session.completed，密钥仅在本机和 manual-test Preview。D1 的回调投递和验签已通过，E3 的 Checkout Session 过期验收仍待完成。自动预览使用 Mock。"
+      "notes": "沙箱固定端点已启用 checkout.session.completed，密钥仅在本机和 manual-test Preview。D1 的回调投递和验签已通过，E3 的 Checkout Session 过期验收仍待完成。自动预览使用 Mock。 2026-12-18 20:07 过期首测失败 84db，补订阅 expired 事件后于 23:02 重测通过。付款回调成功，重复付款返回409。回跳丢失买家会话单独修复。 回报时间精确到分钟。"
     },
     {
       "id": "s-02",
@@ -1148,10 +1148,10 @@
       "status": "verified",
       "evidence": {
         "conclusion": "pass",
-        "checked_at": "2026-11-28T13:06:53Z",
-        "summary": "独立测试 bot 向唯一确认私聊发送一条, API 回执成功, 两个变量只供本机及 manual-test"
+        "checked_at": "2026-12-18T22:59:00+08:00",
+        "summary": "0395151 ca2e 应用提醒发送通过。首次扫描新增1条，再次新增0条。维护者确认测试私聊收到一条。"
       },
-      "notes": "应用实际异常扫描留到 E3 在 manual-test 复验；消息仅带订单编号和状态"
+      "notes": "应用实际异常扫描留到 E3 在 manual-test 复验；消息仅带订单编号和状态 2026-12-18 22:59 沙箱付款异常等待30分钟后扫描，实际 Telegram 私聊发送及去重通过。 回报时间精确到分钟。"
     },
     {
       "id": "s-03",
@@ -1324,14 +1324,13 @@
         "expect_value": "<Resend 给出的验证记录>"
       },
       "verify_step": "E3",
-      "status": "configured",
+      "status": "verified",
       "evidence": {
-        "conclusion": "pending",
-        "checked_at": "2026-11-29T07:47:53Z",
-        "summary": "Resend 发信子域及四条 Route 53 记录已验证。CLI 测试邮件状态为 delivered，维护者确认收件。"
+        "conclusion": "pass",
+        "checked_at": "2026-12-18T23:03:00+08:00",
+        "summary": "0395151 4329、5a72 各收到一封双语确认邮件。批准模板相符。5a72 一次性兑换跳转及重复打开失效完整通过。"
       },
-      "notes": "发信域及 CLI 投递已验证。首期应用邮件走 Mock，发信凭据仅限 manual-test。",
-      "waiting_for": "应用发信链路联调。"
+      "notes": "发信域及 CLI 投递已验证。首期应用邮件走 Mock，发信凭据仅限 manual-test。 2026-12-18 23:03 Resend 沙箱确认邮件通过。4329 首次兑换后未跳转但链接失效，5a72 完整干净通过。维护者测试收件白名单与模板批准已核对。 回报时间精确到分钟。"
     },
     {
       "id": "s-08",
