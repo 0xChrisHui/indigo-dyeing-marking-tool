@@ -1102,7 +1102,7 @@
       ],
       "smoke": {
         "type": "manual",
-        "how_to_confirm": "创建并过期一笔未付款的测试 Checkout Session，再用测试事件投递回调并检查验签",
+        "how_to_confirm": "先确认 Stripe 沙箱回调端点订阅 checkout.session.completed 和 checkout.session.expired，再创建并过期一笔未付款的测试 Checkout Session，用测试事件投递回调并检查验签",
         "expect": "Checkout Session 创建及过期成功，测试支付回调通过验签且错误签名被拒"
       },
       "verify_step": "E3",
