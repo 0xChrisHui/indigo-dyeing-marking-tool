@@ -27,7 +27,7 @@ test("a cross-site return re-enters the buyer's existing Strict-cookie session",
   expect((await second.headerValue("cookie") ?? "").includes(cookieName + "=")).toBe(true);
   await expect(page).toHaveURL(payment);
   await expect(page.getByText("USD 32.00")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Card", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Credit or debit card", exact: true })).toBeVisible();
 });
 
 test("the return landing rejects an invalid order identifier", async ({ page }) => {
