@@ -1,1 +1,27 @@
-{}
+{
+  "heading": "定製藍染作品",
+  "intro": "看看你的圖案染成靛藍後的效果。",
+  "source": "你的圖案",
+  "pick": "選擇樣圖",
+  "upload": "上傳圖片",
+  "guidance": "支持 JPEG、PNG 或 WebP，最大 15 MB。",
+  "create": "生成預覽",
+  "result": "藍染預覽",
+  "empty": "選好圖案後，點擊生成預覽。",
+  "description": "預覽（僅為效果示意，每件手工扎染都不同）",
+  "order": "繼續下單",
+  "previewError": "暫時無法生成預覽，請重試或改選樣圖",
+  "retry": "重試",
+  "dailyLimit": "今日預覽次數已用完",
+  "uncertain": "此圖需要人工確認，24 小時內回覆",
+  "rejected": "此圖未通過審核，請改選樣圖或上傳其他圖片。",
+  "heic": "請上傳 JPEG 或 PNG。",
+  "format": "請選擇有效的 JPEG、PNG 或 WebP 圖片。",
+  "size": "圖片不得超過 15 MB。",
+  "limit": "上傳請求過多，請稍後重試。",
+  "uploadError": "圖片上傳失敗，請重試或改選樣圖。",
+  "uploading": "正在上傳圖片…",
+  "generating": "正在生成預覽…",
+  "selected": "已選擇圖片",
+  "samplesUnavailable": "目前沒有可用樣圖。"
+}

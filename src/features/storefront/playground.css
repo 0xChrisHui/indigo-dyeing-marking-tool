@@ -1,0 +1,449 @@
+/*
+ * Home Playground: a 16:9 stage flanked by six tiles (five original source images and the upload tile).
+ * The tiles are 4:3 with the source image contained; the stage shows the plain indigo result contained, never cropped.
+ * Phones and tablets stack stage, caption and a 3 x 2 tile grid; from 64rem the tiles sit three on each side.
+ * Colors come from the foundation variables; surfaces stay translucent so the fixed dye canvas shows through.
+ * Everything is logical (start/end), so /me mirrors the board and the upload tile stays in the last slot.
+ */
+.pg-board {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pg-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--border) 25%, transparent);
+  border-radius: 18px;
+  background: var(--muted);
+}
+
+/* Soft light from the top and a little shade at the edges, so the flat photo reads as cloth under a window. */
+.pg-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 16%, transparent), transparent 38%),
+    linear-gradient(0deg, color-mix(in srgb, var(--foreground) 14%, transparent), transparent 30%);
+  box-shadow: inset 0 0 3.5rem color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+/* Cross-fade: the new picture fades in over the old one, which is switched off only once it is covered. */
+.pg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  transform: translateY(-1.5%) scale(1.045);
+  transform-origin: 50% 0;
+  transition: opacity 0s linear 0.65s, transform 0s linear 0.65s;
+}
+
+.pg-layer[data-active="true"] {
+  z-index: 2;
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.6s ease, transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pg-layer img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* The indigo result and the uploaded preview keep their whole picture; the cloth-colored frame shows around it. */
+.pg-contain img {
+  object-fit: contain;
+}
+
+/* One slow sweep of light across the cloth per change. The element is re-created on every selection. */
+.pg-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, color-mix(in srgb, var(--surface) 30%, transparent) 50%, transparent 62%);
+  background-repeat: no-repeat;
+  background-size: 300% 100%;
+  animation: pg-sheen 1.8s ease-out both;
+}
+
+@keyframes pg-sheen {
+  from { background-position: 100% 0; opacity: 1; }
+  to { background-position: 0 0; opacity: 0; }
+}
+
+.pg-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  overflow-y: auto;
+  text-align: center;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+}
+
+.pg-panel p {
+  max-inline-size: 34rem;
+}
+
+.pg-hint {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.pg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.pg-panel .pg-plus {
+  color: var(--primary);
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+.pg-spinner {
+  display: inline-block;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 3px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  border-block-start-color: var(--primary);
+  border-radius: 50%;
+  animation: pg-spin 0.9s linear infinite;
+}
+
+@keyframes pg-spin {
+  to { transform: rotate(360deg); }
+}
+
+.pg-bar {
+  position: relative;
+  inline-size: min(16rem, 70%);
+  block-size: 0.375rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.pg-bar::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 40%;
+  border-radius: inherit;
+  background: var(--primary);
+  animation: pg-bar 1.5s ease-in-out infinite;
+}
+
+@keyframes pg-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+.pg-bar:dir(rtl)::after {
+  animation-name: pg-bar-rtl;
+}
+
+@keyframes pg-bar-rtl {
+  from { transform: translateX(100%); }
+  to { transform: translateX(-250%); }
+}
+
+.pg-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.125rem 1rem;
+  padding: 0.875rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--border) 25%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+.pg-name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.pg-price {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.pg-credit {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.pg-credit a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pg-credit a:hover {
+  color: var(--foreground);
+}
+
+.pg-credit a:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+.pg-note {
+  grid-column: 1 / -1;
+  padding-block-start: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.pg-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.pg-tile {
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--border) 25%, transparent);
+  border-radius: 14px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pg-tile img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  transition: transform 0.4s ease;
+}
+
+.pg-tile:hover img {
+  transform: scale(1.05);
+}
+
+.pg-tile[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary);
+}
+
+.pg-tile:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 5px;
+}
+
+.pg-upload {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 2px dashed var(--border);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.pg-upload:hover:not([aria-disabled="true"]) {
+  background: var(--accent);
+}
+
+.pg-upload[data-phase="ready"] {
+  border-style: solid;
+  padding: 0;
+}
+
+.pg-upload[aria-disabled="true"] {
+  color: var(--muted-foreground);
+}
+
+.pg-upload[aria-pressed="true"] {
+  border-style: solid;
+}
+
+.pg-upload .pg-plus {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.pg-upload .pg-spinner {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-width: 2px;
+}
+
+.pg-upload-text {
+  text-wrap: balance;
+}
+
+.pg-soon {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+@media (min-width: 48rem) {
+  .pg-board {
+    gap: 1rem;
+  }
+
+  .pg-tiles {
+    gap: 0.75rem;
+  }
+
+  .pg-upload {
+    gap: 0.25rem;
+    font-size: 0.875rem;
+  }
+
+  .pg-upload .pg-plus {
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+  }
+
+  .pg-soon {
+    font-size: 0.75rem;
+  }
+
+  .pg-info {
+    padding-inline: 1.5rem;
+  }
+}
+
+/* Three tiles on each side of the stage. Tiles set the row height, the stage fills the three rows. */
+@media (min-width: 64rem) {
+  .pg-board {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 4.2fr) minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.75rem;
+  }
+
+  .pg-frame {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    aspect-ratio: auto;
+    min-block-size: 0;
+  }
+
+  .pg-info {
+    grid-column: 2;
+    grid-row: 4;
+  }
+
+  .pg-tiles {
+    grid-column: 1 / -1;
+    grid-row: 1 / span 3;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: 0.75rem;
+    /* The tile strip spans the stage too; only the tiles themselves take pointer input. */
+    pointer-events: none;
+  }
+
+  .pg-tile {
+    pointer-events: auto;
+  }
+
+  .pg-tile:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .pg-tile:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .pg-tile:nth-child(3) { grid-column: 1; grid-row: 3; }
+  .pg-tile:nth-child(4) { grid-column: 3; grid-row: 1; }
+  .pg-tile:nth-child(5) { grid-column: 3; grid-row: 2; }
+  .pg-tile:nth-child(6) { grid-column: 3; grid-row: 3; }
+
+  .pg-upload {
+    font-size: 0.9375rem;
+  }
+
+  .pg-upload .pg-plus {
+    inline-size: 2rem;
+    block-size: 2rem;
+  }
+}
+
+/* Landscape phones are short: stage and caption on one side, the six tiles in two columns on the other. */
+@media (max-width: 63.99rem) and (orientation: landscape) and (max-height: 32rem) {
+  .pg-board {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .pg-frame {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .pg-info {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .pg-tiles {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .pg-upload {
+    font-size: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-layer,
+  .pg-layer[data-active="true"] {
+    transition: none;
+    transform: none;
+  }
+
+  .pg-sheen {
+    display: none;
+  }
+
+  .pg-tile img,
+  .pg-tile:hover img {
+    transition: none;
+    transform: none;
+  }
+
+  .pg-spinner {
+    animation: none;
+    border-color: var(--primary);
+  }
+
+  .pg-bar::after {
+    animation: none;
+    inline-size: 60%;
+  }
+}

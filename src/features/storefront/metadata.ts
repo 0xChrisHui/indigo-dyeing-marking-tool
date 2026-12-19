@@ -1,8 +1,11 @@
 import type { ProductMetadataReader } from "@/lib/contracts";
+import { getRegionContext } from "@/lib/regions";
+import { getProduct, productLabel } from "./catalog";
+import { storefrontCopy } from "./copy";
 
 export const productMetadata: ProductMetadataReader = async (slug, region) => {
-  if (slug !== "sample-scarf") return null;
-  return region === "cn"
-    ? { title: "示例 · 蓝染方巾", description: "手工蓝染面料示例。" }
-    : { title: "Example · Indigo scarf", description: "An example of hand-dyed indigo textile." };
+  const product = getProduct(slug);
+  if (!product) return null;
+  const { t } = storefrontCopy(getRegionContext(region).locale);
+  return { title: t("samplePrice") + " · " + productLabel(product.name, region, t(product.name)), description: t("description") };
 };
