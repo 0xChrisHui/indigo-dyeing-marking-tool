@@ -43,6 +43,12 @@ describe("supabase/production-seed.sql", () => {
     }
   });
 
+  it("carries the production sentinel as a JSON string, and the example seed never does", () => {
+    expect(productionSeed).toContain("('deployment_scope','\"production\"')");
+    expect(seed).not.toContain("deployment_scope");
+    expect(productionSettingKeys).toContain("deployment_scope");
+  });
+
   it("matches the example seed for every row it shares, so the two cannot drift", () => {
     const rows = (text) => new Set(text.match(/\('[A-Za-z_]+','[A-Za-z0-9_.]+'(?:,'?[A-Za-z0-9.]+'?)?\)/g));
     for (const row of rows(productionSeed)) expect(rows(seed).has(row)).toBe(true);

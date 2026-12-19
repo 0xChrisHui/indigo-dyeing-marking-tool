@@ -22,26 +22,56 @@ export function scratchOptions(env = process.env) {
   return { connectionString: url.toString(), connectionTimeoutMillis: 5000 };
 }
 
-function pgEnvironment(options, ssl) {
+// libpq settings for pg_dump and pg_restore. The remote source keeps full certificate verification (libpq 16 or newer
+// understands PGSSLROOTCERT=system); the loopback scratch database has no TLS. Connection values go through the
+// environment only, never through arguments or output.
+export function pgEnvironment(options, remote, base = process.env) {
   const url = new URL(options.connectionString);
+  const { PGSSLROOTCERT: _inherited, ...inherited } = base;
+  const ssl = remote ? { PGSSLMODE: "verify-full", PGSSLROOTCERT: "system" } : { PGSSLMODE: "disable" };
   return {
-    ...process.env, PGHOST: url.hostname, PGPORT: url.port || "5432", PGUSER: decodeURIComponent(url.username),
-    PGPASSWORD: decodeURIComponent(url.password), PGDATABASE: url.pathname.slice(1), ...(ssl ? { PGSSLMODE: "require" } : {}),
+    ...inherited, PGHOST: url.hostname, PGPORT: url.port || "5432", PGUSER: decodeURIComponent(url.username),
+    PGPASSWORD: decodeURIComponent(url.password), PGDATABASE: url.pathname.slice(1), ...ssl,
   };
 }
 
+// Everything is read from the system catalogs. Structure is compared as SHA-256 digests only, so nothing about the
+// definitions is printed. Privileges are not compared: the dump uses --no-privileges, so GRANTs are a known limit of
+// this drill (see the runbook).
+const digest = (expression) => `encode(sha256(convert_to(coalesce(${expression}, ''), 'UTF8')), 'hex')`;
+
 export async function snapshot(client) {
   const tables = await client.query(`
-    select c.relname as name, c.relrowsecurity as rls,
+    select c.oid, c.relname as name, c.relrowsecurity as rls,
       (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies,
-      (select count(*)::int from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped) as columns
+      (select count(*)::int from pg_attribute a where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped) as columns,
+      ${digest(`(select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull::text || ':' ||
+        coalesce(pg_get_expr(d.adbin, d.adrelid), ''), ',' order by a.attnum)
+        from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+        where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped)`)} as column_digest,
+      ${digest(`(select string_agg(k.conname || ':' || pg_get_constraintdef(k.oid), ',' order by k.conname)
+        from pg_constraint k where k.conrelid = c.oid)`)} as constraint_digest,
+      ${digest(`(select string_agg(pg_get_indexdef(i.indexrelid), ',' order by pg_get_indexdef(i.indexrelid))
+        from pg_index i where i.indrelid = c.oid)`)} as index_digest,
+      ${digest(`(select string_agg(p.polname || ':' || p.polcmd::text || ':' || p.polpermissive::text || ':' ||
+        coalesce(pg_get_expr(p.polqual, p.polrelid), '') || ':' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') || ':' ||
+        (select coalesce(string_agg(r.rolname, ',' order by r.rolname), 'public') from pg_roles r where r.oid = any(p.polroles)),
+        ',' order by p.polname) from pg_policy p where p.polrelid = c.oid)`)} as policy_digest,
+      ${digest(`(select string_agg(pg_get_triggerdef(t.oid), ',' order by t.tgname)
+        from pg_trigger t where t.tgrelid = c.oid and not t.tgisinternal)`)} as trigger_digest
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = $1 and c.relkind in ('r','p') order by c.relname
   `, [schema]);
   const result = {};
   for (const row of tables.rows) {
     const count = await client.query(`select count(*)::int as rows from ${schema}.${pg.escapeIdentifier(row.name)}`);
-    result[row.name] = { rows: count.rows[0].rows, rls: row.rls, policies: row.policies, columns: row.columns };
+    result[row.name] = {
+      rows: count.rows[0].rows, rls: row.rls, policies: row.policies, columns: row.columns,
+      digests: {
+        columns: row.column_digest, constraints: row.constraint_digest, indexes: row.index_digest,
+        policies: row.policy_digest, triggers: row.trigger_digest,
+      },
+    };
   }
   return result;
 }
@@ -56,6 +86,9 @@ export function compare(before, after, restored) {
     const copy = restored[name];
     if (!first || !last || !copy) { problems.push(name + ": table missing"); continue; }
     if (copy.columns !== first.columns || copy.rls !== first.rls || copy.policies !== first.policies) problems.push(name + ": structure differs");
+    for (const kind of ["columns", "constraints", "indexes", "policies", "triggers"]) {
+      if (copy.digests?.[kind] !== first.digests?.[kind] || first.digests?.[kind] !== last.digests?.[kind]) problems.push(name + ": " + kind + " differ");
+    }
     if (copy.rows < Math.min(first.rows, last.rows) || copy.rows > Math.max(first.rows, last.rows)) problems.push(name + ": row count differs");
   }
   for (const name of requiredNonEmpty) if (!(restored[name]?.rows > 0)) problems.push(name + ": restored table is empty");

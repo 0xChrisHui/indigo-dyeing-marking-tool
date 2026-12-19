@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { compare, scratchOptions, sourceOptions } from "../.github/scripts/backup-drill.mjs";
+import { compare, pgEnvironment, scratchOptions, sourceOptions } from "../.github/scripts/backup-drill.mjs";
 
-const table = (rows, extra = {}) => ({ rows, rls: true, policies: 2, columns: 5, ...extra });
+const digests = { columns: "c1", constraints: "k1", indexes: "i1", policies: "p1", triggers: "t1" };
+const table = (rows, extra = {}) => ({ rows, rls: true, policies: 2, columns: 5, digests, ...extra });
 const required = () => ({ regions: table(6), settings: table(13), sample_designs: table(1), _business_releases: table(4) });
 
 describe("backup drill comparison", () => {
@@ -19,6 +20,18 @@ describe("backup drill comparison", () => {
     expect(problems).toEqual(["orders: row count differs"]);
     expect(compare(before, before, { ...required(), orders: table(10, { rls: false }) })).toEqual(["orders: structure differs"]);
     expect(compare(before, before, required())).toEqual(["orders: table missing"]);
+  });
+
+  it.each(["columns", "constraints", "indexes", "policies", "triggers"])("reports a changed %s digest by name only", (kind) => {
+    const before = { ...required(), orders: table(10) };
+    const changed = { ...required(), orders: table(10, { digests: { ...digests, [kind]: "different" } }) };
+    expect(compare(before, before, changed)).toEqual(["orders: " + kind + " differ"]);
+  });
+
+  it("reports a source that changed structure while the dump ran", () => {
+    const before = { ...required(), orders: table(10) };
+    const after = { ...required(), orders: table(10, { digests: { ...digests, indexes: "later" } }) };
+    expect(compare(before, after, before)).toContain("orders: indexes differ");
   });
 
   it("refuses a restore that came back empty where data must exist", () => {
@@ -43,5 +56,30 @@ describe("drill connections", () => {
     expect(scratchOptions({ SCRATCH_DATABASE_URL: "postgresql://postgres@127.0.0.1:55432/postgres" }).connectionString).toContain("127.0.0.1");
     expect(() => scratchOptions({ SCRATCH_DATABASE_URL: "postgresql://postgres@" + host + "/postgres" })).toThrow(/loopback/);
     expect(() => scratchOptions({})).toThrow(/loopback/);
+  });
+});
+
+describe("libpq environment", () => {
+  const remoteUrl = new URL("postgresql://ep-example-123456.us-east-2.aws.neon.tech/business");
+  remoteUrl.username = "user@x";
+  remoteUrl.password = "p@ss";
+  const remote = { connectionString: remoteUrl.toString() };
+  const local = { connectionString: "postgresql://postgres@127.0.0.1:55432/postgres" };
+
+  it("verifies the remote certificate fully against the system roots and decodes the credentials", () => {
+    const env = pgEnvironment(remote, true, {});
+    expect(env).toMatchObject({ PGSSLMODE: "verify-full", PGSSLROOTCERT: "system", PGUSER: "user@x", PGPASSWORD: "p@ss", PGDATABASE: "business", PGPORT: "5432" });
+  });
+
+  it("never downgrades the remote mode, whatever the runner environment sets", () => {
+    const env = pgEnvironment(remote, true, { PGSSLMODE: "disable", PGSSLROOTCERT: "/tmp/other" });
+    expect(env.PGSSLMODE).toBe("verify-full");
+    expect(env.PGSSLROOTCERT).toBe("system");
+  });
+
+  it("keeps the loopback scratch database without TLS and without a root certificate", () => {
+    const env = pgEnvironment(local, false, { PGSSLROOTCERT: "system" });
+    expect(env).toMatchObject({ PGSSLMODE: "disable", PGHOST: "127.0.0.1", PGPORT: "55432", PGUSER: "postgres" });
+    expect("PGSSLROOTCERT" in env).toBe(false);
   });
 });

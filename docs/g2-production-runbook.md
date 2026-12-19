@@ -53,7 +53,8 @@
    - `grant usage on schema business_prod to prod_web, prod_worker;`
    - 给三个业务角色各设 `search_path = business_prod, pg_catalog`。
 3. 核对：四个角色都不是超级用户，没有 BYPASSRLS、CREATEROLE、CREATEDB，不属于其他角色，运行时角色没有数据库级 CREATE，也没有 `business_test` 的任何权限（生产库里不应存在 `business_test`）。
-4. 用 Connect 取 direct 连接串（给迁移）和 pooled 连接串（给应用）。direct 主机名不含 `-pooler`。连接串只放密码管理器和下面第 4、8 节指定的位置。
+4. **指向规则：** 本手册里所有 `EXPECTED_NEON_*`、`PRODUCTION_DATABASE_*`、`PROD_MIGRATOR_DATABASE_URL`、Vercel 的 `DATABASE_URL` 都必须指向**生产 Neon 项目**，绝不能指向测试项目。填完后逐项对照 Neon 控制台里的项目名，确认主机名属于生产项目。
+5. 用 Connect 取 direct 连接串（给迁移）和 pooled 连接串（给应用）。direct 主机名不含 `-pooler`。连接串只放密码管理器和下面第 4、8 节指定的位置。
 
 ## 4. GitHub 设置
 
@@ -71,7 +72,7 @@
 2. Actions → exclusive manual production migration → Run workflow，选 `main`、模式 `production`，填完整提交号、合入该提交的 `main` 的 PR 号，确认句写 `apply <提交号前 12 位> to production`。
 3. 经过 verify（核对提交已在 main、你已合并、独立确认的提交号、测试 schema 与 e2e 已绿）、本地演练、你在 `db-admin-prod` 的批准，再执行。
 4. 结束后下载类型产物核对，应与仓库内 `src/lib/database.types.ts` 一致（工作流已比对）。
-5. 生产不会写入测试示例种子 `supabase/seed.sql`。迁移事务内只执行已核对提交里的 `supabase/production-seed.sql`，并先过字面量校验和白名单：只能向 `regions`、`country_region_map`、`settings` 写入，`settings` 只含后台可改的 6 项默认值（国内运费一口价、国际订单国内段单价、美元兑人民币、最小计费重量、暂停接单天数与开关）。重复执行不会覆盖已有值。
+5. 生产不会写入测试示例种子 `supabase/seed.sql`。迁移事务内只执行已核对提交里的 `supabase/production-seed.sql`，并先过字面量校验和白名单：只能向 `regions`、`country_region_map`、`settings` 写入，`settings` 只含 6 项后台可改的默认值（国内运费一口价、国际订单国内段单价、美元兑人民币、最小计费重量、暂停接单天数与开关）和 1 个哨兵 `deployment_scope`（JSON 字符串 `"production"`）。**`deployment_scope` 是生产库哨兵：运行时的隔离自检读取它，缺失或不符就让 `/api/health` 返回 503。不要在后台或数据库里修改或删除它。**测试库的示例种子不含它，所以部署误接测试库时会立刻被发现。重复执行不会覆盖已有值。
 6. **价格、运费、商品**不在基础数据里。商品、尺寸价格、单品重量、各国运费，由你在后台填写，或以后单独审阅一份迁移再写入。受控首发不需要，因为下单入口保持关闭。稻米相关设置也不写入，稻米不接入。
 
 ## 6. Semi 生产应用
@@ -109,7 +110,7 @@
 
 1. Vercel → Settings → Git，把 Production Branch 由 `production` 改为 `main`。先不删 `production-lock` 规则集。
 2. 部署 `main` 的确切提交。核对 Deployments 里的生产部署对应该提交号。【待验证：切换后验收过的提交是否实际部署】
-3. 访问生产地址的 `/api/health`：HTTP 200，`target` 为 `production`，`revision` 等于该提交，`isolation` 为 `true`（为 `false` 时接口返回 503，说明没连到生产库，立即停下）。`realCalls` 是该服务实例内的计数，发过告警后会大于 0，属正常。把结果告诉我。
+3. 访问生产地址的 `/api/health`：HTTP 200，`target` 为 `production`，`revision` 等于该提交，`schemaMode` 为 `shared`，`isolation` 为 `true`（为 `false` 时接口返回 503，说明没连到生产库或缺哨兵，立即停下）。响应体只有这四项，不应出现 `modes`、`realCalls`。把结果告诉我。
 4. 通过后删除 `production-lock` 规则集（工作流手册 G2 动作 3）。
 
 ## 10. 首位管理员绑定
@@ -123,7 +124,7 @@
 
 ## 11. 监控与告警
 
-1. 手动运行 Actions → Production read-only smoke，可填应当上线的完整提交号。逐项应为通过：首页 2xx，`/debug` 404，各测试入口关闭，私密样本无权访问，`/api/health` 为 200、生产、提交号一致、隔离自检为真（503 视为失败并报出状态码；`realCalls` 只检查是非负整数）。
+1. 手动运行 Actions → Production read-only smoke，可填应当上线的完整提交号。逐项应为通过：首页 2xx，`/debug` 404，各测试入口关闭，私密样本无权访问，`/api/health` 为 200、生产、提交号一致、`schemaMode=shared`、隔离自检为真，且响应里没有 `modes`、`realCalls`（出现说明部署的是旧版本）；503 视为失败并报出状态码。
 2. 通过后保持定时运行（每 30 分钟）。失败会由 GitHub 邮件通知；确认 Settings → Notifications 里 Actions 失败通知已开。
 3. 验证告警送达：把 `PRODUCTION_PRIVATE_PROBE_PATH` 临时改成一条会返回 200 的公开路径，手动运行一次，确认收到失败邮件后改回。
 4. 定时任务：Vercel → 项目 → Cron Jobs 确认 `/api/jobs/cron` 已登记并看到首次运行记录为成功。【待验证】
@@ -153,7 +154,10 @@
 
 ## 15. 备份与恢复演练（上线前在测试数据上做）
 
-数据库（自动，测试数据）：Actions → database backup and restore drill → Run workflow（`main`）。它把测试 schema 转储、恢复到临时本地库、比对结构与行数，转储文件不上传。
+数据库（自动，测试数据）：Actions → database backup and restore drill → Run workflow（`main`）。它把测试 schema 转储、恢复到临时本地库并比对，转储文件不上传。
+- 连接保持完整证书校验（`PGSSLMODE=verify-full`、`PGSSLROOTCERT=system`），所以工作流要求 `pg_dump`/`pg_restore` 为 PostgreSQL 16 或更新，且不低于服务器版本，否则自动安装。
+- 比对内容：表名、行数（允许转储期间的变动）、行级权限开关、以及来自系统目录的列名与类型、约束、索引、策略、触发器的摘要。只比较 SHA-256 摘要，不输出任何定义内容；失败时只报告表名和类别。
+- **已知限制：** 转储使用 `--no-owner --no-privileges`，不还原也不比对 GRANT 与对象所有者，因为临时库没有 Neon 的角色体系。权限正确性由迁移时的隔离检查和 db-advisors 负责，不由本演练证明。
 
 对象存储（你的电脑，测试 store）：
 1. 准备含 Blob 测试令牌与期望 store 的私有环境文件（变量名见 `env.manifest.json` 的 `resources.blob`）。
@@ -173,7 +177,8 @@
 | `GET /api/health` 的 `revision` | 40 位小写十六进制提交号，等于实际部署的提交 |
 | `GET /api/health` 的 `schemaMode` | 字符串 `shared`（生产永不进入一次性槽位） |
 | `GET /api/health` 的 `isolation` | 布尔 `true`：运行角色为 `prod_web`、schema 为 `business_prod`、不存在 `pr_schemas`；不返回任何名称或主机。为 `false` 时接口返回 503，监控按失败处理并报出状态码 |
-| `GET /api/health` 的 `realCalls` | 非负整数。它是实例内计数，cron 发出告警后同一实例会大于 0，所以监控只检查类型，不要求为 0 |
+| `GET /api/health` 的其余字段 | 生产响应只含 `target`、`revision`、`schemaMode`、`isolation` 四项；出现 `modes` 或 `realCalls` 视为旧版本，监控判失败 |
+| `deployment_scope` 哨兵 | 生产库 `settings` 中 `deployment_scope` 为 JSON 字符串 `"production"`；缺失或不符时 `isolation` 为 `false`（503） |
 | `GET /api/jobs/cron` 无 `Authorization` | 返回 `401` 或 `404`，且不执行任何任务 |
 | `GET /api/jobs/cron` 带 `Bearer CRON_SECRET` | 仅生产可用，常量时间比较，返回执行计数 |
 | 其余入口 | `/debug`、`/api/foundation/*`、`/api/webhooks/sample`、`/api/jobs/run`、`/api/jobs/alerts`、`/api/orders`、`/api/admin/*`（无会话）在生产保持 404（管理接口允许 401 或 403）；`/api/webhooks/stripe` 无签名为 400 或 404 |

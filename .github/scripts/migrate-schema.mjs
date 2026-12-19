@@ -98,7 +98,7 @@ export function checkSeed(source) {
 export const productionSeedTables = ["regions", "country_region_map", "settings"];
 export const productionSettingKeys = [
   "international_domestic_cny_cents_per_kg", "cn_shipping_flat", "usd_to_cny", "minimum_billable_weight_grams",
-  "order_pause_days", "order_pause_enabled",
+  "order_pause_days", "order_pause_enabled", "deployment_scope",
 ];
 
 export function checkProductionSeed(source) {

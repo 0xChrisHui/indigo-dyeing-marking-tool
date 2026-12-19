@@ -1,6 +1,7 @@
 -- 生产基础数据：区域、国家映射和后台可改的设置默认值，可重复执行。
 -- 不含商品、价格、重量、运费表和示例图；这些由维护者在后台或单独审阅的迁移里填写。
 -- 设置默认值与应用内 defaults 一致；不含稻米、测试额度和预览限额。
+-- deployment_scope 是生产库哨兵（JSON 字符串 "production"），运行时据此确认连到的是生产库，不要在后台修改。
 insert into regions (region_key, locale, currency, fx) values
   ('global','en','USD',1), ('eu','en','EUR',1), ('us','en','USD',1),
   ('latam','es','USD',1), ('me','ar','USD',1), ('cn','zh','CNY',6.7)
@@ -79,5 +80,6 @@ on conflict do nothing;
 insert into settings (setting_key, value) values
   ('international_domestic_cny_cents_per_kg','2000'), ('cn_shipping_flat','2000'),
   ('usd_to_cny','6.7'), ('minimum_billable_weight_grams','500'),
-  ('order_pause_days','7'), ('order_pause_enabled','false')
+  ('order_pause_days','7'), ('order_pause_enabled','false'),
+  ('deployment_scope','"production"')
 on conflict do nothing;
