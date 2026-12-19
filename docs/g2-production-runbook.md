@@ -82,16 +82,25 @@
 
 ## 7. Telegram 生产 bot
 
-1. 用 @BotFather 新建一个**生产专用 bot**（不要复用测试 bot），取令牌；与它私聊一次后取你的 `chat_id`。
+1. 用 @BotFather 新建一个**生产专用 bot**（生产必需，缺则启动失败）（不要复用测试 bot），取令牌；与它私聊一次后取你的 `chat_id`。
 2. 令牌与 `chat_id` 只放第 8 节的 Vercel 生产变量。
 
 ## 8. Vercel 生产变量（Settings → Environment Variables，只勾 Production）
 
-必填：`TARGET_KIND`（值 `production`）、`DATABASE_URL`（`prod_web`，pooled）、`EXPECTED_NEON_POOLED_HOST`、`EXPECTED_NEON_DATABASE`、`CRON_SECRET`（自己生成的随机值，Vercel 定时任务会自动带上它）、`ADMIN_AUTH_PROVIDER`（值 `semi`）、`SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI`。
-选填：`SEMI_FRONTEND_URL`、`TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`、`TELEGRAM_API_ORIGIN`。
-系统自带：`VERCEL_ENV`、`VERCEL_GIT_COMMIT_SHA`。
+必填（缺任一项，部署启动即失败）：
+- `TARGET_KIND`：值 `production`。
+- `DATABASE_URL`：`prod_web` 的 pooled 连接串。
+- `EXPECTED_NEON_POOLED_HOST`、`EXPECTED_NEON_DATABASE`：与连接串的主机、库名一致。
+- `CRON_SECRET`：自己生成的随机值，**至少 16 个字符**；Vercel 定时任务会自动带上它。
+- `ADMIN_AUTH_PROVIDER`：值 `semi`。
+- `SEMI_ISSUER`、`SEMI_CLIENT_ID`、`SEMI_CLIENT_SECRET`、`SEMI_REDIRECT_URI`。
+- `TELEGRAM_BOT_TOKEN`、`TELEGRAM_CHAT_ID`：第 7 节的生产运维 bot 和你的 chat。
+- `TELEGRAM_API_ORIGIN`：值 `https://api.telegram.org/`（含结尾斜杠）。
 
-绝不设置：`ALLOW_MAINNET`、`ALLOW_REAL_RICE`、`RICE_*`、`CRYPTO_*`、`STRIPE_*`、`RESEND_*`、`JOBS_SHARED_SECRET`、`SAMPLE_*`、`EDGE_PROXY_SECRET`、`ACCEPTANCE_*`、任何 `BLOB_*` 令牌、任何 `ADAPTER_*`。
+选填：`SEMI_FRONTEND_URL`。
+系统自带：`VERCEL_ENV`（`production`）、`VERCEL_GIT_COMMIT_SHA`。
+
+**禁止设置**（设了就启动失败）：`JOBS_SHARED_SECRET`、`ACCEPTANCE_VERIFY_KEY`、`ACCEPTANCE_SCHEMA_MODE`、`SAMPLE_WEBHOOK_SECRET`、`EDGE_PROXY_SECRET`、`ALLOW_MAINNET`、`ALLOW_REAL_RICE`、`RICE_ASSET_KIND`、`CRYPTO_CHAIN`、`CRYPTO_RPC_URL`、`CRYPTO_TEST_WALLET_KEY`、`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`、`STRIPE_CHECKOUT_ORIGINS`、`RESEND_API_KEY`、`RESEND_FROM_EMAIL`、`RESEND_ALLOWED_RECIPIENTS`、`RESEND_API_ORIGIN`、`CHECKOUT_EMAIL_ORIGIN`、`CHECKOUT_EMAIL_DAILY_LIMIT`、`CHECKOUT_EMAIL_TEMPLATE_APPROVAL`、`IMAGE_GEN_API_KEY`、`MODERATION_API_KEY`、`LLM_API_KEY`、`INSTAGRAM_ACCESS_TOKEN`、`NEON_AUTH_BASE_URL`、全部 `RICE_*`、全部 `BLOB_*` 令牌与 `EXPECTED_BLOB_*`、全部 `ADAPTER_*`。
 
 敏感值用 `--sensitive` 或网页的 Sensitive 选项。设完在 Vercel 看变量列表，名称应与上面一致且只出现在 Production。
 再核对 Preview 变量没有被改动。
@@ -100,7 +109,7 @@
 
 1. Vercel → Settings → Git，把 Production Branch 由 `production` 改为 `main`。先不删 `production-lock` 规则集。
 2. 部署 `main` 的确切提交。核对 Deployments 里的生产部署对应该提交号。【待验证：切换后验收过的提交是否实际部署】
-3. 访问生产地址的 `/api/health`：`target` 为 `production`，`revision` 等于该提交，`isolation` 为 `true`，`realCalls` 为 0。把结果告诉我。
+3. 访问生产地址的 `/api/health`：HTTP 200，`target` 为 `production`，`revision` 等于该提交，`isolation` 为 `true`（为 `false` 时接口返回 503，说明没连到生产库，立即停下）。`realCalls` 是该服务实例内的计数，发过告警后会大于 0，属正常。把结果告诉我。
 4. 通过后删除 `production-lock` 规则集（工作流手册 G2 动作 3）。
 
 ## 10. 首位管理员绑定
@@ -114,7 +123,7 @@
 
 ## 11. 监控与告警
 
-1. 手动运行 Actions → Production read-only smoke，可填应当上线的完整提交号。逐项应为通过：首页 2xx，`/debug` 404，各测试入口关闭，私密样本无权访问，`/api/health` 为生产、提交号一致、隔离自检为真。
+1. 手动运行 Actions → Production read-only smoke，可填应当上线的完整提交号。逐项应为通过：首页 2xx，`/debug` 404，各测试入口关闭，私密样本无权访问，`/api/health` 为 200、生产、提交号一致、隔离自检为真（503 视为失败并报出状态码；`realCalls` 只检查是非负整数）。
 2. 通过后保持定时运行（每 30 分钟）。失败会由 GitHub 邮件通知；确认 Settings → Notifications 里 Actions 失败通知已开。
 3. 验证告警送达：把 `PRODUCTION_PRIVATE_PROBE_PATH` 临时改成一条会返回 200 的公开路径，手动运行一次，确认收到失败邮件后改回。
 4. 定时任务：Vercel → 项目 → Cron Jobs 确认 `/api/jobs/cron` 已登记并看到首次运行记录为成功。【待验证】
@@ -163,9 +172,10 @@
 | `GET /api/health` 的 `target` | 生产为字符串 `production` |
 | `GET /api/health` 的 `revision` | 40 位小写十六进制提交号，等于实际部署的提交 |
 | `GET /api/health` 的 `schemaMode` | 字符串 `shared`（生产永不进入一次性槽位） |
-| `GET /api/health` 的 `isolation` | 布尔 `true`：运行角色为 `prod_web`、schema 为 `business_prod`、不存在 `pr_schemas`；不返回任何名称或主机 |
-| `GET /api/health` 的 `realCalls` | 数字 `0` |
+| `GET /api/health` 的 `isolation` | 布尔 `true`：运行角色为 `prod_web`、schema 为 `business_prod`、不存在 `pr_schemas`；不返回任何名称或主机。为 `false` 时接口返回 503，监控按失败处理并报出状态码 |
+| `GET /api/health` 的 `realCalls` | 非负整数。它是实例内计数，cron 发出告警后同一实例会大于 0，所以监控只检查类型，不要求为 0 |
 | `GET /api/jobs/cron` 无 `Authorization` | 返回 `401` 或 `404`，且不执行任何任务 |
 | `GET /api/jobs/cron` 带 `Bearer CRON_SECRET` | 仅生产可用，常量时间比较，返回执行计数 |
 | 其余入口 | `/debug`、`/api/foundation/*`、`/api/webhooks/sample`、`/api/jobs/run`、`/api/jobs/alerts`、`/api/orders`、`/api/admin/*`（无会话）在生产保持 404（管理接口允许 401 或 403）；`/api/webhooks/stripe` 无签名为 400 或 404 |
-| `env.manifest.json` 的 `production` 模式 | 必需变量与第 8 节一致；第 8 节"绝不设置"的变量均在禁止列表 |
+| `env.manifest.json` 的 `production` 模式 | 必需变量与第 8 节一致（含 Telegram 三项）；第 8 节禁止名单均在禁止列表。`scripts/check-stage0.mjs` 按该清单校验，缺必需项或设了禁止项即失败 |
+| 受保护路径 | `.github/protected-paths.txt` 含 `^src/app/api/jobs/cron/`，该入口的改动需维护者放行 |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkHealth, originPattern, privateProbe, probes } from "../.github/scripts/prod-smoke.mjs";
+import { checkHealth, evaluateHealth, originPattern, privateProbe, probes } from "../.github/scripts/prod-smoke.mjs";
 
 const revision = "a".repeat(40);
 const healthy = { target: "production", revision, schemaMode: "shared", isolation: true, realCalls: 0, modes: {} };
@@ -7,6 +7,8 @@ const healthy = { target: "production", revision, schemaMode: "shared", isolatio
 describe("production smoke", () => {
   it("accepts a healthy production summary and pins the expected revision", () => {
     expect(checkHealth(healthy)).toEqual([]);
+    // One server instance may have sent an alert since it started.
+    expect(checkHealth({ ...healthy, realCalls: 3 })).toEqual([]);
     expect(checkHealth(healthy, revision)).toEqual([]);
     expect(checkHealth(healthy, "b".repeat(40))).toEqual(["revision differs from the expected commit"]);
   });
@@ -17,7 +19,9 @@ describe("production smoke", () => {
     [{ schemaMode: "disposable" }, "schema mode is not shared"],
     [{ isolation: false }, "isolation self-check did not pass"],
     [{ isolation: undefined }, "isolation self-check did not pass"],
-    [{ realCalls: 2 }, "unexpected outside calls"],
+    [{ realCalls: -1 }, "call counter is not a non-negative integer"],
+    [{ realCalls: 1.5 }, "call counter is not a non-negative integer"],
+    [{ realCalls: "0" }, "call counter is not a non-negative integer"],
   ])("flags %j", (change, problem) => {
     expect(checkHealth({ ...healthy, ...change })).toContain(problem);
   });
@@ -35,5 +39,11 @@ describe("production smoke", () => {
     expect(closed.length).toBeGreaterThanOrEqual(12);
     for (const [, , , accepted] of closed) expect(accepted.test("200")).toBe(false);
     expect(probes.find(([label]) => label === "Diagnostics page")?.[3].test("404")).toBe(true);
+  });
+
+  it("treats a 503 isolation failure as a failure and reports its status code", () => {
+    expect(evaluateHealth(503, undefined)).toEqual(["health answered HTTP 503"]);
+    expect(evaluateHealth(200, healthy)).toEqual([]);
+    expect(evaluateHealth(200, { ...healthy, isolation: false })).toContain("isolation self-check did not pass");
   });
 });
