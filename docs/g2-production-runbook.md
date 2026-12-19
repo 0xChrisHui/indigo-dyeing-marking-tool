@@ -71,7 +71,8 @@
 2. Actions → exclusive manual production migration → Run workflow，选 `main`、模式 `production`，填完整提交号、合入该提交的 `main` 的 PR 号，确认句写 `apply <提交号前 12 位> to production`。
 3. 经过 verify（核对提交已在 main、你已合并、独立确认的提交号、测试 schema 与 e2e 已绿）、本地演练、你在 `db-admin-prod` 的批准，再执行。
 4. 结束后下载类型产物核对，应与仓库内 `src/lib/database.types.ts` 一致（工作流已比对）。
-5. 生产不会写入测试种子。**基础数据**（区域、国家映射、系统设置、重量表）需要单独决定内容和写入方式，我会另给一份供你审阅的生产基础数据方案，审阅前不要手工往生产库写数据。
+5. 生产不会写入测试示例种子 `supabase/seed.sql`。迁移事务内只执行已核对提交里的 `supabase/production-seed.sql`，并先过字面量校验和白名单：只能向 `regions`、`country_region_map`、`settings` 写入，`settings` 只含后台可改的 6 项默认值（国内运费一口价、国际订单国内段单价、美元兑人民币、最小计费重量、暂停接单天数与开关）。重复执行不会覆盖已有值。
+6. **价格、运费、商品**不在基础数据里。商品、尺寸价格、单品重量、各国运费，由你在后台填写，或以后单独审阅一份迁移再写入。受控首发不需要，因为下单入口保持关闭。稻米相关设置也不写入，稻米不接入。
 
 ## 6. Semi 生产应用
 
@@ -152,3 +153,19 @@
 4. 备份目录含买家原图时按私密数据处理，不入库、不上传。
 
 生产库没有买家数据前，恢复演练以测试库结果为准；生产有真实数据后，在生产的 Neon 分支上做一次时间点恢复演练，并把结果登记到 `docs/intake-checklist.md`。
+
+## 16. 对 G2-A 的契约依赖（本手册和监控按此编写）
+
+只读监控 `prod-smoke.mjs` 和迁移、备份流水线依赖下列行为，G2-A 须对齐，否则首次上线验证会失败：
+
+| 项 | 要求 |
+|---|---|
+| `GET /api/health` 的 `target` | 生产为字符串 `production` |
+| `GET /api/health` 的 `revision` | 40 位小写十六进制提交号，等于实际部署的提交 |
+| `GET /api/health` 的 `schemaMode` | 字符串 `shared`（生产永不进入一次性槽位） |
+| `GET /api/health` 的 `isolation` | 布尔 `true`：运行角色为 `prod_web`、schema 为 `business_prod`、不存在 `pr_schemas`；不返回任何名称或主机 |
+| `GET /api/health` 的 `realCalls` | 数字 `0` |
+| `GET /api/jobs/cron` 无 `Authorization` | 返回 `401` 或 `404`，且不执行任何任务 |
+| `GET /api/jobs/cron` 带 `Bearer CRON_SECRET` | 仅生产可用，常量时间比较，返回执行计数 |
+| 其余入口 | `/debug`、`/api/foundation/*`、`/api/webhooks/sample`、`/api/jobs/run`、`/api/jobs/alerts`、`/api/orders`、`/api/admin/*`（无会话）在生产保持 404（管理接口允许 401 或 403）；`/api/webhooks/stripe` 无签名为 400 或 404 |
+| `env.manifest.json` 的 `production` 模式 | 必需变量与第 8 节一致；第 8 节"绝不设置"的变量均在禁止列表 |

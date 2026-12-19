@@ -93,6 +93,33 @@ export function checkSeed(source) {
   return statements.length > 0;
 }
 
+// The production baseline holds reference rows only: no products, prices, weights, shipping rates or sample designs, and
+// only the settings keys a maintainer can edit in the back office. Anything else is rejected before it reaches the database.
+export const productionSeedTables = ["regions", "country_region_map", "settings"];
+export const productionSettingKeys = [
+  "international_domestic_cny_cents_per_kg", "cn_shipping_flat", "usd_to_cny", "minimum_billable_weight_grams",
+  "order_pause_days", "order_pause_enabled",
+];
+
+export function checkProductionSeed(source) {
+  if (!checkSeed(source)) throw new Error("The production baseline is empty");
+  const syntax = source.replace(/--[^\n]*/g, "");
+  const tables = [...syntax.matchAll(/insert\s+into\s+([a-z_][a-z0-9_]*)/gi)].map((match) => match[1].toLowerCase());
+  if (tables.some((table) => !productionSeedTables.includes(table))) throw new Error("The production baseline may only fill regions, country_region_map and settings");
+  for (const statement of syntax.split(";").filter((part) => /insert\s+into\s+settings\b/i.test(part))) {
+    const keys = [...statement.matchAll(/\(\s*'([^']*)'\s*,/g)].map((match) => match[1]);
+    if (!keys.length || keys.some((key) => !productionSettingKeys.includes(key))) throw new Error("The production baseline contains a settings key that is not approved");
+  }
+  return true;
+}
+
+// Which baseline file a target reads, taken from verified commits and never from the working tree.
+// The test target keeps the example seed of the first release; production reads only production-seed.sql of the head release.
+export function seedSource(target, { first, head }, show) {
+  if (target === "production") return { seed: undefined, productionSeed: show(head + ":supabase/production-seed.sql") };
+  return { seed: show(first + ":supabase/seed.sql"), productionSeed: undefined };
+}
+
 export function collectBatches(releases) {
   const seen = new Map();
   let previous;
@@ -211,7 +238,7 @@ export function connect(target, scope) {
   return new Client(remoteConnection(target, scope));
 }
 
-export async function migrate({ target, batches, expected, output, seed, expectedDir, snapshots }) {
+export async function migrate({ target, batches, expected, output, seed, productionSeed, expectedDir, snapshots }) {
   if (!["local", "test", "production"].includes(target) || !batches.length) throw new Error("Select a fixed migration target and verified SHA list");
   const scope = target === "production" ? "prod" : "test";
   const schema = "business_" + scope;
@@ -285,7 +312,10 @@ export async function migrate({ target, batches, expected, output, seed, expecte
       evidence.set(batch.sha, types);
     }
     if (ledger.size) throw new Error("Verified migration list omitted applied files");
-    if (seed && scope === "test") {
+    if (target === "production") {
+      if (!productionSeed || !checkProductionSeed(productionSeed)) throw new Error("The production baseline is required");
+      await client.query(productionSeed);
+    } else if (seed && scope === "test") {
       if (checkSeed(seed)) await client.query(seed);
     }
     await assertTables(client, schema, scope);
@@ -325,8 +355,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const [index, release] of releases.entries()) {
       if (release.typeSync) batches[index].frozenTypes = git("show", release.sha + ":src/lib/database.types.ts");
     }
-    const seed = target === "production" ? undefined : git("show", batches[0].sha + ":supabase/seed.sql");
-    await migrate({ target, batches, expected, output, seed, expectedDir, snapshots });
+    const { seed, productionSeed } = seedSource(target, { first: batches[0].sha, head }, (spec) => git("show", spec));
+    await migrate({ target, batches, expected, output, seed, productionSeed, expectedDir, snapshots });
   } catch (error) {
     console.error(error.code ? "Migration database rejected the request. SQLSTATE " + error.code : error.message);
     process.exitCode = 1;
