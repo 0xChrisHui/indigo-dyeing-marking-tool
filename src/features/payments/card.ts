@@ -12,6 +12,7 @@ import { attemptRow, orderPrice, uuid, type AttemptRow } from "./model";
 import { archiveExpiredStripe, expiredStripe, fixture, lockOrder, minute, moduleId, notice, settle, system, withDatabase, type OrderRecord } from "./store";
 
 import { verifyStripe } from "./stripe-signature";
+import { stripeReturnOrigin } from "./return-origin";
 
 export const reconcileType = "payments.reconcile";
 const reconcileDelays = [30, 30, 60, 240, 1090];
@@ -72,11 +73,13 @@ async function scheduleReconciliation(db: PoolClient, attempt: z.infer<typeof at
     new Date(now.getTime() + delay * minute), run]);
 }
 
-export async function startCard(order: Order) {
+export async function startCard(order: Order, request: Request) {
   const price = orderPrice(order);
   if (price.amount <= 0) return conflict();
   const { mode, implementation } = await resolveAdapter("payments-intl");
   if (mode === "mock" && process.env.TARGET_KIND !== "test") return unavailable();
+  const returnOrigin = mode === "sandbox" ? stripeReturnOrigin(request) : null;
+  if (mode === "sandbox" && !returnOrigin) return unavailable();
   await refreshStaleStripe(order.orderId);
 
   const reserved = await withDatabase(system, async (db) => {
@@ -95,13 +98,14 @@ export async function startCard(order: Order) {
     if (previous) await archiveExpiredStripe(db, previous, now);
     const reservationId = randomUUID();
     const { rows } = await db.query(`
-      insert into payments (order_id, method, amount, currency, status, created_at, reservation_id, stripe_idempotency_key)
-      values ($1,'stripe',$2,$3,'creating',$4,$5,$6)
+      insert into payments (order_id, method, amount, currency, status, created_at, reservation_id, stripe_idempotency_key, stripe_return_origin)
+      values ($1,'stripe',$2,$3,'creating',$4,$5,$6,$7)
       on conflict (order_id) do update set method = excluded.method, amount = excluded.amount, currency = excluded.currency,
         status = excluded.status, created_at = excluded.created_at, reservation_id = excluded.reservation_id,
-        stripe_idempotency_key = excluded.stripe_idempotency_key, provider_id = null, checkout_url = null, exception_code = null
+        stripe_idempotency_key = excluded.stripe_idempotency_key, stripe_return_origin = excluded.stripe_return_origin,
+        provider_id = null, checkout_url = null, exception_code = null
       returning *
-    `, [row.id, price.amount, price.currency, now, reservationId, "stripe:" + reservationId]);
+    `, [row.id, price.amount, price.currency, now, reservationId, "stripe:" + reservationId, returnOrigin]);
     return attemptRow.parse(rows[0]);
   });
   if (!reserved) return conflict();
@@ -112,6 +116,7 @@ export async function startCard(order: Order) {
   try {
     const input = { orderId: reserved.order_id, amount: reserved.amount, currency: reserved.currency,
       region: order.shipping.region, reservationId: reserved.reservation_id,
+      returnOrigin: reserved.stripe_return_origin,
       idempotencyKey: reserved.stripe_idempotency_key ?? "stripe:" + reserved.order_id };
     result = await implementation.createIntent(input);
     if (mode === "sandbox") {

@@ -16,7 +16,7 @@
     "another": "Subir otra imagen",
     "yours": "Tu diseño",
     "resultAlt": "Vista previa en índigo de tu imagen",
-    "disclaimer": "Ilustración del efecto. Cada pieza teñida a mano es única.",
+    "disclaimer": "Vista previa ilustrativa. Cada pieza teñida a mano presenta variaciones en el diseño.",
     "uploading": "Subiendo tu imagen…",
     "generating": "Creando tu vista previa…",
     "generatingHint": "Puede tardar unos minutos. Mientras tanto, puedes seguir viendo los diseños de muestra.",
@@ -25,8 +25,8 @@
     "retry": "Intentar de nuevo",
     "ready": "Tu vista previa está lista.",
     "sourceAlt": "Imagen original: {motif}",
-    "indigoAlt": "Ilustración teñida en índigo: {motif}",
-    "sourceLine": "Imagen original: {credit} · {license}",
+    "indigoAlt": "Vista previa del teñido en índigo: {motif}",
+    "sourceLine": "Fuente de la imagen original: {credit} · {license}",
     "licenseUnknown": "Licencia por verificar",
     "licensePublic": "Dominio público",
     "errors": {
@@ -38,8 +38,8 @@
       "dailyLimit": "Se alcanzó el límite de vistas previas de hoy.",
       "previewError": "No pudimos crear tu vista previa. Inténtalo de nuevo o elige un diseño de muestra.",
       "timeout": "Tu vista previa está tardando más de lo esperado. Inténtalo de nuevo o consulta el personalizador completo más tarde.",
-      "uncertain": "Esta imagen necesita una revisión manual. Responderemos en 24 horas.",
-      "rejected": "No pudimos aprobar esta imagen. Elige un diseño de muestra o sube otra imagen.",
+      "uncertain": "Esta imagen necesita una revisión manual. Te responderemos en un plazo máximo de 24 horas.",
+      "rejected": "Esta imagen no pasó la revisión. Elige un diseño de muestra o sube otra imagen.",
       "failedFinal": "No pudimos crear tu vista previa tras varios intentos. Sube otra imagen o elige un diseño de muestra."
     }
   },

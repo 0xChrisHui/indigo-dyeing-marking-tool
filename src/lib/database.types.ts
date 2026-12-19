@@ -28,6 +28,79 @@ export type Database = {
           "run_id"?: string;
         };
       };
+      "admin_activity": {
+        Row: {
+          "actor_id": string | null;
+          "at": string;
+          "id": string;
+          "kind": string;
+          "reason": string | null;
+          "recorded_at": string;
+          "run_id": string | null;
+          "subject_id": string | null;
+        };
+        Insert: {
+          "actor_id"?: string | null;
+          "at": string;
+          "id"?: string;
+          "kind": string;
+          "reason"?: string | null;
+          "recorded_at"?: string;
+          "run_id"?: string | null;
+          "subject_id"?: string | null;
+        };
+        Update: {
+          "actor_id"?: string | null;
+          "at"?: string;
+          "id"?: string;
+          "kind"?: string;
+          "reason"?: string | null;
+          "recorded_at"?: string;
+          "run_id"?: string | null;
+          "subject_id"?: string | null;
+        };
+      };
+      "admin_fixture_runs": {
+        Row: {
+          "actor_id": string;
+          "clock": string;
+          "order_ids": string[];
+          "origin": string;
+          "owner_key": string;
+          "preview_id": string | null;
+          "run_id": string;
+          "semi_fault": string | null;
+          "semi_subject": string | null;
+          "settings": Json;
+          "upload_id": string | null;
+        };
+        Insert: {
+          "actor_id"?: string;
+          "clock": string;
+          "order_ids"?: string[];
+          "origin": string;
+          "owner_key": string;
+          "preview_id"?: string | null;
+          "run_id": string;
+          "semi_fault"?: string | null;
+          "semi_subject"?: string | null;
+          "settings"?: Json;
+          "upload_id"?: string | null;
+        };
+        Update: {
+          "actor_id"?: string;
+          "clock"?: string;
+          "order_ids"?: string[];
+          "origin"?: string;
+          "owner_key"?: string;
+          "preview_id"?: string | null;
+          "run_id"?: string;
+          "semi_fault"?: string | null;
+          "semi_subject"?: string | null;
+          "settings"?: Json;
+          "upload_id"?: string | null;
+        };
+      };
       "audit_log": {
         Row: {
           "actor_id": string | null;
@@ -51,6 +124,154 @@ export type Database = {
           "subject_id"?: string | null;
         };
       };
+      "auth_login_states": {
+        Row: {
+          "browser_hash": string;
+          "consumed_at": string | null;
+          "expires_at": string;
+          "mock_challenge": string | null;
+          "mock_code_consumed_at": string | null;
+          "mock_code_expires": string | null;
+          "mock_code_hash": string | null;
+          "run_id": string | null;
+          "semi_invite_id": string | null;
+          "state_hash": string;
+          "verifier": string;
+        };
+        Insert: {
+          "browser_hash": string;
+          "consumed_at"?: string | null;
+          "expires_at": string;
+          "mock_challenge"?: string | null;
+          "mock_code_consumed_at"?: string | null;
+          "mock_code_expires"?: string | null;
+          "mock_code_hash"?: string | null;
+          "run_id"?: string | null;
+          "semi_invite_id"?: string | null;
+          "state_hash": string;
+          "verifier": string;
+        };
+        Update: {
+          "browser_hash"?: string;
+          "consumed_at"?: string | null;
+          "expires_at"?: string;
+          "mock_challenge"?: string | null;
+          "mock_code_consumed_at"?: string | null;
+          "mock_code_expires"?: string | null;
+          "mock_code_hash"?: string | null;
+          "run_id"?: string | null;
+          "semi_invite_id"?: string | null;
+          "state_hash"?: string;
+          "verifier"?: string;
+        };
+      };
+      "banned_terms": {
+        Row: {
+          "acceptance_run": string | null;
+          "active": boolean;
+          "region_key": string | null;
+          "term": string;
+          "term_id": string;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "active"?: boolean;
+          "region_key"?: string | null;
+          "term": string;
+          "term_id"?: string;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "active"?: boolean;
+          "region_key"?: string | null;
+          "term"?: string;
+          "term_id"?: string;
+        };
+      };
+      "cancellations": {
+        Row: {
+          "cancelled_at": string;
+          "order_id": string;
+          "refund_basis_points": number;
+        };
+        Insert: {
+          "cancelled_at": string;
+          "order_id": string;
+          "refund_basis_points": number;
+        };
+        Update: {
+          "cancelled_at"?: string;
+          "order_id"?: string;
+          "refund_basis_points"?: number;
+        };
+      };
+      "contact_messages": {
+        Row: {
+          "acceptance_run": string | null;
+          "body": string;
+          "created_at": string;
+          "email": string;
+          "id": string;
+          "sender_hash": string;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "body": string;
+          "created_at"?: string;
+          "email": string;
+          "id": string;
+          "sender_hash": string;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "body"?: string;
+          "created_at"?: string;
+          "email"?: string;
+          "id"?: string;
+          "sender_hash"?: string;
+        };
+      };
+      "copy_snippets": {
+        Row: {
+          "acceptance_run": string | null;
+          "back_translation": string | null;
+          "back_translation_confirmed": boolean;
+          "created_at": string;
+          "locale": string;
+          "region_key": string;
+          "snippet_id": string;
+          "snippet_type": string;
+          "source": string;
+          "status": string;
+          "text": string;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "back_translation"?: string | null;
+          "back_translation_confirmed"?: boolean;
+          "created_at"?: string;
+          "locale": string;
+          "region_key": string;
+          "snippet_id"?: string;
+          "snippet_type": string;
+          "source": string;
+          "status"?: string;
+          "text": string;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "back_translation"?: string | null;
+          "back_translation_confirmed"?: boolean;
+          "created_at"?: string;
+          "locale"?: string;
+          "region_key"?: string;
+          "snippet_id"?: string;
+          "snippet_type"?: string;
+          "source"?: string;
+          "status"?: string;
+          "text"?: string;
+        };
+      };
       "country_region_map": {
         Row: {
           "country_code": string;
@@ -63,6 +284,249 @@ export type Database = {
         Update: {
           "country_code"?: string;
           "region_key"?: string;
+        };
+      };
+      "crypto_assets": {
+        Row: {
+          "asset": string;
+          "chain": string;
+        };
+        Insert: {
+          "asset": string;
+          "chain": string;
+        };
+        Update: {
+          "asset"?: string;
+          "chain"?: string;
+        };
+      };
+      "crypto_quotes": {
+        Row: {
+          "amount_atomic": number;
+          "asset": string;
+          "chain": string;
+          "expires_at": string;
+          "id": string;
+          "order_id": string;
+          "receiving_address": string;
+          "refund_address": string | null;
+          "refund_method": string;
+          "reserved_until": string;
+          "tail_atomic": number;
+          "valid_from": string;
+        };
+        Insert: {
+          "amount_atomic": number;
+          "asset": string;
+          "chain": string;
+          "expires_at": string;
+          "id"?: string;
+          "order_id": string;
+          "receiving_address": string;
+          "refund_address"?: string | null;
+          "refund_method": string;
+          "reserved_until": string;
+          "tail_atomic": number;
+          "valid_from": string;
+        };
+        Update: {
+          "amount_atomic"?: number;
+          "asset"?: string;
+          "chain"?: string;
+          "expires_at"?: string;
+          "id"?: string;
+          "order_id"?: string;
+          "receiving_address"?: string;
+          "refund_address"?: string | null;
+          "refund_method"?: string;
+          "reserved_until"?: string;
+          "tail_atomic"?: number;
+          "valid_from"?: string;
+        };
+      };
+      "crypto_refunds": {
+        Row: {
+          "address": string;
+          "amount_atomic": number;
+          "approved_by": string | null;
+          "id": string;
+          "status": string;
+          "submission_hash": string;
+          "tx_hash": string | null;
+        };
+        Insert: {
+          "address": string;
+          "amount_atomic": number;
+          "approved_by"?: string | null;
+          "id"?: string;
+          "status"?: string;
+          "submission_hash": string;
+          "tx_hash"?: string | null;
+        };
+        Update: {
+          "address"?: string;
+          "amount_atomic"?: number;
+          "approved_by"?: string | null;
+          "id"?: string;
+          "status"?: string;
+          "submission_hash"?: string;
+          "tx_hash"?: string | null;
+        };
+      };
+      "crypto_submissions": {
+        Row: {
+          "code": string;
+          "order_id": string | null;
+          "quote_id": string;
+          "tx_hash": string;
+        };
+        Insert: {
+          "code": string;
+          "order_id"?: string | null;
+          "quote_id": string;
+          "tx_hash": string;
+        };
+        Update: {
+          "code"?: string;
+          "order_id"?: string | null;
+          "quote_id"?: string;
+          "tx_hash"?: string;
+        };
+      };
+      "crypto_unmatched_transfers": {
+        Row: {
+          "acceptance_run": string | null;
+          "amount_atomic": number;
+          "asset": string;
+          "chain": string;
+          "id": string;
+          "mined_at": string;
+          "received_at": string;
+          "tx_hash": string;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "amount_atomic": number;
+          "asset": string;
+          "chain": string;
+          "id"?: string;
+          "mined_at": string;
+          "received_at": string;
+          "tx_hash": string;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "amount_atomic"?: number;
+          "asset"?: string;
+          "chain"?: string;
+          "id"?: string;
+          "mined_at"?: string;
+          "received_at"?: string;
+          "tx_hash"?: string;
+        };
+      };
+      "ig_drafts": {
+        Row: {
+          "acceptance_run": string | null;
+          "caption": string;
+          "caption_snippet_id": string | null;
+          "draft_id": string;
+          "position": number;
+          "region_key": string;
+          "sample_id": string;
+          "status": string;
+          "week_start": string;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "caption": string;
+          "caption_snippet_id"?: string | null;
+          "draft_id"?: string;
+          "position": number;
+          "region_key": string;
+          "sample_id": string;
+          "status"?: string;
+          "week_start": string;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "caption"?: string;
+          "caption_snippet_id"?: string | null;
+          "draft_id"?: string;
+          "position"?: number;
+          "region_key"?: string;
+          "sample_id"?: string;
+          "status"?: string;
+          "week_start"?: string;
+        };
+      };
+      "ig_publish_log": {
+        Row: {
+          "acceptance_run": string | null;
+          "draft_id": string;
+          "registered_at": string;
+          "registered_by": string;
+          "registered_day": string;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "draft_id": string;
+          "registered_at": string;
+          "registered_by": string;
+          "registered_day": string;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "draft_id"?: string;
+          "registered_at"?: string;
+          "registered_by"?: string;
+          "registered_day"?: string;
+        };
+      };
+      "leads": {
+        Row: {
+          "created_at": string;
+          "deleted_at": string | null;
+          "detail": string;
+          "id": string;
+          "name": string;
+          "run_id": string | null;
+        };
+        Insert: {
+          "created_at"?: string;
+          "deleted_at"?: string | null;
+          "detail": string;
+          "id"?: string;
+          "name": string;
+          "run_id"?: string | null;
+        };
+        Update: {
+          "created_at"?: string;
+          "deleted_at"?: string | null;
+          "detail"?: string;
+          "id"?: string;
+          "name"?: string;
+          "run_id"?: string | null;
+        };
+      };
+      "moderation_reviews": {
+        Row: {
+          "reasons": string[];
+          "reviewed_at": string;
+          "upload_id": string;
+          "verdict": string;
+        };
+        Insert: {
+          "reasons": string[];
+          "reviewed_at"?: string;
+          "upload_id": string;
+          "verdict": string;
+        };
+        Update: {
+          "reasons"?: string[];
+          "reviewed_at"?: string;
+          "upload_id"?: string;
+          "verdict"?: string;
         };
       };
       "notifications_outbox": {
@@ -97,6 +561,269 @@ export type Database = {
           "task_id"?: string | null;
         };
       };
+      "order_events": {
+        Row: {
+          "acceptance_run": string | null;
+          "actor_id": string | null;
+          "at": string;
+          "detail": Json | null;
+          "from_state": string | null;
+          "id": string;
+          "kind": string;
+          "order_id": string | null;
+          "provider_event_id": string | null;
+          "reason": string | null;
+          "to_state": string | null;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "actor_id"?: string | null;
+          "at": string;
+          "detail"?: Json | null;
+          "from_state"?: string | null;
+          "id"?: string;
+          "kind": string;
+          "order_id"?: string | null;
+          "provider_event_id"?: string | null;
+          "reason"?: string | null;
+          "to_state"?: string | null;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "actor_id"?: string | null;
+          "at"?: string;
+          "detail"?: Json | null;
+          "from_state"?: string | null;
+          "id"?: string;
+          "kind"?: string;
+          "order_id"?: string | null;
+          "provider_event_id"?: string | null;
+          "reason"?: string | null;
+          "to_state"?: string | null;
+        };
+      };
+      "order_items": {
+        Row: {
+          "category": string;
+          "line_number": number;
+          "order_id": string;
+          "quantity": number;
+          "size": string;
+          "unit_cny_cents": number | null;
+          "unit_usd_cents": number;
+        };
+        Insert: {
+          "category": string;
+          "line_number": number;
+          "order_id": string;
+          "quantity": number;
+          "size": string;
+          "unit_cny_cents"?: number | null;
+          "unit_usd_cents": number;
+        };
+        Update: {
+          "category"?: string;
+          "line_number"?: number;
+          "order_id"?: string;
+          "quantity"?: number;
+          "size"?: string;
+          "unit_cny_cents"?: number | null;
+          "unit_usd_cents"?: number;
+        };
+      };
+      "order_signals": {
+        Row: {
+          "kind": string;
+          "order_id": string;
+          "since": string;
+        };
+        Insert: {
+          "kind": string;
+          "order_id": string;
+          "since": string;
+        };
+        Update: {
+          "kind"?: string;
+          "order_id"?: string;
+          "since"?: string;
+        };
+      };
+      "order_tokens": {
+        Row: {
+          "consumed_at": string | null;
+          "expires_at": string;
+          "order_id": string;
+          "token_hash": string;
+        };
+        Insert: {
+          "consumed_at"?: string | null;
+          "expires_at": string;
+          "order_id": string;
+          "token_hash": string;
+        };
+        Update: {
+          "consumed_at"?: string | null;
+          "expires_at"?: string;
+          "order_id"?: string;
+          "token_hash"?: string;
+        };
+      };
+      "orders": {
+        Row: {
+          "acceptance_run": string | null;
+          "address": Json | null;
+          "base_cny_cents": number | null;
+          "base_usd_cents": number;
+          "buyer_email": string;
+          "carrier": string | null;
+          "cart_id": string;
+          "cn_destination": string | null;
+          "confirmations": Json;
+          "created_at": string;
+          "display_currency": string;
+          "fx": number;
+          "id": string;
+          "is_test": boolean;
+          "owner_key": string;
+          "paid_at": string | null;
+          "preview_id": string;
+          "preview_snapshot": Json;
+          "promised_ship_by": string | null;
+          "region_key": string;
+          "shipping": Json;
+          "status": string;
+          "tracking_number": string | null;
+          "version": number;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "address"?: Json | null;
+          "base_cny_cents"?: number | null;
+          "base_usd_cents": number;
+          "buyer_email": string;
+          "carrier"?: string | null;
+          "cart_id": string;
+          "cn_destination"?: string | null;
+          "confirmations": Json;
+          "created_at"?: string;
+          "display_currency": string;
+          "fx": number;
+          "id"?: string;
+          "is_test"?: boolean;
+          "owner_key": string;
+          "paid_at"?: string | null;
+          "preview_id": string;
+          "preview_snapshot": Json;
+          "promised_ship_by"?: string | null;
+          "region_key": string;
+          "shipping": Json;
+          "status"?: string;
+          "tracking_number"?: string | null;
+          "version"?: number;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "address"?: Json | null;
+          "base_cny_cents"?: number | null;
+          "base_usd_cents"?: number;
+          "buyer_email"?: string;
+          "carrier"?: string | null;
+          "cart_id"?: string;
+          "cn_destination"?: string | null;
+          "confirmations"?: Json;
+          "created_at"?: string;
+          "display_currency"?: string;
+          "fx"?: number;
+          "id"?: string;
+          "is_test"?: boolean;
+          "owner_key"?: string;
+          "paid_at"?: string | null;
+          "preview_id"?: string;
+          "preview_snapshot"?: Json;
+          "promised_ship_by"?: string | null;
+          "region_key"?: string;
+          "shipping"?: Json;
+          "status"?: string;
+          "tracking_number"?: string | null;
+          "version"?: number;
+        };
+      };
+      "payment_events": {
+        Row: {
+          "acceptance_run": string | null;
+          "fixture": Json | null;
+          "id": string;
+          "kind": string;
+          "order_id": string | null;
+          "provider_event_id": string;
+          "received_at": string;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "fixture"?: Json | null;
+          "id"?: string;
+          "kind": string;
+          "order_id"?: string | null;
+          "provider_event_id": string;
+          "received_at": string;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "fixture"?: Json | null;
+          "id"?: string;
+          "kind"?: string;
+          "order_id"?: string | null;
+          "provider_event_id"?: string;
+          "received_at"?: string;
+        };
+      };
+      "payments": {
+        Row: {
+          "amount": number;
+          "checkout_url": string | null;
+          "created_at": string;
+          "currency": string;
+          "exception_code": string | null;
+          "method": string;
+          "order_id": string;
+          "paid_unconfirmed_since": string | null;
+          "provider_id": string | null;
+          "reservation_id": string;
+          "status": string;
+          "stripe_idempotency_key": string | null;
+          "stripe_return_origin": string | null;
+        };
+        Insert: {
+          "amount": number;
+          "checkout_url"?: string | null;
+          "created_at": string;
+          "currency": string;
+          "exception_code"?: string | null;
+          "method": string;
+          "order_id": string;
+          "paid_unconfirmed_since"?: string | null;
+          "provider_id"?: string | null;
+          "reservation_id"?: string;
+          "status": string;
+          "stripe_idempotency_key"?: string | null;
+          "stripe_return_origin"?: string | null;
+        };
+        Update: {
+          "amount"?: number;
+          "checkout_url"?: string | null;
+          "created_at"?: string;
+          "currency"?: string;
+          "exception_code"?: string | null;
+          "method"?: string;
+          "order_id"?: string;
+          "paid_unconfirmed_since"?: string | null;
+          "provider_id"?: string | null;
+          "reservation_id"?: string;
+          "status"?: string;
+          "stripe_idempotency_key"?: string | null;
+          "stripe_return_origin"?: string | null;
+        };
+      };
       "pr_schemas": {
         Row: {
           "expires_at": string | null;
@@ -118,6 +845,71 @@ export type Database = {
           "sha"?: string | null;
           "status"?: string;
           "updated_at"?: string;
+        };
+      };
+      "previews": {
+        Row: {
+          "acceptance_run": string | null;
+          "created_at": string;
+          "disclaimer_version": string | null;
+          "fixture": Json | null;
+          "id": string;
+          "image_bytes": string | null;
+          "image_path": string | null;
+          "mock_chunk_0": string | null;
+          "mock_chunk_1": string | null;
+          "mock_chunk_2": string | null;
+          "mock_chunk_3": string | null;
+          "owner_key": string;
+          "ready_at": string | null;
+          "region_key": string | null;
+          "requested_at": string | null;
+          "sample_id": string | null;
+          "seed": number | null;
+          "upload_id": string | null;
+          "work_image": string | null;
+        };
+        Insert: {
+          "acceptance_run"?: string | null;
+          "created_at"?: string;
+          "disclaimer_version"?: string | null;
+          "fixture"?: Json | null;
+          "id"?: string;
+          "image_bytes"?: string | null;
+          "image_path"?: string | null;
+          "mock_chunk_0"?: string | null;
+          "mock_chunk_1"?: string | null;
+          "mock_chunk_2"?: string | null;
+          "mock_chunk_3"?: string | null;
+          "owner_key": string;
+          "ready_at"?: string | null;
+          "region_key"?: string | null;
+          "requested_at"?: string | null;
+          "sample_id"?: string | null;
+          "seed"?: number | null;
+          "upload_id"?: string | null;
+          "work_image"?: string | null;
+        };
+        Update: {
+          "acceptance_run"?: string | null;
+          "created_at"?: string;
+          "disclaimer_version"?: string | null;
+          "fixture"?: Json | null;
+          "id"?: string;
+          "image_bytes"?: string | null;
+          "image_path"?: string | null;
+          "mock_chunk_0"?: string | null;
+          "mock_chunk_1"?: string | null;
+          "mock_chunk_2"?: string | null;
+          "mock_chunk_3"?: string | null;
+          "owner_key"?: string;
+          "ready_at"?: string | null;
+          "region_key"?: string | null;
+          "requested_at"?: string | null;
+          "sample_id"?: string | null;
+          "seed"?: number | null;
+          "upload_id"?: string | null;
+          "work_image"?: string | null;
         };
       };
       "product_prices": {
@@ -254,6 +1046,80 @@ export type Database = {
           "region_key"?: string;
         };
       };
+      "rice_intents": {
+        Row: {
+          "amount": number | null;
+          "asset_id": string | null;
+          "attempt": number;
+          "checkout_url": string | null;
+          "created_at": string;
+          "expires_at": string | null;
+          "external_order_id": string;
+          "fixture": Json | null;
+          "id": string;
+          "last_checked_at": string | null;
+          "mock_posts": Json;
+          "mode": string | null;
+          "order_id": string;
+          "payee_id": string | null;
+          "provider_id": string | null;
+          "provider_terminal_confirmed": boolean;
+          "refund_received_at": string | null;
+          "refund_signal_recorded": boolean;
+          "refund_status": string | null;
+          "refund_transaction_id": string | null;
+          "status": string;
+          "transaction_id": string | null;
+        };
+        Insert: {
+          "amount"?: number | null;
+          "asset_id"?: string | null;
+          "attempt": number;
+          "checkout_url"?: string | null;
+          "created_at": string;
+          "expires_at"?: string | null;
+          "external_order_id": string;
+          "fixture"?: Json | null;
+          "id"?: string;
+          "last_checked_at"?: string | null;
+          "mock_posts"?: Json;
+          "mode"?: string | null;
+          "order_id": string;
+          "payee_id"?: string | null;
+          "provider_id"?: string | null;
+          "provider_terminal_confirmed"?: boolean;
+          "refund_received_at"?: string | null;
+          "refund_signal_recorded"?: boolean;
+          "refund_status"?: string | null;
+          "refund_transaction_id"?: string | null;
+          "status": string;
+          "transaction_id"?: string | null;
+        };
+        Update: {
+          "amount"?: number | null;
+          "asset_id"?: string | null;
+          "attempt"?: number;
+          "checkout_url"?: string | null;
+          "created_at"?: string;
+          "expires_at"?: string | null;
+          "external_order_id"?: string;
+          "fixture"?: Json | null;
+          "id"?: string;
+          "last_checked_at"?: string | null;
+          "mock_posts"?: Json;
+          "mode"?: string | null;
+          "order_id"?: string;
+          "payee_id"?: string | null;
+          "provider_id"?: string | null;
+          "provider_terminal_confirmed"?: boolean;
+          "refund_received_at"?: string | null;
+          "refund_signal_recorded"?: boolean;
+          "refund_status"?: string | null;
+          "refund_transaction_id"?: string | null;
+          "status"?: string;
+          "transaction_id"?: string | null;
+        };
+      };
       "sample_designs": {
         Row: {
           "approved_at": string | null;
@@ -295,6 +1161,76 @@ export type Database = {
           "week_start"?: string;
         };
       };
+      "semi_invitations": {
+        Row: {
+          "created_at": string;
+          "created_by": string;
+          "expires_at": string;
+          "id": string;
+          "invited_access": string;
+          "redeemed_at": string | null;
+          "revoked_at": string | null;
+          "run_id": string | null;
+          "token_hash": string;
+        };
+        Insert: {
+          "created_at": string;
+          "created_by": string;
+          "expires_at": string;
+          "id"?: string;
+          "invited_access": string;
+          "redeemed_at"?: string | null;
+          "revoked_at"?: string | null;
+          "run_id"?: string | null;
+          "token_hash": string;
+        };
+        Update: {
+          "created_at"?: string;
+          "created_by"?: string;
+          "expires_at"?: string;
+          "id"?: string;
+          "invited_access"?: string;
+          "redeemed_at"?: string | null;
+          "revoked_at"?: string | null;
+          "run_id"?: string | null;
+          "token_hash"?: string;
+        };
+      };
+      "sessions": {
+        Row: {
+          "access_kind": string | null;
+          "actor_id": string | null;
+          "browser_hash": string | null;
+          "expires_at": string;
+          "provider": string | null;
+          "revoked_at": string | null;
+          "run_id": string | null;
+          "subject": string | null;
+          "token_hash": string;
+        };
+        Insert: {
+          "access_kind"?: string | null;
+          "actor_id"?: string | null;
+          "browser_hash"?: string | null;
+          "expires_at": string;
+          "provider"?: string | null;
+          "revoked_at"?: string | null;
+          "run_id"?: string | null;
+          "subject"?: string | null;
+          "token_hash": string;
+        };
+        Update: {
+          "access_kind"?: string | null;
+          "actor_id"?: string | null;
+          "browser_hash"?: string | null;
+          "expires_at"?: string;
+          "provider"?: string | null;
+          "revoked_at"?: string | null;
+          "run_id"?: string | null;
+          "subject"?: string | null;
+          "token_hash"?: string;
+        };
+      };
       "settings": {
         Row: {
           "setting_key": string;
@@ -330,6 +1266,67 @@ export type Database = {
           "country_code"?: string;
           "currency"?: string;
           "region_key"?: string;
+        };
+      };
+      "stripe_attempt_history": {
+        Row: {
+          "amount": number;
+          "archived_at": string;
+          "checkout_url": string | null;
+          "created_at": string;
+          "currency": string;
+          "exception_code": string | null;
+          "order_id": string;
+          "paid_unconfirmed_since": string | null;
+          "provider_id": string;
+          "reservation_id": string;
+          "status": string;
+        };
+        Insert: {
+          "amount": number;
+          "archived_at": string;
+          "checkout_url"?: string | null;
+          "created_at": string;
+          "currency": string;
+          "exception_code"?: string | null;
+          "order_id": string;
+          "paid_unconfirmed_since"?: string | null;
+          "provider_id": string;
+          "reservation_id": string;
+          "status": string;
+        };
+        Update: {
+          "amount"?: number;
+          "archived_at"?: string;
+          "checkout_url"?: string | null;
+          "created_at"?: string;
+          "currency"?: string;
+          "exception_code"?: string | null;
+          "order_id"?: string;
+          "paid_unconfirmed_since"?: string | null;
+          "provider_id"?: string;
+          "reservation_id"?: string;
+          "status"?: string;
+        };
+      };
+      "takedown_requests": {
+        Row: {
+          "actor_id": string;
+          "requested_at": string;
+          "run_id": string | null;
+          "upload_id": string;
+        };
+        Insert: {
+          "actor_id": string;
+          "requested_at"?: string;
+          "run_id"?: string | null;
+          "upload_id": string;
+        };
+        Update: {
+          "actor_id"?: string;
+          "requested_at"?: string;
+          "run_id"?: string | null;
+          "upload_id"?: string;
         };
       };
       "tasks": {
