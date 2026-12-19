@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { branchOwner } from "./guard.mjs";
-import { classifyMainMerge } from "./release-rules.mjs";
+import { classifyMainMerge, isLockedDataFix, isMainSync, isProductionRelease } from "./release-rules.mjs";
 import { verifyModules } from "../../.ai/bin/batch-state.mjs";
 
 const repository = process.env.GITHUB_REPOSITORY;
@@ -32,17 +32,213 @@ function isMaintainer(login) {
   return typeof maintainer === "string" && maintainer.length > 0 && login === maintainer;
 }
 
-const approvedFoundationRepairs = new Map();
+// True when this exact blob is one of the versions of the path that main has had.
+function blobOnMain(path, blob) {
+  return git("rev-list", "origin/main", "--", path).split("\n").filter(Boolean).some((commit) => {
+    try {
+      return git("rev-parse", commit + ":" + path) === blob;
+    } catch {
+      return false;
+    }
+  });
+}
+
+function syncChanges(parent, sha) {
+  return git("diff", "--name-status", "--no-renames", parent, sha).split("\n").filter(Boolean).map((line) => {
+    const [status, path] = line.split("\t");
+    const entry = status === "D" ? "" : git("ls-tree", sha, "--", path);
+    const [mode, , blob] = entry.split(/[ \t]/);
+    return [status, path, blob, mode];
+  });
+}
+
+// Maintainer-reviewed foundation repairs. Each entry covers exactly one pull request head and its listed paths.
+// PR 96: front-end overhaul (background dye trail, storefront layout and Playground, pill buttons and region menu, regional galleries).
+const approvedFoundationRepairs = new Map([[96, {
+  branch: "fix/foundation-23",
+  reviewedBase: "84d5f0158b50e9c9dec74659ae8da2da93a62f73",
+  reviewedHead: "8be30585fe3dd34c327af8cb5e4b8bbe7ca7a80f",
+  evidenceHead: "ac60e7c6b006944db526fb384dac3326f0a1f1af", // PR 99 ran the full suite with the reviewed repair in its history.
+  paths: [
+    "docs/decisions/foundation.md",
+    "docs/decisions/storefront.md",
+    "docs/decisions/visual-fx.md",
+    "e2e/features/storefront/gallery.spec.ts",
+    "e2e/features/storefront/page-metadata.spec.ts",
+    "e2e/features/storefront/playground.spec.ts",
+    "e2e/features/visual-fx/effects.spec.ts",
+    "public/fixtures/visual-fx/README.md",
+    "public/fixtures/visual-fx/linen-tile.webp",
+    "public/gallery/cn/01.webp",
+    "public/gallery/cn/02.webp",
+    "public/gallery/cn/03.webp",
+    "public/gallery/cn/04.webp",
+    "public/gallery/cn/05.webp",
+    "public/gallery/cn/06.webp",
+    "public/gallery/cn/07.webp",
+    "public/gallery/cn/08.webp",
+    "public/gallery/cn/09.webp",
+    "public/gallery/cn/10.webp",
+    "public/gallery/eu/01.webp",
+    "public/gallery/eu/02.webp",
+    "public/gallery/eu/03.webp",
+    "public/gallery/eu/04.webp",
+    "public/gallery/eu/05.webp",
+    "public/gallery/eu/06.webp",
+    "public/gallery/eu/07.webp",
+    "public/gallery/eu/08.webp",
+    "public/gallery/eu/09.webp",
+    "public/gallery/eu/10.webp",
+    "public/gallery/latam/01.webp",
+    "public/gallery/latam/02.webp",
+    "public/gallery/latam/03.webp",
+    "public/gallery/latam/04.webp",
+    "public/gallery/latam/05.webp",
+    "public/gallery/latam/06.webp",
+    "public/gallery/latam/07.webp",
+    "public/gallery/latam/08.webp",
+    "public/gallery/latam/09.webp",
+    "public/gallery/latam/10.webp",
+    "public/gallery/me/01.webp",
+    "public/gallery/me/02.webp",
+    "public/gallery/me/03.webp",
+    "public/gallery/me/04.webp",
+    "public/gallery/me/05.webp",
+    "public/gallery/me/06.webp",
+    "public/gallery/me/07.webp",
+    "public/gallery/me/08.webp",
+    "public/gallery/me/09.webp",
+    "public/gallery/me/10.webp",
+    "public/gallery/us/01.webp",
+    "public/gallery/us/02.webp",
+    "public/gallery/us/03.webp",
+    "public/gallery/us/04.webp",
+    "public/gallery/us/05.webp",
+    "public/gallery/us/06.webp",
+    "public/gallery/us/07.webp",
+    "public/gallery/us/08.webp",
+    "public/gallery/us/09.webp",
+    "public/gallery/us/10.webp",
+    "public/playground/cn/cn-01-indigo.webp",
+    "public/playground/cn/cn-01-source.webp",
+    "public/playground/cn/cn-07-indigo.webp",
+    "public/playground/cn/cn-07-source.webp",
+    "public/playground/cn/cn-08-indigo.webp",
+    "public/playground/cn/cn-08-source.webp",
+    "public/playground/cn/cn-10-indigo.webp",
+    "public/playground/cn/cn-10-source.webp",
+    "public/playground/cn/cn-naiwa-indigo.webp",
+    "public/playground/cn/cn-naiwa-source.webp",
+    "public/playground/eu/eu-02-indigo.webp",
+    "public/playground/eu/eu-02-source.webp",
+    "public/playground/eu/eu-04-indigo.webp",
+    "public/playground/eu/eu-04-source.webp",
+    "public/playground/eu/eu-06-indigo.webp",
+    "public/playground/eu/eu-06-source.webp",
+    "public/playground/eu/eu-08-indigo.webp",
+    "public/playground/eu/eu-08-source.webp",
+    "public/playground/eu/eu-09-indigo.webp",
+    "public/playground/eu/eu-09-source.webp",
+    "public/playground/latam/latam-01-indigo.webp",
+    "public/playground/latam/latam-01-source.webp",
+    "public/playground/latam/latam-03-indigo.webp",
+    "public/playground/latam/latam-03-source.webp",
+    "public/playground/latam/latam-06-indigo.webp",
+    "public/playground/latam/latam-06-source.webp",
+    "public/playground/latam/latam-07-indigo.webp",
+    "public/playground/latam/latam-07-source.webp",
+    "public/playground/latam/latam-10-indigo.webp",
+    "public/playground/latam/latam-10-source.webp",
+    "public/playground/me/me-02-indigo.webp",
+    "public/playground/me/me-02-source.webp",
+    "public/playground/me/me-04-indigo.webp",
+    "public/playground/me/me-04-source.webp",
+    "public/playground/me/me-05-indigo.webp",
+    "public/playground/me/me-05-source.webp",
+    "public/playground/me/me-07-indigo.webp",
+    "public/playground/me/me-07-source.webp",
+    "public/playground/me/me-09-indigo.webp",
+    "public/playground/me/me-09-source.webp",
+    "public/playground/us/us-01-indigo.webp",
+    "public/playground/us/us-01-source.webp",
+    "public/playground/us/us-02-indigo.webp",
+    "public/playground/us/us-02-source.webp",
+    "public/playground/us/us-03-indigo.webp",
+    "public/playground/us/us-03-source.webp",
+    "public/playground/us/us-04-indigo.webp",
+    "public/playground/us/us-04-source.webp",
+    "public/playground/us/us-05-indigo.webp",
+    "public/playground/us/us-05-source.webp",
+    "src/app/[region]/(legal)/privacy/page.tsx",
+    "src/app/[region]/(legal)/report/page.tsx",
+    "src/app/[region]/(legal)/returns/page.tsx",
+    "src/app/[region]/(legal)/terms/page.tsx",
+    "src/app/[region]/contact/page.tsx",
+    "src/app/[region]/page.tsx",
+    "src/app/[region]/products/[slug]/page.tsx",
+    "src/app/[region]/products/page.tsx",
+    "src/app/globals.css",
+    "src/features/foundation/messages/ar.json",
+    "src/features/foundation/messages/en.json",
+    "src/features/foundation/messages/es.json",
+    "src/features/foundation/messages/zh-Hant.json",
+    "src/features/foundation/messages/zh.json",
+    "src/features/foundation/navigation.tsx",
+    "src/features/storefront/catalog.ts",
+    "src/features/storefront/copy.ts",
+    "src/features/storefront/gallery.ts",
+    "src/features/storefront/language.test.ts",
+    "src/features/storefront/language.ts",
+    "src/features/storefront/legal-page.tsx",
+    "src/features/storefront/links.tsx",
+    "src/features/storefront/messages/ar.json",
+    "src/features/storefront/messages/en.json",
+    "src/features/storefront/messages/es.json",
+    "src/features/storefront/messages/zh-Hant.json",
+    "src/features/storefront/messages/zh.json",
+    "src/features/storefront/page-metadata.ts",
+    "src/features/storefront/playground-api.ts",
+    "src/features/storefront/playground-client.tsx",
+    "src/features/storefront/playground-data.ts",
+    "src/features/storefront/playground.css",
+    "src/features/storefront/playground.test.ts",
+    "src/features/storefront/playground.tsx",
+    "src/features/storefront/presentation.ts",
+    "src/features/storefront/price.ts",
+    "src/features/storefront/product-list.tsx",
+    "src/features/storefront/region-gallery.tsx",
+    "src/features/storefront/showcase.css",
+    "src/features/storefront/slots.tsx",
+    "src/features/visual-fx/dye-sprites.ts",
+    "src/features/visual-fx/hero-dye.tsx",
+    "src/features/visual-fx/slots.tsx",
+    "src/features/visual-fx/visual-fx.css",
+  ],
+}]]);
 
 function isApprovedFoundationRepair(pr, parent, merged) {
   const reviewed = approvedFoundationRepairs.get(pr.number);
   if (!reviewed || pr.head.ref !== reviewed.branch || pr.head.sha !== reviewed.reviewedHead ||
       !isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login)) return false;
   // These approvals cover only the reviewed patches. The normal module guard does not own those paths.
-  const { reviewedBase, reviewedHead, paths } = reviewed;
-  return git("merge-base", parent, reviewedHead) === reviewedBase &&
-    git("diff", "--name-only", "--no-renames", parent, merged) === paths.join("\n") &&
-    git("ls-tree", merged, "--", ...paths) === git("ls-tree", reviewedHead, "--", ...paths);
+  const { reviewedBase, reviewedHead, evidenceHead, paths } = reviewed;
+  if (git("merge-base", parent, reviewedHead) !== reviewedBase ||
+      git("diff", "--name-only", "--no-renames", parent, merged) !== paths.join("\n") ||
+      git("ls-tree", merged, "--", ...paths) !== git("ls-tree", reviewedHead, "--", ...paths)) return false;
+  requireEvidence(fullSha.test(evidenceHead), "Missing full evidence head for foundation repair " + pr.number);
+  // A squash-merged evidence head may no longer have a branch of its own.
+  try {
+    git("cat-file", "-e", evidenceHead + "^{commit}");
+  } catch {
+    git("fetch", "--no-tags", "--no-write-fetch-head", "origin", evidenceHead);
+  }
+  requireEvidence(git("merge-base", merged, evidenceHead) === merged,
+    "Foundation repair merge must be an ancestor of its evidence head");
+  requireEvidence(
+    git("--literal-pathspecs", "ls-tree", "--full-tree", evidenceHead, "--", ...paths) ===
+      git("--literal-pathspecs", "ls-tree", "--full-tree", merged, "--", ...paths),
+    "Foundation repair evidence must match all reviewed paths");
+  return true;
 }
 
 function readReviews(pr, head) {
@@ -118,16 +314,20 @@ function releasesThrough(target, requireChecks = true) {
     const typeSync = /^fix\/foundation-[1-9][0-9]*$/.test(branch) &&
       isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login) &&
       git("diff", "--name-status", fields[1], sha) === "M\tsrc/lib/database.types.ts";
+    const lockedDataFix = isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login) &&
+      isLockedDataFix(branch, git("diff", "--name-status", "--no-renames", fields[1], sha));
+    const mainSync = isMaintainer(pr.merged_by?.login ?? api("pulls/" + pr.number).merged_by?.login) &&
+      isMainSync(branch, syncChanges(fields[1], sha), blobOnMain);
     const foundationRepair = isApprovedFoundationRepair(pr, fields[1], sha);
-    requireEvidence(owner || auxiliary || typeSync || foundationRepair, "Unrecognised integration merge " + sha);
-    if (requireChecks && !typeSync && !hasTrustedSchemaStatus(sha)) {
-      const head = pr.head.sha;
+    requireEvidence(owner || auxiliary || typeSync || lockedDataFix || mainSync || foundationRepair, "Unrecognised integration merge " + sha);
+    if (requireChecks && !typeSync && !lockedDataFix && !mainSync && !hasTrustedSchemaStatus(sha)) {
+      const head = foundationRepair ? approvedFoundationRepairs.get(pr.number).evidenceHead : pr.head.sha;
       requireEvidence(fullSha.test(head), "Missing reviewed pull request head");
-      // GitHub requires these named checks on the reviewed head. The target guard
-      // also stamps the head with its trusted workflow run URL.
+      // Named checks apply to the selected evidence head. The target guard
+      // stamps ordinary PR heads with its trusted workflow run URL.
       const statuses = api("commits/" + head + "/statuses?per_page=100", true).flat();
       const checkRuns = api("commits/" + head + "/check-runs?filter=latest&per_page=100", true).flatMap((page) => page.check_runs);
-      const guard = statuses.find((status) => status.context === "guard");
+      const guard = foundationRepair ? undefined : statuses.find((status) => status.context === "guard");
       const trustedUrl = new RegExp("^https://github\\.com/" + repository.replaceAll(".", "\\.") + "/actions/runs/(\\d+)$");
       const guardRunId = trustedUrl.exec(guard?.target_url ?? "")?.[1];
       const guardRun = guardRunId && api("actions/runs/" + guardRunId);
@@ -170,6 +370,24 @@ function manual(event) {
     isMaintainer(process.env.GITHUB_TRIGGERING_ACTOR), "Start manual migrations from protected main as the maintainer");
   requireEvidence(fullSha.test(ref) && /^[1-9]\d*$/.test(value), "Enter the reviewed full SHA and PR number");
   const pr = api("pulls/" + value);
+  if (mode === "production") {
+    // A merged main release pull request (for example integration or a release branch merged by the maintainer).
+    let containedInMerge = false;
+    try {
+      git("merge-base", "--is-ancestor", ref, pr.merge_commit_sha ?? "");
+      containedInMerge = true;
+    } catch {
+      containedInMerge = false;
+    }
+    requireEvidence(isProductionRelease({
+      pr, ref, maintainer, repository, reviewedSha: process.env.REVIEWED_SHA, containedInMerge,
+    }), "Use a maintainer-merged main pull request that contains this independently confirmed SHA");
+    const statuses = api("commits/" + ref + "/statuses?per_page=100", true).flat();
+    requireEvidence(hasTrustedSchemaStatus(ref), "Test schema must already be green on this SHA");
+    const checks = statuses.find((status) => status.context === "e2e");
+    requireEvidence(checks?.state === "success" && checks.creator?.login === "github-actions[bot]", "E2E must already be green on this SHA");
+    return releasesThrough(ref);
+  }
   requireEvidence(pr.base.ref === "main" && pr.head.repo?.full_name === repository,
     "Select the in-repository pull request targeting main");
   if (mode === "bootstrap-test") {
@@ -177,13 +395,7 @@ function manual(event) {
     requireEvidence(process.env.REVIEWED_SHA === ref, "The maintainer must independently confirm this exact SHA");
     return [{ sha: ref, owner: "foundation", reviewedBootstrap: true }];
   }
-  requireEvidence(mode === "production" && pr.head.ref === "integration" && pr.head.sha === ref &&
-    (readReviews(pr, ref) || process.env.REVIEWED_SHA === ref), "Use the maintainer-reviewed integration release SHA");
-  const statuses = api("commits/" + ref + "/statuses?per_page=100", true).flat();
-  requireEvidence(hasTrustedSchemaStatus(ref), "Test schema must already be green on this SHA");
-  const checks = statuses.find((status) => status.context === "e2e");
-  requireEvidence(checks?.state === "success" && checks.creator?.login === "github-actions[bot]", "E2E must already be green on this SHA");
-  return releasesThrough(ref);
+  throw new Error("Select a supported manual migration mode");
 }
 
 try {

@@ -1,48 +1,56 @@
 name: Production read-only smoke
 
+# Runs only from main: a manual run or a schedule on any other ref fails at once.
+# Anonymous checks of the live site: public pages, closed test entrances, private fixtures and the health summary.
+# Manual runs may name the commit that should be live. The scheduled run stays silent until PRODUCTION_ORIGIN is set,
+# then every failure notifies the repository watchers through the normal Actions failure email.
 on:
   workflow_dispatch:
+    inputs:
+      expected_revision:
+        description: Full commit SHA that should be live (optional)
+        type: string
+        required: false
+  schedule:
+    - cron: '*/30 * * * *'
 
-permissions: {}
+permissions:
+  contents: read
+
+concurrency:
+  group: production-readonly
+  cancel-in-progress: false
 
 jobs:
   smoke:
+    if: github.event_name == 'workflow_dispatch' || vars.PRODUCTION_ORIGIN != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: Check public and private routes without signing in
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo 'Run the production smoke from main only.'
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: .github/scripts/prod-smoke.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - name: Check public and closed routes without signing in
         shell: bash
         env:
           SITE_ORIGIN: ${{ vars.PRODUCTION_ORIGIN }}
           PRIVATE_PROBE_PATH: ${{ vars.PRODUCTION_PRIVATE_PROBE_PATH }}
+          EXPECTED_REVISION: ${{ inputs.expected_revision }}
         run: |
           set -euo pipefail
-          if [[ ! "$SITE_ORIGIN" =~ ^https://[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then
-            echo 'Set PRODUCTION_ORIGIN to the HTTPS origin of the live site.'
+          if [[ -n "$EXPECTED_REVISION" && ! "$EXPECTED_REVISION" =~ ^[a-f0-9]{40}$ ]]; then
+            echo 'Enter the full commit SHA.'
             exit 1
           fi
-          if [[ ! "$PRIVATE_PROBE_PATH" =~ ^/[A-Za-z0-9_-]+(/[A-Za-z0-9_.~-]+)*$ ||
-                "$PRIVATE_PROBE_PATH" == '/debug' ||
-                "$PRIVATE_PROBE_PATH" =~ /\.{1,2}(/|$) ]]; then
-            echo 'Set PRODUCTION_PRIVATE_PROBE_PATH to a separate existing private fixture.'
-            exit 1
-          fi
-
-          check_route() {
-            local label="$1" route="$2" expected="$3" status
-            if ! status=$(curl --disable --silent --proto '=https' --request GET \
-                --connect-timeout 5 --max-time 15 --output /dev/null \
-                --write-out '%{http_code}' "${SITE_ORIGIN}${route}"); then
-              echo "${label}: connection failed."
-              return 1
-            fi
-            if [[ ! "$status" =~ ^($expected)$ ]]; then
-              echo "${label}: unexpected HTTP ${status}."
-              return 1
-            fi
-            echo "${label}: HTTP ${status}."
-          }
-
-          check_route 'Homepage' '/' '2[0-9][0-9]'
-          check_route 'Diagnostics' '/debug' '404'
-          check_route 'Private fixture' "$PRIVATE_PROBE_PATH" '401|403|404'
+          node .github/scripts/prod-smoke.mjs

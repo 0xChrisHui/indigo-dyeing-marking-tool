@@ -1,19 +1,30 @@
 import "server-only";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { AdminIdentity } from "./adapters/admin-auth";
 import { mockSessionCookie } from "./adapters/admin-auth/mock";
 import { resolveAdapter } from "./adapters/resolver";
+import { isProduction } from "./environment";
 
 export function matchesSecret(candidate: string | null, expected: string | undefined): boolean {
   if (!candidate || !expected) return false;
-  const left = Buffer.from(candidate);
-  const right = Buffer.from(expected);
-  return left.length === right.length && timingSafeEqual(left, right);
+  // Compare fixed-length digests so the comparison time does not reveal the length of the expected value.
+  const left = createHash("sha256").update(candidate).digest();
+  const right = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(left, right);
 }
 
 export function testTarget(): boolean {
   return process.env.VERCEL_ENV !== "production" && ["test", "manual-test"].includes(process.env.TARGET_KIND ?? "");
+}
+
+// Vercel Cron calls the production-only scheduled entry with the project's CRON_SECRET as a bearer token.
+export function authorizeCron(request: Request): boolean {
+  if (!isProduction(process.env)) return false;
+  const secret = process.env.CRON_SECRET;
+  const header = request.headers.get("authorization");
+  if (!secret || secret.length < 16 || !header || header.length > 512) return false;
+  return matchesSecret(header, "Bearer " + secret);
 }
 
 export function authorizeJobs(request: Request): boolean {

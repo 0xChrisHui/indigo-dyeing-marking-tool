@@ -53,3 +53,4 @@
 ^src/instrumentation\.ts$
 ^src/app/api/(health/|foundation/|jobs/run/|region/|webhooks/sample/)
 ^src/app/\[region\]/foundation/
+^src/app/api/jobs/cron/
