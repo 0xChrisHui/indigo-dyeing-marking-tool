@@ -1,0 +1,64 @@
+name: database backup and restore drill
+# Dumps the shared TEST schema, restores it into a throwaway local database and compares it with the source.
+# Test data is synthetic. The dump stays on the runner and is never uploaded. Nothing is written to the test database.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backup-restore-drill
+  cancel-in-progress: false
+jobs:
+  drill:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: db-admin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .github/scripts
+      - name: Prepare matching PostgreSQL client tools
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.TEST_MIGRATOR_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
+          EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$SOURCE_DATABASE_URL"
+          major=$(node .github/scripts/backup-drill.mjs server-major)
+          [[ "$major" =~ ^[0-9]{2}$ ]]
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y --no-install-recommends "postgresql-client-$major" >/dev/null
+          echo "PG_MAJOR=$major" >> "$GITHUB_ENV"
+      - name: Start a scratch database of the same major version
+        run: |
+          set -euo pipefail
+          docker run -d --name scratch -e POSTGRES_HOST_AUTH_METHOD=trust -p 55432:5432 "postgres:$PG_MAJOR" >/dev/null
+          for _ in $(seq 1 30); do docker exec scratch pg_isready -q && break; sleep 2; done
+          docker exec scratch pg_isready -q
+      - name: Dump, restore and compare
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.TEST_MIGRATOR_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ${{ vars.EXPECTED_DATABASE_HOST }}
+          EXPECTED_DATABASE_NAME: ${{ vars.EXPECTED_DATABASE_NAME }}
+          SCRATCH_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$SOURCE_DATABASE_URL"
+          node .github/scripts/backup-drill.mjs snapshot-source > before.json
+          node .github/scripts/backup-drill.mjs dump "$RUNNER_TEMP/test-schema.dump"
+          node .github/scripts/backup-drill.mjs snapshot-source > after.json
+          node .github/scripts/backup-drill.mjs restore "$RUNNER_TEMP/test-schema.dump"
+          node .github/scripts/backup-drill.mjs snapshot-scratch > restored.json
+          node .github/scripts/backup-drill.mjs compare before.json after.json restored.json
+      - name: Remove the scratch database and dump
+        if: always()
+        run: |
+          docker rm -f scratch >/dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/test-schema.dump"

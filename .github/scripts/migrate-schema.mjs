@@ -175,22 +175,22 @@ export async function assertTables(client, schema, scope) {
   if (rows.length) throw new Error("Fix RLS, explicit policies and role grants on " + rows.map((row) => row.relname).join(", "));
 }
 
-export function connect(target, scope) {
+// Validates a direct (not pooled) Neon connection for the remote targets without ever echoing the connection values.
+// Production reads its own variables so a test credential can never satisfy it, and the reverse.
+export function remoteConnection(target, scope, env = process.env) {
   const expected = scope + "_migrator";
-  if (target === "local") {
-    const url = new URL(process.env.LOCAL_DATABASE_URL ?? "");
-    if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) throw new Error("Local rehearsal requires a loopback database");
-    return new Client({ connectionString: url.toString(), connectionTimeoutMillis: 5000 });
+  if ((target !== "test" || scope !== "test") && (target !== "production" || scope !== "prod")) {
+    throw new Error("Check the expected direct Neon host, database, role and TLS options.");
   }
   let url;
   try {
-    url = new URL(process.env.SCHEMA_DATABASE_URL ?? "");
+    url = new URL(env.SCHEMA_DATABASE_URL ?? "");
   } catch {
     throw new Error("Configure the expected direct Neon database connection.");
   }
-  const host = process.env.EXPECTED_DATABASE_HOST;
-  const database = process.env.EXPECTED_DATABASE_NAME;
-  if (target !== "test" || !host || host !== url.hostname || !/^[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/.test(host) ||
+  const host = env.EXPECTED_DATABASE_HOST;
+  const database = env.EXPECTED_DATABASE_NAME;
+  if (!host || host !== url.hostname || !/^[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/.test(host) ||
       host.split(".")[0].endsWith("-pooler") || url.username !== expected ||
       (url.port && url.port !== "5432") || !database || url.pathname !== "/" + database ||
       !["postgres:", "postgresql:"].includes(url.protocol) ||
@@ -199,7 +199,16 @@ export function connect(target, scope) {
     throw new Error("Check the expected direct Neon host, database, role and TLS options.");
   }
   url.search = "";
-  return new Client({ connectionString: url.toString(), ssl: { rejectUnauthorized: true }, enableChannelBinding: true, connectionTimeoutMillis: 5000 });
+  return { connectionString: url.toString(), ssl: { rejectUnauthorized: true }, enableChannelBinding: true, connectionTimeoutMillis: 5000 };
+}
+
+export function connect(target, scope) {
+  if (target === "local") {
+    const url = new URL(process.env.LOCAL_DATABASE_URL ?? "");
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) throw new Error("Local rehearsal requires a loopback database");
+    return new Client({ connectionString: url.toString(), connectionTimeoutMillis: 5000 });
+  }
+  return new Client(remoteConnection(target, scope));
 }
 
 export async function migrate({ target, batches, expected, output, seed, expectedDir, snapshots }) {

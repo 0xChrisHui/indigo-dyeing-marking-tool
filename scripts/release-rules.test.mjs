@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyMainMerge, isLockedDataFix, isMainSync, maxSyncFiles } from "../.github/scripts/release-rules.mjs";
+import { classifyMainMerge, isLockedDataFix, isMainSync, isProductionRelease, maxSyncFiles } from "../.github/scripts/release-rules.mjs";
 
 const migration = (name) => "supabase/migrations/" + name;
 
@@ -113,3 +113,30 @@ describe("isMainSync", () => {
     expect(isMainSync("fix/foundation-14", many.slice(0, maxSyncFiles), everything)).toBe(true);
   });
 });
+
+describe("isProductionRelease", () => {
+  const ref = "a".repeat(40);
+  const repository = "owner/project";
+  const pr = { base: { ref: "main" }, merged_at: "2026-12-20T00:00:00Z", head: { repo: { full_name: repository } },
+    merged_by: { login: "maintainer" }, merge_commit_sha: "b".repeat(40) };
+  const accepted = { pr, ref, maintainer: "maintainer", repository, reviewedSha: ref, containedInMerge: true };
+
+  it("accepts a maintainer-merged main pull request that contains the independently confirmed SHA", () => {
+    expect(isProductionRelease(accepted)).toBe(true);
+  });
+
+  it.each([
+    ["an unconfirmed SHA", { reviewedSha: undefined }],
+    ["a confirmation for a different SHA", { reviewedSha: "c".repeat(40) }],
+    ["a SHA outside the merge", { containedInMerge: false }],
+    ["a short SHA", { ref: "abc123", reviewedSha: "abc123" }],
+    ["a missing maintainer", { maintainer: undefined }],
+    ["an open pull request", { pr: { ...pr, merged_at: null } }],
+    ["a pull request into another branch", { pr: { ...pr, base: { ref: "integration" } } }],
+    ["a fork pull request", { pr: { ...pr, head: { repo: { full_name: "other/project" } } } }],
+    ["a merge by someone else", { pr: { ...pr, merged_by: { login: "machine" } } }],
+  ])("rejects %s", (_name, change) => {
+    expect(isProductionRelease({ ...accepted, ...change })).toBe(false);
+  });
+});
+

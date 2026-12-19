@@ -14,23 +14,31 @@ type Database = {
 
 class BootstrapError extends Error {}
 
-export function connectionOptions(env: Readonly<Record<string, string | undefined>>) {
-  const url = URL.parse(env.TEST_MIGRATOR_DATABASE_URL ?? "");
-  const host = env.EXPECTED_DATABASE_HOST;
-  const database = env.EXPECTED_DATABASE_NAME;
+export type BindingTarget = "test" | "production";
+const targets = {
+  test: { role: "test_migrator", schema: "business_test", url: "TEST_MIGRATOR_DATABASE_URL", host: "EXPECTED_DATABASE_HOST", database: "EXPECTED_DATABASE_NAME" },
+  production: { role: "prod_migrator", schema: "business_prod", url: "PROD_MIGRATOR_DATABASE_URL", host: "PRODUCTION_DATABASE_HOST", database: "PRODUCTION_DATABASE_NAME" },
+} as const;
+
+export function connectionOptions(env: Readonly<Record<string, string | undefined>>, target: BindingTarget = "test") {
+  const names = targets[target];
+  const url = URL.parse(env[names.url] ?? "");
+  const host = env[names.host];
+  const database = env[names.database];
   if (!url || !host || host !== url.hostname || !/^[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/.test(host) ||
-      host.split(".")[0]?.endsWith("-pooler") || url.username !== "test_migrator" ||
+      host.split(".")[0]?.endsWith("-pooler") || url.username !== names.role ||
       (url.port && url.port !== "5432") || !database || url.pathname !== "/" + database || url.hash ||
       !["postgres:", "postgresql:"].includes(url.protocol) ||
       !["require", "verify-full"].includes(url.searchParams.get("sslmode") ?? "") ||
       [...url.searchParams.keys()].some((key) => !["sslmode", "channel_binding"].includes(key))) {
-    throw new BootstrapError("Expected the direct Neon test_migrator connection with TLS.");
+    throw new BootstrapError("Expected the direct Neon " + names.role + " connection with TLS.");
   }
   url.search = "";
   return { connectionString: url.toString(), ssl: { rejectUnauthorized: true }, enableChannelBinding: true, connectionTimeoutMillis: 5000 };
 }
 
-export async function bindFirstAdmin(db: Database, issuer: string, input: unknown) {
+export async function bindFirstAdmin(db: Database, issuer: string, input: unknown, target: BindingTarget = "test") {
+  const names = targets[target];
   const origin = URL.parse(issuer);
   const approved = confirmation.safeParse(input);
   if (!approved.success || !origin || origin.protocol !== "https:" || origin.username || origin.password || origin.search || origin.hash) {
@@ -40,10 +48,10 @@ export async function bindFirstAdmin(db: Database, issuer: string, input: unknow
 
   await db.query("begin");
   try {
-    await db.query("set local lock_timeout = '5s'; set local statement_timeout = '15s'; set local search_path to business_test, pg_catalog");
+    await db.query("set local lock_timeout = '5s'; set local statement_timeout = '15s'; set local search_path to " + names.schema + ", pg_catalog");
     const { rows: [identity] } = await db.query("select current_user as role, current_schema() as schema");
-    if (identity?.role !== "test_migrator" || identity.schema !== "business_test") {
-      throw new BootstrapError("Expected the shared test schema and test migration role.");
+    if (identity?.role !== names.role || identity.schema !== names.schema) {
+      throw new BootstrapError("Expected the " + target + " schema and its migration role.");
     }
     await db.query("lock table profiles, profile_identities in share row exclusive mode");
     const existing = await db.query(
@@ -72,22 +80,24 @@ export async function bindFirstAdmin(db: Database, issuer: string, input: unknow
   }
 }
 
-async function main() {
+async function main(target: BindingTarget) {
   if (process.stdin.isTTY) throw new BootstrapError("Pass the private confirmation JSON on standard input.");
   const input: unknown = JSON.parse(readFileSync(0, "utf8"));
-  const db = new Client(connectionOptions(process.env));
+  const db = new Client(connectionOptions(process.env, target));
   await db.connect();
   try {
-    await bindFirstAdmin(db, process.env.SEMI_ISSUER ?? "", input);
+    await bindFirstAdmin(db, process.env.SEMI_ISSUER ?? "", input, target);
   } finally {
     await db.end();
   }
 }
 
 if (import.meta.main) {
+  // Production binding is explicit: run with --production, and never with the test variables.
+  const target: BindingTarget = process.argv.includes("--production") ? "production" : "test";
   try {
-    await main();
-    console.log("First Semi administrator bound in business_test.");
+    await main(target);
+    console.log("First Semi administrator bound in " + targets[target].schema + ".");
   } catch (error) {
     console.error(error instanceof BootstrapError ? error.message : "First Semi administrator binding failed.");
     process.exitCode = 1;
