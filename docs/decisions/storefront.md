@@ -170,3 +170,8 @@
 - 锁定验收：storefront 10/12（`cn-contact` 两项夹具缺授权，与基线相同；`catalog` 在首次编译负载下偶发一次失败，单独重跑通过）；foundation、seo-geo、visual-fx 锁定验收全部通过（含首屏脚本清单与特效开/关一致、资源预算 ≤1,500,000 字节）；template-final 未交付，按开关跳过。visual-fx、seo-geo 功能用例通过。
 - `tsc`、全仓 eslint、`corepack pnpm messages --check`、`corepack pnpm secrets`、vitest（33 个文件 187 项，含新增 `playground.test.ts` 的拆分表不变量、五语言键一致、接口客户端状态机）、`timeout 40m corepack pnpm verify` 均通过。
 - 未验证：真实后端（Blob 直传、真实预览生成、HEIC 转换、日限额真实触发）——本环境没有数据库，全部用拦截接口模拟；真实 iOS/Android 触控、屏幕阅读器实听。
+
+## F2 西语与阿语文案复核
+
+- 独立 AI 语言审阅按墨西哥西语和现代标准阿语核对 Playground 的新增文案和图库副标题。中、英、西、阿四种语言的 36 个范围内键及 `{motif}`、`{credit}`、`{license}` 占位符一致。实际母语审阅者的独立确认尚未取得。
+- 修正西语人工回复期限为 24 小时内，统一西语与阿语的审核拒绝、效果示意、来源署名表达，并优化阿语图库副标题。上传限流窗口为 60 秒，保留现有一分钟后重试文案。

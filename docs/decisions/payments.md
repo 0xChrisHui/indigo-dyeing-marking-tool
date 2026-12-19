@@ -82,4 +82,12 @@
 - 执行 2026-11-30 的维护者决定。管理员和师傅均可批准退款并回填验证成功的退款哈希，访客和未登录请求均被拒绝，测试目标上的授权继续限定到各自运行。
 - 已核实的 Stripe 付款无法在订单上确认时，支付账本保存首次观察时间，再通过 checkout 的 `recordOrderSignal` 发布 `paid_unconfirmed`。付款属于已归档会话或订单已由其他渠道付款时，账本保留待人工 Stripe 退款记录。历史待审尝试通过已验签的回调重放补记。渠道不可达继续显示既定的账本异常，查询失败通知独立去重。
 - 真实收款地址、测试网转账和 Stripe 沙箱端到端联调留在维护者的人工窗口。
+
+## 2026-12-18 Stripe 沙箱回跳修复
+
+- 人工验收确认 Stripe 沙箱付款和会话过期。过期回调端点应订阅 `checkout.session.completed` 与 `checkout.session.expired`，以便及时允许重新支付。兜底任务继续处理回调遗漏。
+- 付款回跳原先固定使用部署专属域名，无法携带买家原站点的 Cookie。新预约从配置中选择请求对应的 HTTPS origin，允许配置的站点、分支预览和部署 origin。经香港中转时校验既有中转授权和浏览器同源请求。所有 URL 由经过配置校验的 origin 及固定路径组成。
+- 仅在 `manual-test` 分支配置 `STRIPE_CHECKOUT_ORIGINS`，填写逗号分隔的实际已验证 HTTPS 站点 origin，不带路径、查询或片段。值留在受控部署环境。
+- 新预约将回跳 origin 与原有预约编号、幂等键同时保存。响应丢失时使用同一预约的原参数，过期重开才保存新的 origin。迁移前已创建的预约继续使用旧 URL 参数，包括原路径，以便原幂等键重试。
+- 成功和取消回跳先进入同站 `/[region]/pay/return`，再由浏览器导航到现有支付页。中转页只验证地区与订单 UUID，保留可点击链接，不读取订单或买家会话。原买家 Cookie 的 `SameSite=Strict` 策略保持有效。
 - 测试网收款地址的配置位置为 `src/lib/crypto/addresses.ts` 中的 `testAssets.sepolia.address` 和 `testAssets["bitcoin-testnet3"].address`。由维护者通过受保护配置 PR 更新为自己控制的测试网收款地址，并按人工窗口检查对应网络。
