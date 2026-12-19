@@ -1,0 +1,122 @@
+name: exclusive manual production migration
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [production]
+        required: true
+      ref:
+        description: Full reviewed SHA already merged into main
+        type: string
+        required: true
+      pull_request:
+        description: Maintainer-merged main pull request that contains the SHA
+        type: string
+        required: true
+      confirm:
+        description: 'Type exactly: apply <first 12 characters of the SHA> to production'
+        type: string
+        required: true
+permissions:
+  contents: read
+  pull-requests: read
+  actions: read
+  statuses: read
+concurrency:
+  group: schema-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          MAINTAINER_GITHUB_LOGIN: ${{ vars.MAINTAINER_GITHUB_LOGIN }}
+          REVIEWED_SHA: ${{ vars.REVIEWED_PRODUCTION_SHA }}
+          PR_NUMBER: ${{ inputs.pull_request }}
+          SHA: ${{ inputs.ref }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ && "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$CONFIRM" == "apply ${SHA:0:12} to production" ]] || { echo 'The confirmation sentence does not match the SHA.'; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main
+          node .github/scripts/trusted-release.mjs manual
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-production-input
+          path: verified-releases.json
+          if-no-files-found: error
+  rehearse:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16.15
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-production-input
+      - env:
+          SHA: ${{ inputs.ref }}
+          LOCAL_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+        run: |
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f .github/scripts/local-roles.sql
+          node .github/scripts/migrate-schema.mjs local verified-releases.json expected.ts committed
+          psql "$LOCAL_DATABASE_URL" -v ON_ERROR_STOP=1 -f .github/scripts/local-permissions.sql
+  migrate:
+    needs: rehearse
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: db-admin-prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: corepack pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-production-input
+      - env:
+          SCHEMA_DATABASE_URL: ${{ secrets.PROD_MIGRATOR_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ${{ vars.PRODUCTION_DATABASE_HOST }}
+          EXPECTED_DATABASE_NAME: ${{ vars.PRODUCTION_DATABASE_NAME }}
+        run: node .github/scripts/migrate-schema.mjs production verified-releases.json database.types.ts committed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-schema-${{ inputs.ref }}
+          path: |
+            database.types.ts
+            database.types.ts.manifest.json
+          if-no-files-found: error
