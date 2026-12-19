@@ -122,5 +122,7 @@ F1 的开发目标完成：10 个板块里有 10 个的代码合并进 `integrat
 - #126 将已批准的七项邮件和 Telegram 沙箱配置名称纳入主线清单，合入 `e38f470`。本地 136 项通过，凭据扫描通过，独立审查通过，#127 将两份清单的主线原样内容同步到集成，合入 `f339bba`，本地 276 项通过且凭据扫描成功。
 - #124 的新迁移由可信集成发布 `50348436291` 完成 verify、rehearse、migrate、advisors、publish 全部步骤。#127 后的可信运行 `50350353911` 同样全绿。两次类型快照完全相同。
 - #128 同步唯一生成类型文件，合入 `604f77a`。本地首次一个既有 mock 测试 5 秒超时，重跑 276 项通过、凭据扫描通过。独立审查及最新可信类型产物逐字比对通过。
-- `f339bba` 的全量集成 E2E `50350335034` 通过 226 项（foundation 10、storefront 12、customize 14、content-library 12、checkout 20、ig-drafts 14、payments 40、admin 54、seo-geo 14、visual-fx 12、rice-points 20、template-final 4），全部 `skipped=0`，无失败、无 flaky。
-- 主线候选 PR #119 为草稿。六项人工验收已通过，稻米 DEMO 项取消。待核对最终集成修订及人工测试部署后合并。
+- `f339bba` 的全量集成 E2E `50350335034` 浏览器共 422 项通过，其中锁定验收 226 项（foundation 10、storefront 12、customize 14、content-library 12、checkout 20、ig-drafts 14、payments 40、admin 54、seo-geo 14、visual-fx 12、rice-points 20、template-final 4），全部 `skipped=0`，无失败、无 flaky。
+- `604f77a` 的可信集成 schema 运行 `50419872140` 全绿，已核对冻结类型；验收 schema `50419872185`、可信 E2E 状态 `50421780513` 与 Vercel 成功。完整浏览器运行 `50419882382` 共 422 项通过，其中锁定验收 226 项，各板块与前述计数一致、全部 `skipped=0`，无失败或 flaky。
+- `manual-test` 从 `0395151` 正常快进至 `604f77a`，两个已验证入口健康检查均 HTTP 200，修订号一致，目标为 manual-test、schema 为 shared。六地区首页手机视口、阿语横屏、结账读库页 HTTP 200，均 noindex、无横向溢出、无页面异常、无控制台错误、无对比度违规；结账国家选项 70 个。仅执行读取检查。
+- 主线候选 PR #119 已完成候选树预审。六项人工验收均有维护者通过回报，稻米 DEMO 项取消。待本归档经门禁合并、最终候选验证后按维护者授权合入 main。
