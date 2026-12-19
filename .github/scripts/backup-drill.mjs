@@ -41,6 +41,9 @@ export function pgEnvironment(options, remote, base = process.env) {
 const digest = (expression) => `encode(sha256(convert_to(coalesce(${expression}, ''), 'UTF8')), 'hex')`;
 
 export async function snapshot(client) {
+  // Catalog functions print object names with or without a schema prefix depending on the session's search_path. The
+  // source role carries its own path and the scratch login does not, so fix the same path on both sides.
+  await client.query("select set_config('search_path', $1, false)", [schema + ", pg_catalog"]);
   const tables = await client.query(`
     select c.oid, c.relname as name, c.relrowsecurity as rls,
       (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies,
