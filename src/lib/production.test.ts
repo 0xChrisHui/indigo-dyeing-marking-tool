@@ -87,14 +87,15 @@ describe("production environment matrix", () => {
 });
 
 describe("production database identity", () => {
-  function stub(identity: { role: string; schema: string }) {
+  function stub(identity: { role: string; schema: string }, probe: { database: string; scope: string | null } = { database: "proddb", scope: "production" }) {
     for (const [name, value] of Object.entries(production)) vi.stubEnv(name, value);
     query.mockImplementation(async (statement) => {
       if (statement.startsWith("select current_user")) return { rows: [identity] };
-      if (statement.startsWith("select current_database")) return { rows: [{ database: "proddb" }] };
+      if (statement.includes("current_database()")) return { rows: [probe] };
       return { rows: [] };
     });
   }
+  const right = { role: "prod_web", schema: "business_prod" };
 
   it("works in business_prod as prod_web and never touches the disposable slot registry", async () => {
     stub({ role: "prod_web", schema: "business_prod" });
@@ -115,16 +116,49 @@ describe("production database identity", () => {
     }
   });
 
-  it("reports isolation from the database name and caches the answer for a minute", async () => {
-    stub({ role: "prod_web", schema: "business_prod" });
+  it("reports isolation only for the pinned database whose settings say production", async () => {
+    const cases: [string, { database: string; scope: string | null }, boolean][] = [
+      ["matching", { database: "proddb", scope: "production" }, true],
+      ["missing scope row", { database: "proddb", scope: null }, false],
+      ["wrong scope", { database: "proddb", scope: "test" }, false],
+      ["wrong database", { database: "testdb", scope: "production" }, false],
+    ];
+    for (const [label, probe, expected] of cases) {
+      stub(right, probe);
+      vi.resetModules();
+      const { productionIsolation } = await import("./db/isolation");
+      expect(await productionIsolation(1_000), label).toBe(expected);
+    }
+  });
+
+  it("reads the scope as the system actor and never returns the value", async () => {
+    stub(right);
     const { productionIsolation, resetIsolationCache } = await import("./db/isolation");
     resetIsolationCache();
-    expect(await productionIsolation(1_000)).toBe(true);
-    const calls = query.mock.calls.length;
-    expect(await productionIsolation(30_000)).toBe(true);
-    expect(query.mock.calls.length).toBe(calls);
-    vi.stubEnv("EXPECTED_NEON_DATABASE", "otherdb");
-    expect(await productionIsolation(70_000)).toBe(false);
+    await productionIsolation(1_000);
+    const calls = query.mock.calls.map(([statement, values]) => ({ statement, values }));
+    expect(calls.some((call) => call.statement.includes("set_config") && JSON.stringify(call.values) === '["system",""]')).toBe(true);
+    expect(calls.some((call) => call.statement.includes("deployment_scope"))).toBe(true);
+    expect(calls.filter((call) => call.statement.includes("settings")).every((call) => call.statement.includes("setting_key = 'deployment_scope'"))).toBe(true);
+  });
+
+  it("keeps a good answer for five minutes and a failed one for one minute", async () => {
+    stub(right);
+    const { productionIsolation, resetIsolationCache } = await import("./db/isolation");
+    resetIsolationCache();
+    const probes = () => query.mock.calls.filter(([statement]) => statement.includes("current_database()")).length;
+    expect(await productionIsolation(0)).toBe(true);
+    expect(await productionIsolation(299_000)).toBe(true);
+    expect(probes()).toBe(1);
+    expect(await productionIsolation(300_001)).toBe(true);
+    expect(probes()).toBe(2);
+    stub(right, { database: "testdb", scope: "production" });
+    expect(await productionIsolation(700_000)).toBe(false);
+    expect(probes()).toBe(3);
+    expect(await productionIsolation(759_000)).toBe(false);
+    expect(probes()).toBe(3);
+    expect(await productionIsolation(760_001)).toBe(false);
+    expect(probes()).toBe(4);
   });
 
   it("reports 503 and no names from the health check when production is wired to the wrong identity", async () => {
@@ -136,6 +170,24 @@ describe("production database identity", () => {
     expect(response.status).toBe(503);
     expect(body.isolation).toBe(false);
     expect(JSON.stringify(body)).not.toMatch(/proddb|prod_web|business_|neon/i);
+  });
+
+  it("answers production health with exactly four fields and the contract values", async () => {
+    vi.doMock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
+    stub(right);
+    const { GET } = await import("@/app/api/health/route");
+    const response = await GET();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ target: "production", revision: "a".repeat(40), schemaMode: "shared", isolation: true });
+  });
+
+  it("keeps the adapter diagnostics on non-production health", async () => {
+    vi.doMock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("TARGET_KIND", "test");
+    const { GET } = await import("@/app/api/health/route");
+    const body = await (await GET()).json();
+    expect(Object.keys(body).sort()).toEqual(["modes", "realCalls", "revision", "schemaMode", "target"]);
   });
 });
 
@@ -164,7 +216,29 @@ describe("production adapters and scheduled access", () => {
     for (const [name, value] of Object.entries(production)) vi.stubEnv(name, value);
     expect(authorizeCron(request(production.CRON_SECRET))).toBe(true);
     expect(authorizeCron(request("x".repeat(32)))).toBe(false);
+    expect(authorizeCron(new Request("https://example.test", { headers: { authorization: "Bearer " + production.CRON_SECRET + "x".repeat(600) } }))).toBe(false);
+    expect(authorizeCron(new Request("https://example.test"))).toBe(false);
     vi.stubEnv("TARGET_KIND", "test");
     expect(authorizeCron(request(production.CRON_SECRET))).toBe(false);
+  });
+
+  it("compares secrets by digest and keeps the jobs behaviour", async () => {
+    const { matchesSecret, authorizeJobs } = await import("./access");
+    expect(matchesSecret("abc", "abc")).toBe(true);
+    expect(matchesSecret("abc", "abd")).toBe(false);
+    expect(matchesSecret("abc", "abcd")).toBe(false);
+    expect(matchesSecret("", "abc")).toBe(false);
+    expect(matchesSecret(null, "abc")).toBe(false);
+    expect(matchesSecret("abc", undefined)).toBe(false);
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("TARGET_KIND", "test");
+    vi.stubEnv("JOBS_SHARED_SECRET", "jobs-secret-value");
+    const call = (value?: string) => authorizeJobs(new Request("https://example.test", value ? { headers: { authorization: value } } : undefined));
+    expect(call("Bearer jobs-secret-value")).toBe(true);
+    expect(call("Bearer jobs-secret-valuf")).toBe(false);
+    expect(call("jobs-secret-value")).toBe(false);
+    expect(call()).toBe(false);
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(call("Bearer jobs-secret-value")).toBe(false);
   });
 });

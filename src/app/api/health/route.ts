@@ -8,10 +8,9 @@ export async function GET() {
     target: process.env.TARGET_KIND ?? "local-dev",
     revision: process.env.VERCEL_GIT_COMMIT_SHA ?? "local",
     schemaMode: usesDisposableSchema() ? "disposable" : "shared",
-    ...await adapterDiagnostics(),
   };
-  if (!isProduction(process.env)) return Response.json(body, { headers: { "Cache-Control": "no-store" } });
-  // Production reports only whether it is wired to its own database; no names, hosts or roles.
+  if (!isProduction(process.env)) return Response.json({ ...body, ...await adapterDiagnostics() }, { headers: { "Cache-Control": "no-store" } });
+  // The public production answer is four fields: no adapter modes, call counts, names, hosts or roles.
   const isolation = await productionIsolation();
   return Response.json({ ...body, isolation }, { status: isolation ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 }
