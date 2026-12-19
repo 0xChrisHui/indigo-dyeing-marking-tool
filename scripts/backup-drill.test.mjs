@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compare, pgEnvironment, scratchOptions, sourceOptions } from "../.github/scripts/backup-drill.mjs";
+import { compare, pgEnvironment, scratchOptions, snapshot, sourceOptions } from "../.github/scripts/backup-drill.mjs";
 
 const digests = { columns: "c1", constraints: "k1", indexes: "i1", policies: "p1", triggers: "t1" };
 const table = (rows, extra = {}) => ({ rows, rls: true, policies: 2, columns: 5, digests, ...extra });
@@ -81,5 +81,16 @@ describe("libpq environment", () => {
     const env = pgEnvironment(local, false, { PGSSLROOTCERT: "system" });
     expect(env).toMatchObject({ PGSSLMODE: "disable", PGHOST: "127.0.0.1", PGPORT: "55432", PGUSER: "postgres" });
     expect("PGSSLROOTCERT" in env).toBe(false);
+  });
+});
+
+describe("backup drill snapshot", () => {
+  it("pins the same search_path before reading catalog definitions, so both sides print identical names", async () => {
+    const queries = [];
+    const client = { async query(sql, params) { queries.push({ sql, params }); return { rows: [] }; } };
+    await snapshot(client);
+    expect(queries[0].sql).toContain("set_config('search_path'");
+    expect(queries[0].params).toEqual(["business_test, pg_catalog"]);
+    expect(queries.length).toBe(2);
   });
 });
