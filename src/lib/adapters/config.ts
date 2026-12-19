@@ -19,7 +19,16 @@ export function assertTestChain(chain: string, env: Environment): asserts chain 
   throw new Error("Only approved test networks are implemented.");
 }
 
+// The controlled launch has no buyers, payments or uploads. Production reaches exactly two real services: the
+// administrators' Semi sign-in and the operations alert channel. Everything else stays on its mock.
+const productionAdapters: readonly AdapterName[] = ["admin-auth", "notify"];
+
+export function productionAdapter(name: AdapterName, env: Environment): boolean {
+  return env.VERCEL_ENV === "production" && env.TARGET_KIND === "production" && productionAdapters.includes(name);
+}
+
 export function adapterMode(name: AdapterName, env: Environment): AdapterMode {
+  if (productionAdapter(name, env)) return "sandbox";
   if (env.TARGET_KIND !== "manual-test" || env.VERCEL_ENV === "production") return "mock";
   if (name === "rice-points" && (env.RICE_ASSET_KIND ?? "demo") !== "demo") return "mock";
   const key = "ADAPTER_" + name.toUpperCase().replaceAll("-", "_");

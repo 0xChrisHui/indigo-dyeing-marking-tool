@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import type { AdminIdentity } from "./adapters/admin-auth";
 import { mockSessionCookie } from "./adapters/admin-auth/mock";
 import { resolveAdapter } from "./adapters/resolver";
+import { isProduction } from "./environment";
 
 export function matchesSecret(candidate: string | null, expected: string | undefined): boolean {
   if (!candidate || !expected) return false;
@@ -14,6 +15,13 @@ export function matchesSecret(candidate: string | null, expected: string | undef
 
 export function testTarget(): boolean {
   return process.env.VERCEL_ENV !== "production" && ["test", "manual-test"].includes(process.env.TARGET_KIND ?? "");
+}
+
+// Vercel Cron calls the production-only scheduled entry with the project's CRON_SECRET as a bearer token.
+export function authorizeCron(request: Request): boolean {
+  if (!isProduction(process.env)) return false;
+  const secret = process.env.CRON_SECRET;
+  return Boolean(secret) && secret!.length >= 16 && matchesSecret(request.headers.get("authorization"), "Bearer " + secret);
 }
 
 export function authorizeJobs(request: Request): boolean {

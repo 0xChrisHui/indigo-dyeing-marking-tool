@@ -2,7 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { mock as adminMock } from "./admin-auth/mock";
 import { mockChainVerifier } from "./chain-verifier/mock";
-import { adapterNames, adapterMode, assertSafety, assertTestChain, type AdapterName } from "./config";
+import { adapterNames, adapterMode, assertSafety, assertTestChain, productionAdapter, type AdapterName } from "./config";
 import { reserveQuota, type MeteredAdapter } from "../limits";
 import { withDatabase } from "../db/server";
 import type { Adapters, Intent } from "./types";
@@ -69,8 +69,9 @@ function isMetered(name: AdapterName): name is MeteredAdapter {
   return metered.some((adapter) => adapter === name);
 }
 
-export async function trackExternalCall<T>(operation: () => Promise<T>): Promise<T> {
-  if (process.env.TARGET_KIND !== "manual-test" || process.env.VERCEL_ENV === "production") {
+export async function trackExternalCall<T>(operation: () => Promise<T>, name?: AdapterName): Promise<T> {
+  const production = name !== undefined && productionAdapter(name, process.env);
+  if (!production && (process.env.TARGET_KIND !== "manual-test" || process.env.VERCEL_ENV === "production")) {
     throw new Error("Real external calls are allowed only in the manual test target.");
   }
   realCalls += 1;
@@ -87,7 +88,7 @@ export async function externalFetch(name: AdapterName, url: URL, approvedOrigin:
   if (isMetered(name) && (estimatedCents === undefined || !await reserveQuota(name, estimatedCents))) {
     throw new Error("No approved adapter quota remains for this call.");
   }
-  return trackExternalCall(() => fetch(url, { ...init, redirect: "error", signal: init?.signal ?? AbortSignal.timeout(10_000) }));
+  return trackExternalCall(() => fetch(url, { ...init, redirect: "error", signal: init?.signal ?? AbortSignal.timeout(10_000) }), name);
 }
 
 export async function adapterDiagnostics() {
