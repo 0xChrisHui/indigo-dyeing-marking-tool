@@ -43,3 +43,14 @@ export function isMainSync(headRef, changes, onMain) {
   return changes.every(([status, path, blob, mode]) => (status === "A" || status === "M") && mode === "100644" &&
     !syncExcluded.some((rule) => rule.test(path)) && onMain(path, blob));
 }
+
+// Production migration evidence: the pull request must be a maintainer-merged, in-repository pull request into main,
+// the requested SHA must already be contained in that merge, and the maintainer must have confirmed this exact SHA
+// independently (a repository variable set separately from the dispatch). A test-only green status is checked by the
+// caller; this function holds the identity rules so they can be tested without GitHub.
+export function isProductionRelease({ pr, ref, maintainer, repository, reviewedSha, containedInMerge }) {
+  const full = /^[a-f0-9]{40}$/;
+  return Boolean(maintainer) && full.test(ref ?? "") && reviewedSha === ref && containedInMerge === true &&
+    pr?.base?.ref === "main" && Boolean(pr.merged_at) && pr.head?.repo?.full_name === repository &&
+    pr.merged_by?.login === maintainer && full.test(pr.merge_commit_sha ?? "");
+}

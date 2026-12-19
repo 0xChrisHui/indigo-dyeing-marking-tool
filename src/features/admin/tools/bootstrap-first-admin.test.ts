@@ -74,3 +74,57 @@ test("requires the configured direct test endpoint and rejects a production migr
     ...env, TEST_MIGRATOR_DATABASE_URL: env.TEST_MIGRATOR_DATABASE_URL.replace("test_migrator", "prod_migrator"),
   })).toThrow("direct Neon");
 });
+
+test("binds in the production schema only through the production migrator", async () => {
+  const query = vi.fn<(sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number }>>(
+    async () => ({ rows: [], rowCount: 0 }));
+  query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+  query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+  query.mockResolvedValueOnce({ rows: [{ role: "prod_migrator", schema: "business_prod" }], rowCount: 1 });
+  query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+  query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+  query.mockResolvedValueOnce({ rows: [{ ok: true }], rowCount: 1 });
+  query.mockResolvedValueOnce({ rows: [{ id: profileId }], rowCount: 1 });
+
+  await bindFirstAdmin({ query }, issuer, input, "production");
+
+  expect(query).toHaveBeenCalledWith(expect.stringContaining("search_path to business_prod, pg_catalog"));
+  expect(query).not.toHaveBeenCalledWith(expect.stringContaining("business_test"));
+  expect(query).toHaveBeenLastCalledWith("commit");
+});
+
+test("refuses production binding when the session is the test role or schema", async () => {
+  const query = vi.fn<(sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number }>>(
+    async () => ({ rows: [], rowCount: 0 }));
+  query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+  query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+  query.mockResolvedValueOnce({ rows: [{ role: "test_migrator", schema: "business_test" }], rowCount: 1 });
+
+  await expect(bindFirstAdmin({ query }, issuer, input, "production")).rejects.toThrow("production schema");
+  expect(query).not.toHaveBeenCalledWith(expect.stringContaining("insert into profiles"));
+  expect(query).toHaveBeenLastCalledWith("rollback");
+});
+
+test("production connection needs its own variables, the prod migrator and a direct endpoint", () => {
+  const host = "example.us-east-1.aws.neon.tech";
+  const env = {
+    PRODUCTION_DATABASE_HOST: host,
+    PRODUCTION_DATABASE_NAME: "business",
+    PROD_MIGRATOR_DATABASE_URL: "postgresql://prod_migrator@" + host + "/business?sslmode=require",
+  };
+
+  expect(connectionOptions(env, "production").ssl.rejectUnauthorized).toBe(true);
+  // The test variables never satisfy the production target, and the reverse.
+  expect(() => connectionOptions({
+    EXPECTED_DATABASE_HOST: host, EXPECTED_DATABASE_NAME: "business",
+    TEST_MIGRATOR_DATABASE_URL: "postgresql://test_migrator@" + host + "/business?sslmode=require",
+  }, "production")).toThrow("prod_migrator");
+  expect(() => connectionOptions(env, "test")).toThrow("test_migrator");
+  expect(() => connectionOptions({
+    ...env, PROD_MIGRATOR_DATABASE_URL: env.PROD_MIGRATOR_DATABASE_URL.replace("prod_migrator", "test_migrator"),
+  }, "production")).toThrow("prod_migrator");
+  expect(() => connectionOptions({
+    ...env, PROD_MIGRATOR_DATABASE_URL: env.PROD_MIGRATOR_DATABASE_URL.replace("example.", "example-pooler."),
+    PRODUCTION_DATABASE_HOST: "example-pooler.us-east-1.aws.neon.tech",
+  }, "production")).toThrow("direct Neon");
+});

@@ -93,6 +93,33 @@ export function checkSeed(source) {
   return statements.length > 0;
 }
 
+// The production baseline holds reference rows only: no products, prices, weights, shipping rates or sample designs, and
+// only the settings keys a maintainer can edit in the back office. Anything else is rejected before it reaches the database.
+export const productionSeedTables = ["regions", "country_region_map", "settings"];
+export const productionSettingKeys = [
+  "international_domestic_cny_cents_per_kg", "cn_shipping_flat", "usd_to_cny", "minimum_billable_weight_grams",
+  "order_pause_days", "order_pause_enabled", "deployment_scope",
+];
+
+export function checkProductionSeed(source) {
+  if (!checkSeed(source)) throw new Error("The production baseline is empty");
+  const syntax = source.replace(/--[^\n]*/g, "");
+  const tables = [...syntax.matchAll(/insert\s+into\s+([a-z_][a-z0-9_]*)/gi)].map((match) => match[1].toLowerCase());
+  if (tables.some((table) => !productionSeedTables.includes(table))) throw new Error("The production baseline may only fill regions, country_region_map and settings");
+  for (const statement of syntax.split(";").filter((part) => /insert\s+into\s+settings\b/i.test(part))) {
+    const keys = [...statement.matchAll(/\(\s*'([^']*)'\s*,/g)].map((match) => match[1]);
+    if (!keys.length || keys.some((key) => !productionSettingKeys.includes(key))) throw new Error("The production baseline contains a settings key that is not approved");
+  }
+  return true;
+}
+
+// Which baseline file a target reads, taken from verified commits and never from the working tree.
+// The test target keeps the example seed of the first release; production reads only production-seed.sql of the head release.
+export function seedSource(target, { first, head }, show) {
+  if (target === "production") return { seed: undefined, productionSeed: show(head + ":supabase/production-seed.sql") };
+  return { seed: show(first + ":supabase/seed.sql"), productionSeed: undefined };
+}
+
 export function collectBatches(releases) {
   const seen = new Map();
   let previous;
@@ -175,22 +202,22 @@ export async function assertTables(client, schema, scope) {
   if (rows.length) throw new Error("Fix RLS, explicit policies and role grants on " + rows.map((row) => row.relname).join(", "));
 }
 
-export function connect(target, scope) {
+// Validates a direct (not pooled) Neon connection for the remote targets without ever echoing the connection values.
+// Production reads its own variables so a test credential can never satisfy it, and the reverse.
+export function remoteConnection(target, scope, env = process.env) {
   const expected = scope + "_migrator";
-  if (target === "local") {
-    const url = new URL(process.env.LOCAL_DATABASE_URL ?? "");
-    if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) throw new Error("Local rehearsal requires a loopback database");
-    return new Client({ connectionString: url.toString(), connectionTimeoutMillis: 5000 });
+  if ((target !== "test" || scope !== "test") && (target !== "production" || scope !== "prod")) {
+    throw new Error("Check the expected direct Neon host, database, role and TLS options.");
   }
   let url;
   try {
-    url = new URL(process.env.SCHEMA_DATABASE_URL ?? "");
+    url = new URL(env.SCHEMA_DATABASE_URL ?? "");
   } catch {
     throw new Error("Configure the expected direct Neon database connection.");
   }
-  const host = process.env.EXPECTED_DATABASE_HOST;
-  const database = process.env.EXPECTED_DATABASE_NAME;
-  if (target !== "test" || !host || host !== url.hostname || !/^[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/.test(host) ||
+  const host = env.EXPECTED_DATABASE_HOST;
+  const database = env.EXPECTED_DATABASE_NAME;
+  if (!host || host !== url.hostname || !/^[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/.test(host) ||
       host.split(".")[0].endsWith("-pooler") || url.username !== expected ||
       (url.port && url.port !== "5432") || !database || url.pathname !== "/" + database ||
       !["postgres:", "postgresql:"].includes(url.protocol) ||
@@ -199,10 +226,19 @@ export function connect(target, scope) {
     throw new Error("Check the expected direct Neon host, database, role and TLS options.");
   }
   url.search = "";
-  return new Client({ connectionString: url.toString(), ssl: { rejectUnauthorized: true }, enableChannelBinding: true, connectionTimeoutMillis: 5000 });
+  return { connectionString: url.toString(), ssl: { rejectUnauthorized: true }, enableChannelBinding: true, connectionTimeoutMillis: 5000 };
 }
 
-export async function migrate({ target, batches, expected, output, seed, expectedDir, snapshots }) {
+export function connect(target, scope) {
+  if (target === "local") {
+    const url = new URL(process.env.LOCAL_DATABASE_URL ?? "");
+    if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) throw new Error("Local rehearsal requires a loopback database");
+    return new Client({ connectionString: url.toString(), connectionTimeoutMillis: 5000 });
+  }
+  return new Client(remoteConnection(target, scope));
+}
+
+export async function migrate({ target, batches, expected, output, seed, productionSeed, expectedDir, snapshots }) {
   if (!["local", "test", "production"].includes(target) || !batches.length) throw new Error("Select a fixed migration target and verified SHA list");
   const scope = target === "production" ? "prod" : "test";
   const schema = "business_" + scope;
@@ -276,7 +312,10 @@ export async function migrate({ target, batches, expected, output, seed, expecte
       evidence.set(batch.sha, types);
     }
     if (ledger.size) throw new Error("Verified migration list omitted applied files");
-    if (seed && scope === "test") {
+    if (target === "production") {
+      if (!productionSeed || !checkProductionSeed(productionSeed)) throw new Error("The production baseline is required");
+      await client.query(productionSeed);
+    } else if (seed && scope === "test") {
       if (checkSeed(seed)) await client.query(seed);
     }
     await assertTables(client, schema, scope);
@@ -316,8 +355,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const [index, release] of releases.entries()) {
       if (release.typeSync) batches[index].frozenTypes = git("show", release.sha + ":src/lib/database.types.ts");
     }
-    const seed = target === "production" ? undefined : git("show", batches[0].sha + ":supabase/seed.sql");
-    await migrate({ target, batches, expected, output, seed, expectedDir, snapshots });
+    const { seed, productionSeed } = seedSource(target, { first: batches[0].sha, head }, (spec) => git("show", spec));
+    await migrate({ target, batches, expected, output, seed, productionSeed, expectedDir, snapshots });
   } catch (error) {
     console.error(error.code ? "Migration database rejected the request. SQLSTATE " + error.code : error.message);
     process.exitCode = 1;

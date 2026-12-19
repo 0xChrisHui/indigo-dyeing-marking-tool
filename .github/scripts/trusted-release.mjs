@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync, readFileSync } from "node:fs";
 import { branchOwner } from "./guard.mjs";
-import { classifyMainMerge, isLockedDataFix, isMainSync } from "./release-rules.mjs";
+import { classifyMainMerge, isLockedDataFix, isMainSync, isProductionRelease } from "./release-rules.mjs";
 import { verifyModules } from "../../.ai/bin/batch-state.mjs";
 
 const repository = process.env.GITHUB_REPOSITORY;
@@ -370,6 +370,24 @@ function manual(event) {
     isMaintainer(process.env.GITHUB_TRIGGERING_ACTOR), "Start manual migrations from protected main as the maintainer");
   requireEvidence(fullSha.test(ref) && /^[1-9]\d*$/.test(value), "Enter the reviewed full SHA and PR number");
   const pr = api("pulls/" + value);
+  if (mode === "production") {
+    // A merged main release pull request (for example integration or a release branch merged by the maintainer).
+    let containedInMerge = false;
+    try {
+      git("merge-base", "--is-ancestor", ref, pr.merge_commit_sha ?? "");
+      containedInMerge = true;
+    } catch {
+      containedInMerge = false;
+    }
+    requireEvidence(isProductionRelease({
+      pr, ref, maintainer, repository, reviewedSha: process.env.REVIEWED_SHA, containedInMerge,
+    }), "Use a maintainer-merged main pull request that contains this independently confirmed SHA");
+    const statuses = api("commits/" + ref + "/statuses?per_page=100", true).flat();
+    requireEvidence(hasTrustedSchemaStatus(ref), "Test schema must already be green on this SHA");
+    const checks = statuses.find((status) => status.context === "e2e");
+    requireEvidence(checks?.state === "success" && checks.creator?.login === "github-actions[bot]", "E2E must already be green on this SHA");
+    return releasesThrough(ref);
+  }
   requireEvidence(pr.base.ref === "main" && pr.head.repo?.full_name === repository,
     "Select the in-repository pull request targeting main");
   if (mode === "bootstrap-test") {
@@ -377,13 +395,7 @@ function manual(event) {
     requireEvidence(process.env.REVIEWED_SHA === ref, "The maintainer must independently confirm this exact SHA");
     return [{ sha: ref, owner: "foundation", reviewedBootstrap: true }];
   }
-  requireEvidence(mode === "production" && pr.head.ref === "integration" && pr.head.sha === ref &&
-    (readReviews(pr, ref) || process.env.REVIEWED_SHA === ref), "Use the maintainer-reviewed integration release SHA");
-  const statuses = api("commits/" + ref + "/statuses?per_page=100", true).flat();
-  requireEvidence(hasTrustedSchemaStatus(ref), "Test schema must already be green on this SHA");
-  const checks = statuses.find((status) => status.context === "e2e");
-  requireEvidence(checks?.state === "success" && checks.creator?.login === "github-actions[bot]", "E2E must already be green on this SHA");
-  return releasesThrough(ref);
+  throw new Error("Select a supported manual migration mode");
 }
 
 try {
