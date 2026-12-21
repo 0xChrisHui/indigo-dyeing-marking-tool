@@ -7,7 +7,8 @@ export const originPattern = /^https:\/\/[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
 // [label, method, route, accepted statuses]
 export const probes = [
-  ["Homepage", "GET", "/", /^2\d\d$/],
+  ["Homepage", "GET", "/", /^(2\d\d|307)$/], // the root sends a visitor to a region page
+  ["Region home", "GET", "/us", /^2\d\d$/],
   ["Diagnostics page", "GET", "/debug", /^404$/],
   ["Schema probe", "GET", "/api/foundation/schema", /^404$/],
   ["Sample webhook", "POST", "/api/webhooks/sample", /^404$/],
