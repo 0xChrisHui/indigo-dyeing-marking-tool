@@ -31,9 +31,13 @@ export function isLockedDataFix(headRef, nameStatus) {
 
 // A foundation sync: a maintainer-merged fix/foundation-N pull request into integration whose every change adds or
 // modifies an ordinary file with content that is byte-identical to a version already on main. Main is the reviewed
-// source of truth, so identical content needs no second review. Paths that can change workflows, the database or the
-// generated types never qualify, and the number of files is bounded.
-const syncExcluded = [/^\.github\//, /^supabase\/migrations\//, /^src\/lib\/database\.types\.ts$/];
+// source of truth, so identical content needs no second review. The database migrations and the generated types never
+// qualify. Under .github only the flat script and workflow files and protected-paths.txt qualify (a maintainer-reviewed
+// main change to the pipeline reaches integration byte for byte, which is how a production pipeline change that already
+// passed review on main is mirrored); every other .github path, such as rulesets or code owners, never does. The number
+// of files is bounded.
+const pipelineFile = /^\.github\/(?:(?:scripts|workflows)\/[^/]+|protected-paths\.txt)$/;
+const syncExcluded = [(path) => /^\.github(?:\/|$)/i.test(path) && !pipelineFile.test(path), (path) => /^supabase\/migrations\//.test(path), (path) => /^src\/lib\/database\.types\.ts$/.test(path)];
 export const maxSyncFiles = 80;
 
 // `changes` is a list of [status, path, blob, mode]; onMain(path, blob) says whether that exact blob is a version of the
@@ -41,7 +45,7 @@ export const maxSyncFiles = 80;
 export function isMainSync(headRef, changes, onMain) {
   if (!/^fix\/foundation-[1-9][0-9]*$/.test(headRef) || changes.length === 0 || changes.length > maxSyncFiles) return false;
   return changes.every(([status, path, blob, mode]) => (status === "A" || status === "M") && mode === "100644" &&
-    !syncExcluded.some((rule) => rule.test(path)) && onMain(path, blob));
+    !syncExcluded.some((rule) => rule(path)) && onMain(path, blob));
 }
 
 // Production migration evidence: the pull request must be a maintainer-merged, in-repository pull request into main,
