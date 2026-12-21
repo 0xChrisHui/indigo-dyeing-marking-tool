@@ -32,7 +32,7 @@ describe("production smoke", () => {
   });
 
   it("probes the closed entrances and never expects a success from them", () => {
-    const closed = probes.filter(([label]) => label !== "Homepage");
+    const closed = probes.filter(([label]) => label !== "Homepage" && label !== "Region home");
     expect(closed.length).toBeGreaterThanOrEqual(12);
     for (const [, , , accepted] of closed) expect(accepted.test("200")).toBe(false);
     expect(probes.find(([label]) => label === "Diagnostics page")?.[3].test("404")).toBe(true);
