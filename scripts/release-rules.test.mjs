@@ -97,8 +97,15 @@ describe("isMainSync", () => {
     expect(isMainSync("fix/foundation-14", [change("A", "scripts/run.sh", "100755")], everything)).toBe(false);
   });
 
-  it("never covers workflows, migrations or the generated types", () => {
-    for (const path of [".github/workflows/e2e.yml", ".github/scripts/guard.mjs", "supabase/migrations/20261201000000_checkout_x.sql", "src/lib/database.types.ts"]) {
+  it("covers flat pipeline files only when their content is already on main", () => {
+    for (const path of [".github/workflows/e2e.yml", ".github/scripts/guard.mjs", ".github/protected-paths.txt"]) {
+      expect(isMainSync("fix/foundation-14", [change("M", path)], everything), path).toBe(true);
+      expect(isMainSync("fix/foundation-14", [change("M", path)], nothing), path).toBe(false);
+    }
+  });
+
+  it("never covers other .github paths, nested files, migrations or the generated types", () => {
+    for (const path of [".github/CODEOWNERS", ".github/rulesets/main.json", ".github/scripts/sub/x.mjs", ".github/workflows/sub/x.yml", ".github/dependabot.yml", ".github", ".GITHUB/workflows/e2e.yml", ".github/Workflows/e2e.yml", ".github/workflows/../outside.yml", "supabase/migrations/20261201000000_checkout_x.sql", "src/lib/database.types.ts"]) {
       expect(isMainSync("fix/foundation-14", [change("M", path)], everything), path).toBe(false);
     }
   });
