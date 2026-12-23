@@ -50,7 +50,7 @@
 2. 创建 schema 并授权：
    - `create schema business_prod authorization prod_migrator;`
    - `revoke all on schema business_prod from public;`
-   - `grant usage on schema business_prod to prod_web, prod_worker;`
+   - `grant usage on schema business_prod to prod_web, prod_worker;`（**必须以 schema 所有者 `prod_migrator` 身份执行**；非所有者执行会静默无效，健康检查将返回 `isolation:false`。授权后用 `prod_web` 连接核对）
    - 给三个业务角色各设 `search_path = business_prod, pg_catalog`。
 3. 核对：四个角色都不是超级用户，没有 BYPASSRLS、CREATEROLE、CREATEDB，不属于其他角色，运行时角色没有数据库级 CREATE，也没有 `business_test` 的任何权限（生产库里不应存在 `business_test`）。
 4. **指向规则：** 本手册里所有 `EXPECTED_NEON_*`、`PRODUCTION_DATABASE_*`、`PROD_MIGRATOR_DATABASE_URL`、Vercel 的 `DATABASE_URL` 都必须指向**生产 Neon 项目**，绝不能指向测试项目。填完后逐项对照 Neon 控制台里的项目名，确认主机名属于生产项目。
@@ -66,7 +66,9 @@
 
 ## 5. 生产迁移（只能由你触发）
 
-前提：要迁移的提交已合入 `main`，测试 schema 和 e2e 对该提交已绿。
+前提：要迁移的提交位于集成分支的 first-parent 链上，测试 schema 和 e2e 对该提交已绿，且已有包含该提交、由维护者合入的 `main` PR。
+
+> Windows Git Bash 写入以 `/` 开头的变量值（如 `PRODUCTION_PRIVATE_PROBE_PATH`）时，需加 `MSYS_NO_PATHCONV=1`，否则会被转成本机路径。
 
 1. 把 `REVIEWED_PRODUCTION_SHA` 改为这次要迁移的完整提交号。
 2. Actions → exclusive manual production migration → Run workflow，选 `main`、模式 `production`，填完整提交号、合入该提交的 `main` 的 PR 号，确认句写 `apply <提交号前 12 位> to production`。
@@ -108,10 +110,10 @@
 
 ## 9. 首次部署（不绑域名）
 
-1. Vercel → Settings → Git，把 Production Branch 由 `production` 改为 `main`。先不删 `production-lock` 规则集。
+1. Vercel → Settings → Git，把 Production Branch 由 `production` 改为 `main`。`production-lock` 规则集已在 G2 删除（备份在 `local/`）。
 2. 部署 `main` 的确切提交。核对 Deployments 里的生产部署对应该提交号。【待验证：切换后验收过的提交是否实际部署】
 3. 访问生产地址的 `/api/health`：HTTP 200，`target` 为 `production`，`revision` 等于该提交，`schemaMode` 为 `shared`，`isolation` 为 `true`（为 `false` 时接口返回 503，说明没连到生产库或缺哨兵，立即停下）。响应体只有这四项，不应出现 `modes`、`realCalls`。把结果告诉我。
-4. 通过后删除 `production-lock` 规则集（工作流手册 G2 动作 3）。
+4. 通过后删除 `production-lock` 规则集（工作流手册 G2 动作 3，已完成）。
 
 ## 10. 首位管理员绑定
 
@@ -141,7 +143,7 @@
 ## 13. 域名绑定
 
 1. 先做第 11 节监控。再在 Vercel → Domains 给生产环境绑定 `<域名>`，在 Route 53 中核对地理路由（CN → 香港中转，Default → Vercel）与健康检查。
-2. 把 `PRODUCTION_ORIGIN`、`SEMI_REDIRECT_URI`、Semi 应用回调同时改为 `<域名>`，重新部署，重做第 11 节。
+2. 把 `PRODUCTION_ORIGIN`、`SEMI_REDIRECT_URI`、Semi 应用回调同时改为 `<域名>`，重新部署，重做第 11 节。（G2 实际：根域为主站，`www` 308 跳根域，`manual.` 仍为测试站；香港中转上游仍指向测试站，大陆经中转看到测试站，待 G2 后处理。）
 3. `noindex` 保持，取消 `noindex` 属于公开操作，另行授权。
 
 ## 14. 回滚
